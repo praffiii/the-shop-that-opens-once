@@ -59,6 +59,13 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
   tampilan memancing dibuka kembali. Panel dan bar sekarang direset setiap tampilan dibuka. Tes
   `ALostStarLetsHimDownAndLeavingClearsIt` gagal kalau reset itu dihapus.
 
+- **Jurnal dari build lain (temuan review akhir).** Kunci `fishing` yang JSON-nya valid tetapi berisi joran,
+  pelampung, umpan, atau warna yang tidak dikenal build ini membuat game melempar error di setiap frame. Selain itu,
+  satu nama umpan yang tidak dikenal saja sudah cukup untuk mengosongkan seluruh jurnal. Sekarang nilai yang tidak
+  dikenal dibuang satu per satu, tangkapan lain tetap tersimpan, dan perlengkapan kembali ke perlengkapan awal. Tes
+  `AJournalFromAnotherBuildKeepsWhatItKnows` gagal sebelum perbaikan dan lulus sesudahnya. Ini penting untuk proyek 3,
+  karena di sana ada joran Daniel.
+
 ## Tangkapan layar
 
 ![Gigitan di senja hari: panel kaget Satria](img/94/gigitan-kaget.png)
@@ -85,7 +92,7 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
 
 ## Cara dicek
 
-- Seluruh tes PlayMode lulus, 79 dari 79, termasuk tes semua malam dan playthrough.
+- Seluruh tes PlayMode lulus, 80 dari 80, termasuk tes semua malam dan playthrough.
 - Tes baru:
   - `ReelBarTest`: aturan bar tangkap, 9 tes;
   - `LivingFishTest`: sprite yang diputar dan dibengkokkan, ayunan ikan, pegas, pose Arlo, Satria yang condong, dan
@@ -108,9 +115,11 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
 - `feat(fishing): Satria and Arlo lean, stagger and cheer with the fish`
 - `fix(fishing): a slow frame no longer throws Satria's body or the hooked fish to NaN and freezes the editor`
 - `docs(devlog): the catch bar, Satria's face panels and a living fish`
+- `fix(fishing): a journal from another build keeps its catches and falls back on tackle this build lacks`
 
 ## Langkah berikutnya
 
 Proyek 3: ikan mitos. Aturan barnya sudah ada (zona khusus dan peringatan sebelum menyentak), tetapi ikannya,
-kemunculannya dari laut, dan reaksi besar Satria dan Arlo seperti di mock belum dibuat. Sebelum itu, seluruh branch
-direview sekali lagi.
+kemunculannya dari laut, dan reaksi besar Satria dan Arlo seperti di mock belum dibuat. Ada enam catatan kecil dari
+review akhir yang ditunda sebagai tindak lanjut, misalnya tes untuk tombol J saat ikan sedang ditarik dan batas aman
+untuk `Pixmap.Line`.
