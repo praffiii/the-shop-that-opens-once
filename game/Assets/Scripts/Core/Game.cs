@@ -10,7 +10,7 @@ namespace Shop
 
     /// <summary>
     /// The story so far: the chapter, the time of day, what the courier carries and has noticed, and saving.
-    /// Chapter 0 is the prologue, 1 to 7 are the nights and 8 is the epilogue.
+    /// Chapter 0 is the prologue, 1 to 7 are the nights and 8 is the epilogue and 9 is the post-game.
     /// What the courier carries goes on from one chapter to the next. A flag (<see cref="Mark"/>) or a note lasts the
     /// chapter, unless it is a standing fact the later chapters build on (<see cref="Remember"/>, a kept note).
     /// The game saves as each chapter starts and at each checkpoint in it (each turn of the clock), in one JSON value.
@@ -18,6 +18,8 @@ namespace Shop
     public static class Game
     {
         public const int Epilogue = 8;
+        /// <summary>After the ending: Bellwood with no story, entered from the title's "Back to Bellwood".</summary>
+        public const int PostGame = 9;
         const string SaveKey = "save";
 
         public static int Chapter { get; private set; }

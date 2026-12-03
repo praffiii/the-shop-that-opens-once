@@ -18,29 +18,29 @@ namespace Shop
         static Vector2 V(float x, float y) => new(x, y);
 
         // The Prologue's Day 0, and every chapter after it.
-        static readonly int[] DayZero = { 0 }, AfterDayZero = { 1, 2, 3, 4, 5, 6, 7, 8 }, Nights = { 1, 2, 3, 4, 5, 6, 7 };
+        static readonly int[] DayZero = { 0 }, AfterDayZero = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, Nights = { 1, 2, 3, 4, 5, 6, 7 };
         // Night 2 keeps Pip at Grandma Nora's all day, Mia at her stall and the Gardener at his chamomile; the other days
         // they go about as usual
-        static readonly int[] NightTwo = { 2 }, NotNightTwo = { 0, 1, 3, 4, 5, 6, 7, 8 };
+        static readonly int[] NightTwo = { 2 }, NotNightTwo = { 0, 1, 3, 4, 5, 6, 7, 8, 9 };
         // the days the story takes the Mender into his forge at midday (Night 1's watch, Night 5's shoes); the others he
         // tinkers with the old engine on the platform
-        static readonly int[] ForgeDays = { 1, 5 }, EngineDays = { 0, 2, 3, 4, 6, 7, 8 };
+        static readonly int[] ForgeDays = { 1, 5 }, EngineDays = { 0, 2, 3, 4, 6, 7, 8, 9 };
         // Night 3 keeps Theo shut in his studio behind its chain, Leo on the coffee stall's terrace, Valdo on the beach
         // street and Arlo mending nets in the salt store; the coffee drinkers sit over their cups
-        static readonly int[] NightThree = { 3 }, NotNightThree = { 0, 1, 2, 4, 5, 6, 7, 8 }, FromNightThree = { 3, 4, 5, 6, 7, 8 };
+        static readonly int[] NightThree = { 3 }, NotNightThree = { 0, 1, 2, 4, 5, 6, 7, 8, 9 }, FromNightThree = { 3, 4, 5, 6, 7, 8, 9 };
         // Night 4 (the key with no engraving): the village hall's lobby and Sam's basement archive open from it on.
-        static readonly int[] NightFour = { 4 }, NotNightFour = { 0, 1, 2, 3, 5, 6, 7, 8 }, FromNightFour = { 4, 5, 6, 7, 8 };
+        static readonly int[] NightFour = { 4 }, NotNightFour = { 0, 1, 2, 3, 5, 6, 7, 8, 9 }, FromNightFour = { 4, 5, 6, 7, 8, 9 };
         // Night 5 (the mismatched shoes): Leo limps instead of running his laps and waits for the sundown on his hill, not
         // up on the lookout; Valdo measures the main road and the Baker's lad parks his bicycle on the square.
-        static readonly int[] NightFive = { 5 }, LeoRuns = { 0, 1, 2, 4 }, LeoWatches = { 1, 2, 3, 4, 6, 7, 8 };
+        static readonly int[] NightFive = { 5 }, LeoRuns = { 0, 1, 2, 4 }, LeoWatches = { 1, 2, 3, 4, 6, 7, 8, 9 };
         static readonly int[] NightSeven = { 7 };
         // once a night's keepsake is home, its owner shows it: Pip keeps Mochi in hand, Theo's darkroom is open again and
         // Leo runs his laps flat out
-        static readonly int[] BeforeMochi = { 0, 1 }, WithMochi = { 3, 4, 5, 6, 7 }, FromNightThreeOn = { 3, 4, 5, 6, 7, 8 };
-        static readonly int[] BeforeNightThree = { 0, 1, 2 }, LeoSprints = { 6, 7, 8 };
+        static readonly int[] BeforeMochi = { 0, 1 }, WithMochi = { 3, 4, 5, 6, 7, 9 }, FromNightThreeOn = { 3, 4, 5, 6, 7, 8, 9 };
+        static readonly int[] BeforeNightThree = { 0, 1, 2 }, LeoSprints = { 6, 7, 8, 9 };
         // Day 8, the epilogue: the whole village gathers before the hall in the morning, and at Satria's gate at midday,
         // instead of their everyday mornings on the square and middays at home; the shop in the grove is gone
-        static readonly int[] DayEight = { 8 }, BeforeDayEight = { 0, 1, 2, 3, 4, 5, 6, 7 }, NotNightTwoNorEight = { 0, 1, 3, 4, 5, 6, 7 }, NotNightFourNorEight = { 0, 1, 2, 3, 5, 6, 7 };
+        static readonly int[] DayEight = { 8 }, BeforeDayEight = { 0, 1, 2, 3, 4, 5, 6, 7, 9 }, NotNightTwoNorEight = { 0, 1, 3, 4, 5, 6, 7, 9 }, NotNightFourNorEight = { 0, 1, 2, 3, 5, 6, 7, 9 };
 
         // The coast's fisher carries the catch landed at the jetty's foot to the fish rack; the salt worker rakes the
         // salt pans and carries the sacks to the salt store.
