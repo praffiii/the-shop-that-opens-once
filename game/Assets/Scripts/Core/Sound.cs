@@ -83,17 +83,21 @@ namespace Shop
             return clip;
         }
 
-        /// <summary>Cross-fades to a mood's music (music_&lt;mood&gt;) and to the time of day's ambience. Indoors, the wind and the ambience drop.</summary>
-        public static void Mood(string newMood, bool indoors)
+        /// <summary>
+        /// Cross-fades to a mood's music (music_&lt;mood&gt;) and to the time of day's ambience, or to another bed
+        /// (amb_&lt;ambience&gt;, the coast's for fishing) when one is given and it is not raining. Indoors, the wind and the
+        /// ambience drop.
+        /// </summary>
+        public static void Mood(string newMood, bool indoors, string ambience = null)
         {
-            if (Instance) Instance.SetMood(newMood, indoors);
+            if (Instance) Instance.SetMood(newMood, indoors, ambience);
         }
 
-        void SetMood(string newMood, bool indoors)
+        void SetMood(string newMood, bool indoors, string bedName)
         {
             if (!wind.isPlaying) wind.Play();
             target[2] = indoors ? IndoorWind : 1f;
-            var phase = Main.Raining ? "amb_rain" : "amb_" + Game.Phase.ToString().ToLowerInvariant();
+            var phase = Main.Raining ? "amb_rain" : "amb_" + (bedName ?? Game.Phase.ToString().ToLowerInvariant());
             if (phase != amb)
             {
                 amb = phase;

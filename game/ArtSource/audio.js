@@ -19,7 +19,7 @@
 
   // 16 bars of A minor; chords as [bass, ...voicing]. 'resolved' swaps Am->C, Em->G.
   const PROG = 'Am Am F C Dm Am Em Em Am Am F G C F Em Am'.split(' ');
-  const CHORDS = { Am: [45, 57, 60, 64], F: [41, 57, 60, 65], C: [48, 55, 60, 64], Dm: [38, 57, 62, 65], Em: [40, 55, 59, 64], G: [43, 55, 59, 62], Bb: [46, 58, 62, 65], Gm: [43, 58, 62, 67], A: [45, 57, 61, 64], D: [38, 54, 57, 62], E: [40, 56, 59, 64] };
+  const CHORDS = { Am: [45, 57, 60, 64], F: [41, 57, 60, 65], C: [48, 55, 60, 64], Dm: [38, 57, 62, 65], Em: [40, 55, 59, 64], G: [43, 55, 59, 62], Bm: [47, 59, 62, 66], Bb: [46, 58, 62, 65], Gm: [43, 58, 62, 67], A: [45, 57, 61, 64], D: [38, 54, 57, 62], E: [40, 56, 59, 64] };
   const MAJOR = { Am: 'C', Em: 'G' };
   const tune = (bars) => bars.replace(/\|/g, ' ').trim().split(/\s+/).map(midi);
   // Melody in eighths; opens with the 1-0-1-7 motif of 10:17 (A4 A3 A4 G5: the 0 the root an octave down).
@@ -130,6 +130,21 @@
         v.hit({ type: 'highpass', f: 6500, vol: v.s % 2 ? 0.05 : 0.028, dur: 0.05, atk: 0.004 });
       },
     },
+    /* The jetty, for fishing: at 69 in 3/4, slow and sparse, a nylon guitar picking a line with long rests in D major,
+       a plucked bass on each bar's one, a soft pad swelling in every other bar and a light pluck on the off beat. */
+    fishing: {
+      lp: 1700, wet: 0.3, oct: 0, lead: { ...GUITAR, vol: 0.04, dec: 1.8 },
+      prog: 'D D Bm Bm G G A A D D Bm Bm G A D D'.split(' '),
+      mel: tune(`F#5 . . . . . | E5 . . . D5 . | B4 . . . . . | . . . . . . |
+                 G5 . . . F#5 . | E5 . . . . . | C#5 . . . E5 . | A4 . . . . . |
+                 F#5 . . . A5 . | B5 . . . . . | F#5 . . . D5 . | . . . . . . |
+                 D5 . . . E5 . | C#5 . . . . . | D5 . . . . . | . . . . . .`),
+      comp(v) {
+        if (v.s === 0) v.note(v.bass, { ...GUITAR, lp: 1100, vol: 0.045, dec: 1.4 });
+        if (v.s === 0 && v.bar % 2 === 0) v.ch.forEach(m => v.note(m, { partials: WARM, vol: 0.013, atk: 0.9, dec: 4.2 }));
+        if (v.s === 3) v.note(v.ch[1 + v.bar % 2], { ...GUITAR, vol: 0.014, dec: 0.9 });
+      },
+    },
   };
 
   const CAPTIONS = {
@@ -141,6 +156,7 @@
     lantern_out: 'A lantern going out, one low warm note', waves: 'Waves breaking on the rocks', chain: 'A chain and padlock coming off a door', tea: 'Tea poured into a clay cup', projector: 'An 8mm projector rattling', shutter: 'An 8mm camera cranked and clicking', thunder: 'Thunder rolling', drip: 'Water dripping into a tin bucket', vault: 'A vault door unbolted and swinging open', ledger: 'A ledger page turned', seal: 'A wax seal cracking', unfold: 'A letter unfolded', run: 'Running feet', start_whistle: 'A starting whistle', radio_static: 'Radio static', radio_hum: 'A radio humming, tuned in', musicbox: "Mother's music box playing", tear: 'Paper tearing', flutter: 'Paper scraps fluttering away', train: 'The old engine steaming down the line', cheer: 'The village cheering', stamp: 'A stamp thumped down',
     crank: 'A music box crank winding a notch', mbox_1: 'A music-box note', mbox_2: 'A music-box note', mbox_3: 'A music-box note', mbox_4: 'Two quick music-box notes', klangg: 'A spring twanging loose', stall: 'A music box running down', drawer: 'A hidden catch clicking, a drawer sliding out', rip: 'Paper ripping', crumple: 'Paper crumpling',
     radio_crackle: 'Radio static crackling', radio_howl: 'A radio howling', radio_tone: 'A clean tone on the radio', keroncong: 'Keroncong on an old radio', ink_spill: 'Ink spilling', wax_press: 'A wax seal pressed',
+    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
   };
 
   const FX = {
@@ -607,6 +623,46 @@
       for (let k = 0; k < 6; k++) s._noise(t + k * 0.025, { f: 2600 + ((k * 7) % 5) * 260, q: 4, vol: 0.06, dur: 0.015, atk: 0.001 });
     },
     crumple: (s, t) => [0, 0.05, 0.12, 0.2, 0.27, 0.36].forEach((d, k) => s._noise(t + d, { f: 2000 + ((k * 3) % 4) * 400, q: 0.9, vol: 0.2 - 0.02 * k, atk: 0.005, dur: 0.06 })),
+    /* Fishing at Arlo's jetty: the cast and the line running out, the float landing, a strike, the reel, a snapped line,
+       the catch on the boards, and Satria's journal. */
+    cast: (s, t) => {
+      s._noise(t, { f: 500, f2: 2600, q: 0.8, vol: 0.3, atk: 0.12, dur: 0.32 });
+      s._note(t + 0.18, 1300, { vol: 0.012, dec: 0.25, atk: 0.01, glide: 0.6 });
+    },
+    zip: (s, t) => {
+      s._noise(t, { type: 'highpass', f: 3000, f2: 5200, vol: 0.12, atk: 0.04, dur: 0.6 });
+      for (let k = 0; k < 10; k++) s._noise(t + k * 0.055, { type: 'highpass', f: 2800, vol: 0.05, dur: 0.012, atk: 0.001 });
+    },
+    plop: (s, t) => {
+      s._note(t, 340, { vol: 0.08, dec: 0.14, atk: 0.002, glide: 1.9 });
+      s._noise(t, { type: 'lowpass', f: 700, vol: 0.3, dur: 0.07, atk: 0.002 });
+      s._noise(t + 0.06, { f: 1600, f2: 900, q: 1.2, vol: 0.12, atk: 0.01, dur: 0.18 });
+    },
+    bite: (s, t) => {
+      s._noise(t, { type: 'lowpass', f: 900, vol: 0.45, dur: 0.08, atk: 0.002 });
+      s._noise(t + 0.03, { f: 1400, f2: 3800, q: 0.8, vol: 0.28, atk: 0.02, dur: 0.38 });
+      s._note(t, 260, { vol: 0.05, dec: 0.12, atk: 0.002, glide: 1.6 });
+    },
+    reel: (s, t) => { for (let k = 0; k < 8; k++) s._noise(t + k * 0.09, { f: 3200 + (k % 2) * 400, q: 3, vol: 0.12, dur: 0.018, atk: 0.001 }); },
+    reel_fast: (s, t) => { for (let k = 0; k < 14; k++) s._noise(t + k * 0.045, { f: 3400 + (k % 2) * 400, q: 3, vol: 0.12, dur: 0.014, atk: 0.001 }); },
+    snap: (s, t) => {
+      s._noise(t, { type: 'highpass', f: 2200, vol: 0.32, dur: 0.03, atk: 0.001 });
+      s._note(t + 0.01, 880, { type: 'triangle', vol: 0.04, dec: 0.5, atk: 0.002, glide: 0.5 });
+    },
+    land: (s, t) => {
+      s._noise(t, { type: 'lowpass', f: 380, vol: 0.4, dur: 0.07, atk: 0.003 });
+      s._noise(t + 0.02, { f: 1800, f2: 3200, q: 0.9, vol: 0.14, atk: 0.01, dur: 0.22 });
+      [0.24, 0.42, 0.56].forEach((d, k) => s._noise(t + d, { type: 'lowpass', f: 520, vol: 0.22 - 0.05 * k, dur: 0.05, atk: 0.002 }));
+    },
+    book_open: (s, t) => {
+      s._noise(t, { f: 1800, f2: 3600, q: 0.8, vol: 0.2, atk: 0.04, dur: 0.22 });
+      s._noise(t + 0.2, { type: 'lowpass', f: 420, vol: 0.18, dur: 0.06, atk: 0.003 });
+    },
+    book_close: (s, t) => {
+      s._noise(t, { f: 3000, f2: 1600, q: 0.8, vol: 0.14, atk: 0.02, dur: 0.12 });
+      s._noise(t + 0.1, { type: 'lowpass', f: 360, vol: 0.32, dur: 0.07, atk: 0.002 });
+    },
+    page_turn: (s, t) => s._noise(t, { f: 2200, f2: 5000, q: 0.8, vol: 0.22, atk: 0.06, dur: 0.24 }),
   };
 
   /* Voice blips (the bible's 3.1B): one short syllable per letter as a line types out, Animal Crossing style. Each is

@@ -8,12 +8,13 @@
   const SETTLE = 0.25;                        // Sound eases into its mood's filter and echo over 10 ms; start once they're set
   const LOUD = -38;                           // every mood's loudness (RMS, dBFS), the dusk theme's, so none sounds faint by the others
   const WIND = 2 / 0.07, FADE = 4;            // the wind loop: two periods of its 0.07 Hz swell, so its loudness lines up
-  const MOODS = ['dusk', 'night', 'shop', 'memory', 'resolved', 'coast', 'loom', 'letter', 'dawn', 'market'];
+  const MOODS = ['dusk', 'night', 'shop', 'memory', 'resolved', 'coast', 'loom', 'letter', 'dawn', 'market', 'fishing'];
   const EFFECTS = ['bell', 'tick', 'chime', 'motif', 'page', 'pop', 'wrong', 'right', 'whoosh', 'latch', 'bus_far', 'bus_stop', 'drop', 'gate', 'door', 'bed', 'blow', 'crickets', 'bell_toll', 'match', 'scrub', 'pour', 'hiss', 'kettle', 'pen', 'sift', 'thump', 'click', 'ting', 'ticktock', 'oil', 'flare', 'whistle', 'rain', 'clink', 'snip', 'rustle', 'whir', 'trrak', 'knot', 'spray', 'lullaby',
     'pump', 'squeal', 'gurgle', 'tumbler', 'blot', 'pinch', 'fan',
     'lantern_out', 'waves', 'chain', 'tea', 'projector', 'shutter', 'thunder', 'drip', 'vault', 'ledger', 'seal', 'unfold', 'run', 'start_whistle', 'radio_static', 'radio_hum', 'musicbox', 'tear', 'flutter', 'train', 'cheer', 'stamp',
     'climb', 'gust', 'sreek', 'snag', 'pluck', 'slosh', 'ice', 'bubble', 'alarm', 'radio_crackle', 'radio_howl', 'radio_tone', 'keroncong', 'ink_spill', 'wax_press',
-    'crank', 'mbox_1', 'mbox_2', 'mbox_3', 'mbox_4', 'klangg', 'stall', 'drawer', 'rip', 'crumple'];
+    'crank', 'mbox_1', 'mbox_2', 'mbox_3', 'mbox_4', 'klangg', 'stall', 'drawer', 'rip', 'crumple',
+    'cast', 'zip', 'plop', 'bite', 'reel', 'reel_fast', 'snap', 'land', 'book_open', 'book_close', 'page_turn'];
 
   // Math.random with a fixed seed (mulberry32), so Sound's noise, and so every export, comes out the same.
   const seeded = a => () => {
