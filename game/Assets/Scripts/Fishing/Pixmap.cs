@@ -72,6 +72,7 @@ namespace Shop
         /// <summary>A Bresenham line; every <paramref name="every"/>th pixel takes the second colour (a rod's nodes).</summary>
         public void Line(int x0, int y0, int x1, int y1, Color32 c, Color32 node, int every)
         {
+            if ((Far(x0, y0) || Far(x1, y1)) && !Cut(ref x0, ref y0, ref x1, ref y1)) return;
             int dx = Mathf.Abs(x1 - x0), dy = -Mathf.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, i = 0;
             while (true)
             {
@@ -113,6 +114,27 @@ namespace Shop
         }
 
         static float Sq(float v) => v * v;
+
+        // An end past a margin of W + H round the picture is a runaway value (a NaN rounds to int.MinValue): the line is
+        // cut to that margin first, so it is never walked across billions of pixels. Lines near the picture are untouched.
+        bool Far(int x, int y) => x < -(W + H) || x > 2 * W + H || y < -(W + H) || y > W + 2 * H;
+
+        // Liang-Barsky: the part of the line inside the margin, or false when none of it is
+        bool Cut(ref int x0, ref int y0, ref int x1, ref int y1)
+        {
+            double m = W + H, dx = (double)x1 - x0, dy = (double)y1 - y0, t0 = 0, t1 = 1;
+            bool Edge(double p, double q)
+            {
+                if (p == 0) return q >= 0;
+                var r = q / p;
+                if (p < 0) t0 = System.Math.Max(t0, r);
+                else t1 = System.Math.Min(t1, r);
+                return t0 <= t1;
+            }
+            if (!Edge(-dx, x0 + m) || !Edge(dx, W + m - x0) || !Edge(-dy, y0 + m) || !Edge(dy, H + m - y0)) return false;
+            (x0, y0, x1, y1) = ((int)System.Math.Round(x0 + t0 * dx), (int)System.Math.Round(y0 + t0 * dy), (int)System.Math.Round(x0 + t1 * dx), (int)System.Math.Round(y0 + t1 * dy));
+            return true;
+        }
 
         /// <summary>Lays a layer of the same size over this one, by its cover.</summary>
         public void Over(Pixmap layer)

@@ -75,6 +75,18 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void ALineFromFarOffTheScreenIsCutNotWalked()
+        {
+            // a runaway end (what a NaN rounds to) must not walk a billion pixels to reach the picture
+            var to = new Pixmap(40, 20);
+            var c = new Color32(9, 9, 9, 255);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            to.Line(-1_000_000_000, 5, 10, 5, c); // far enough to take seconds, short of the overflow a NaN end hits
+            Assert.Less(clock.ElapsedMilliseconds, 100, "the line was walked from far away");
+            for (var x = 0; x < 40; x++) Assert.AreEqual(x <= 10 ? c : default, to.P[5 * 40 + x], $"x {x}");
+        }
+
+        [Test]
         public void ALongHitchCannotThrowABodyOrAFishOffTheScreen()
         {
             // a slow frame under the tests' sped-up clock is seconds long; nothing on a spring or a line may blow up on it
