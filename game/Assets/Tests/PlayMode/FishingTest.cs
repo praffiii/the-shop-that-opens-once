@@ -54,13 +54,15 @@ namespace Shop.Tests
         public IEnumerator AfkLandsOnlyCommons() => Run(async main =>
         {
             await Open(main);
-            var fought = false;
+            var (fought, faced) = (false, false);
             await Until(() =>
             {
                 fought |= main.Fishing.State == FishingView.Beat.Fighting;
+                faced |= main.Fishing.Panel != null;
                 return FishData.All.Sum(s => Catches.Get(s.Id)?.Count ?? 0) >= 3;
             }, "three catches while dozing");
             Assert.IsFalse(fought, "A dozing Satria never reels on the bar");
+            Assert.IsFalse(faced, "A dozing Satria pulls no faces");
             foreach (var s in FishData.All.Where(s => Catches.Get(s.Id) != null))
             {
                 Assert.AreEqual(0, s.Star, s.Id);
@@ -82,6 +84,66 @@ namespace Shop.Tests
             await Reel(main);
             await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch");
             Assert.IsNull(main.Fishing.Bar, "The bar goes with the fight");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ABiteStartlesSatria() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            FishingView.NextBite = "belanak";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            Assert.AreEqual("kaget", main.Fishing.Panel);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ANewSpeciesGladdensHimAndARepeatIsQuiet() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            foreach (var first in new[] { true, false })
+            {
+                await Catch(main, "belanak");
+                Assert.AreEqual(first ? "senang" : null, main.Fishing.Panel, first ? "A new species" : "A repeat");
+                await Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            }
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AStarCatchAmazesHim() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            await Catch(main, "duri");
+            Assert.AreEqual("takjub", main.Fishing.Panel);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ALostStarLetsHimDownAndLeavingClearsIt() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            FishingView.NextBite = "duri";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            var held = false; // the zone kept away from the fish till it gets away
+            while (main.Fishing.State == FishingView.Beat.Fighting)
+            {
+                var b = main.Fishing.Bar;
+                var away = b != null && b.ZoneY + b.Zone / 2f > b.FishY + b.FishHeight / 2f;
+                if (away != held) Hold(held = away);
+                await Awaitable.NextFrameAsync();
+            }
+            Hold(false);
+            Assert.AreEqual(FishingView.Beat.Ready, main.Fishing.State, "It got away");
+            Assert.AreEqual("kecewa", main.Fishing.Panel);
+            await Press(Key.Escape);
+            await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+            await Open(main);
+            Assert.IsNull(main.Fishing.Panel, "No panel left from before");
         });
 
         [UnityTest, Timeout(120000)]
@@ -227,6 +289,22 @@ namespace Shop.Tests
                 await Awaitable.NextFrameAsync();
             }
             if (held) Hold(false);
+        }
+
+        // casts for this fish, answers its bite and reels it in, ending on its catch; a ★ fish that slips away is cast for again
+        static async Awaitable Catch(Main main, string fish)
+        {
+            for (var tries = 0; ; tries++)
+            {
+                Assert.Less(tries, 6, $"Never landed {fish}");
+                FishingView.NextBite = fish;
+                await Press(Key.Space);
+                await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+                await Press(Key.Space);
+                await Reel(main);
+                await Until(() => main.Fishing.State is FishingView.Beat.Card or FishingView.Beat.Ready, "landed or lost");
+                if (main.Fishing.State == FishingView.Beat.Card) return;
+            }
         }
 
         internal static async Awaitable Press(Key key)

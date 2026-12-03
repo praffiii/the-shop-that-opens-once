@@ -13,6 +13,16 @@ namespace Shop.Tests
         static readonly Morph[] Morphs = (Morph[])Enum.GetValues(typeof(Morph));
 
         [Test]
+        public void FourFacesForTheComicPanel()
+        {
+            foreach (var mood in new[] { "kaget", "senang", "takjub", "kecewa" })
+            {
+                var tex = Art.Texture("fish/panel_" + mood);
+                Assert.AreEqual((104, 76), (tex.width, tex.height), mood);
+            }
+        }
+
+        [Test]
         public void EverySpeciesHasArt()
         {
             foreach (var s in FishData.All)
