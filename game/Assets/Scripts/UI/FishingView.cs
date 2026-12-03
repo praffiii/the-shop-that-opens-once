@@ -29,14 +29,15 @@ namespace Shop
         static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         static readonly Vector2Int[] Lands = { new(122, 89), new(132, 88), new(142, 87) };
-        const float CardWidth = 176, BubbleWidth = 250, Margin = 8;
+        const float CardWidth = 176, BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
+        const string Speaker = "<color=#2f6fae>Arlo:</color> ";
         static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
         static readonly Dictionary<Morph, string> MorphWords = new() { [Morph.Albino] = "Albino", [Morph.Emas] = "Golden", [Morph.Bayang] = "Shadow" };
 
         /// <summary>For tests: the next fish to bite, whatever the table says; it clears as it bites.</summary>
         public static string NextBite;
 
-        /// <summary>Arlo's line for a moment at the jetty; null (or a null line) and he says nothing.</summary>
+        /// <summary>Arlo's line for a moment at the jetty (<see cref="JettyTalk"/>); null (or a null line) and he says nothing.</summary>
         public Func<JettyMoment, string> Talk;
 
         public Beat State { get; private set; }
@@ -57,6 +58,9 @@ namespace Shop
         bool arlo, dozing, woke;
         float tau, idle, sinceTalk, talkLeft, held, tension, reel;
         bool pulling;
+        string spoken;
+        float typed;
+        int lines;
         float[] twitches = Array.Empty<float>();
 
         static float Speed => Main.Auto ? 100 : 1;
@@ -79,6 +83,7 @@ namespace Shop
             v.cardNew = Look.Label("NEW!", v.card.transform, default, Art.Color("#d8503f"));
             v.bubble = Look.Panel("panel", v.transform);
             v.words = Look.Label("", v.bubble.transform, new Rect(Margin, 4, BubbleWidth - 2 * Margin, 0));
+            v.Talk = moment => JettyTalk.Line(Game.Chapter, Game.Phase, moment, v.lines++);
             v.gameObject.SetActive(false);
             return v;
         }
@@ -90,7 +95,7 @@ namespace Shop
         public async Awaitable Show(bool arloHere, System.Random random)
         {
             (arlo, rng) = (arloHere, random);
-            (idle, dozing, woke, sinceTalk) = (0, false, false, TalkGap);
+            (idle, dozing, woke, sinceTalk, lines) = (0, false, false, TalkGap, 0);
             var all = (JObject)Art.Json("fish/view")["light"];
             light = (JObject)all[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
             scene.Clear();
@@ -287,6 +292,17 @@ namespace Shop
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
             var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
             Look.Place(picture.rectTransform, new Rect(area.x + shake * scale, area.y, area.width, area.height));
+            if (bubble.gameObject.activeSelf && typed < spoken.Length) Type();
+        }
+
+        // Arlo's line typed out with his voice's blips; the rest is laid out unseen, so no word jumps a line.
+        void Type()
+        {
+            var was = (int)typed;
+            typed = Mathf.Min(spoken.Length, typed + TypeSpeed * Settings.Pace * Time.deltaTime);
+            var n = (int)typed;
+            if (n > was && char.IsLetterOrDigit(spoken[n - 1])) Sound.Blip("arlo", 1f + (char.ToLowerInvariant(spoken[n - 1]) * 7 % 9 - 4) * .025f);
+            words.text = Speaker + spoken[..n] + "<color=#00000000>" + spoken[n..] + "</color>";
         }
 
         // Who does what in the scene now, as the mockup choreographs each beat.
@@ -420,10 +436,12 @@ namespace Shop
             if (!arlo || Talk == null || sinceTalk < TalkGap || State == Beat.Fighting) return false;
             var line = Talk(moment);
             if (string.IsNullOrEmpty(line)) return false;
-            Look.SetText(words, Lang.F("<color=#2f6fae>Arlo:</color> {0}", Lang.T(line)));
+            (spoken, typed) = (Lang.T(line), 0);
+            words.text = Speaker + spoken; // sized for the whole line, then typed out
             Look.Place(bubble.rectTransform, new Rect(area.x + Margin, area.y + Margin, BubbleWidth, Mathf.Ceil(words.preferredHeight) + 10));
+            words.text = Speaker;
             bubble.gameObject.SetActive(true);
-            (sinceTalk, talkLeft) = (0, TalkSeconds);
+            (sinceTalk, talkLeft) = (0, TalkSeconds + spoken.Length / TypeSpeed);
             return true;
         }
     }
