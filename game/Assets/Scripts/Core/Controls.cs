@@ -31,6 +31,13 @@ namespace Shop
         /// <summary>Space or Enter held down, as a treadle is pumped (Night 2's sewing).</summary>
         public static bool Holding => Held(Key.Space, Key.Enter);
         public static bool Bag => Pressed(Key.E);
+        /// <summary>J: Satria's journal opens, or shuts.</summary>
+        public static bool Journal => Pressed(Key.J);
+        /// <summary>A or D: the journal turns back a section (-1) or on (1).</summary>
+        public static int Turn => (Pressed(Key.D) ? 1 : 0) - (Pressed(Key.A) ? 1 : 0);
+        /// <summary>The arrow keys pressed this frame, y down: the journal's pick moves.</summary>
+        public static Vector2Int Arrows => new((Pressed(Key.RightArrow) ? 1 : 0) - (Pressed(Key.LeftArrow) ? 1 : 0),
+            (Pressed(Key.DownArrow) ? 1 : 0) - (Pressed(Key.UpArrow) ? 1 : 0));
         public static bool Inspect => Pressed(Key.I);
         public static bool Cancel => Pressed(Key.Escape);
         public static bool Retry => Pressed(Key.R);

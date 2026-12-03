@@ -74,6 +74,8 @@ namespace Shop
         };
 
         public static Main Instance { get; private set; }
+        /// <summary>A chapter made but not begun, to read from (the book reads each night's journal page).</summary>
+        public static Chapter Make(int n) => Chapters[n](Instance);
         /// <summary>For tests: talk lines and cards move on by themselves, and choices take Talk.Picks.</summary>
         public static bool Auto;
         /// <summary>The screen canvas size in canvas px.</summary>
@@ -93,6 +95,7 @@ namespace Shop
         public Card Cards { get; private set; }
         public Credits Credits { get; private set; }
         public Journal Journal { get; private set; }
+        public Book Book { get; private set; }
         public Settings Settings { get; private set; }
         /// <summary>The screen minigames are played on (<see cref="Shop.Board"/>).</summary>
         public Board Board { get; private set; }
@@ -230,6 +233,7 @@ namespace Shop
             Cards = Card.Create(t);
             Credits = Credits.Create(t);
             Journal = Journal.Create(t);
+            Book = Book.Create(t);
             Reveal = Reveal.Create(t);
             Settings = Settings.Create(t);
             curtain = Look.Picture("Curtain", t);
@@ -655,6 +659,13 @@ namespace Shop
             Release();
         }
 
+        async Awaitable OpenBook()
+        {
+            Hold();
+            await Book.Show();
+            Release();
+        }
+
         async Awaitable Pause()
         {
             Hold();
@@ -740,7 +751,7 @@ namespace Shop
             Controls.MouseCanvas = new Vector2(Mathf.Floor(p.x), Mathf.Floor(Size.y - p.y));
             if (Place) Controls.MouseWorld = Pick(Controls.PointerScreen);
 
-            var input = !(Fishing.Handle() || Cards.Handle() || Credits.Handle() || Journal.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Tackle.Handle() || Talk.Handle() || Board.Handle());
+            var input = !(Fishing.Handle() || Cards.Handle() || Credits.Handle() || Journal.Handle() || Book.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Tackle.Handle() || Talk.Handle() || Board.Handle());
             if (input && Hud.Handle())
             {
                 Run(OpenBag());
@@ -751,6 +762,11 @@ namespace Shop
                 if (Controls.Bag)
                 {
                     Run(OpenBag());
+                    input = false;
+                }
+                else if (Controls.Journal && !cinema)
+                {
+                    Run(OpenBook());
                     input = false;
                 }
                 else if (Controls.Cancel)

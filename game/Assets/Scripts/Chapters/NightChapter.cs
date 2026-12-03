@@ -35,6 +35,10 @@ namespace Shop
         /// <summary>The journal page's word for the day ("Waiting"), and what Satria writes on it.</summary>
         protected abstract string Word { get; }
         protected abstract string Page { get; }
+        /// <summary>The night's name, for the book's list of nights.</summary>
+        public string NightTitle => Title;
+        /// <summary>The journal page written that evening: its heading ("Day One: Waiting") and Satria's words.</summary>
+        public (string heading, string page) Written => (Lang.F("Day {0}: {1}", Lang.T(Numbers[Night]), Lang.T(Word)), Page);
         /// <summary>The first night shows the routine at home step by step; later nights know it, and run it as one montage.</summary>
         protected virtual bool FullRoutine => Night == 1;
         /// <summary>Night 7 plays its day first: the last box is opened at the day's end, and the night ends at the door at dawn, not in bed.</summary>
@@ -331,7 +335,7 @@ namespace Shop
                 courier.Pose = "write";
                 Sfx("pen");
                 await Wait(1f);
-                await Main.ShowJournal(Lang.F("Day {0}: {1}", Lang.T(Numbers[Night]), Lang.T(Word)), Page);
+                await Main.ShowJournal(Written.heading, Written.page);
                 courier.Pose = "idle";
                 await Walk("courier", Main.Place.Find("bed").GlobalSpot);
                 LieDown();

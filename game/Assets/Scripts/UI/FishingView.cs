@@ -32,7 +32,7 @@ namespace Shop
         const float DissolveSeconds = .8f;
         const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
-        static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
+        internal static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
         static readonly Dictionary<Morph, string> MorphWords = new() { [Morph.Albino] = "Albino", [Morph.Emas] = "Golden", [Morph.Bayang] = "Shadow" };
 
         /// <summary>For tests: the next fish to bite, whatever the table says; it clears as it bites.</summary>
