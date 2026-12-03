@@ -75,6 +75,21 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void ALongHitchCannotThrowABodyOrAFishOffTheScreen()
+        {
+            // a slow frame under the tests' sped-up clock is seconds long; nothing on a spring or a line may blow up on it
+            var spring = new Spring();
+            var swing = new Swing();
+            for (var i = 0; i < 20; i++)
+            {
+                spring.Step(6, 240, 12, 3);
+                swing.Step(new Vector2(100 + i * 40, 50), 30, .6f);
+            }
+            Assert.That(spring.Value, Is.InRange(-50, 50), "the spring stays near its target");
+            Assert.IsFalse(float.IsNaN(swing.Angle) || float.IsInfinity(swing.Angle), "the swing stays a number");
+        }
+
+        [Test]
         public void ArloCanLookShocked()
         {
             var shot = new Shot();

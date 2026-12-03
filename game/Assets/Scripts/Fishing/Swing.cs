@@ -23,7 +23,7 @@ namespace Shop
         /// <param name="kick">0-1: how often it fights in bursts.</param>
         public void Step(Vector2 at, float dt, float kick)
         {
-            dt = Mathf.Max(dt, 1e-3f);
+            dt = Mathf.Clamp(dt, 1e-3f, Spring.MaxStep); // a slow frame would swing it off the screen and on to NaN
             if (!set) (set, hook, spin) = (true, at, -2);
             var v = (at - hook) / dt;
             var push = new Vector2(Mathf.Clamp((v.x - speed.x) / dt, -MaxPush, MaxPush), Mathf.Clamp((v.y - speed.y) / dt, -MaxPush, MaxPush));
