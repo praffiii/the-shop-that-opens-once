@@ -62,6 +62,27 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator OnlyANewFishGetsATag() => Run(async main =>
+        {
+            var parts = main.Fishing.GetComponentsInChildren<RectTransform>(true);
+            GameObject Part(string name) => parts.First(p => p.name == name).gameObject;
+            var (tag, rise) = (Part("tag"), Part("rise"));
+            Main.Auto = false; // at the player's own pace, so Satria stays awake to land them himself
+            await Open(main);
+            foreach (var first in new[] { true, false })
+            {
+                FishingView.NextBite = "belanak";
+                await Press(Key.Space);
+                await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+                await Press(Key.Space);
+                await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch");
+                Assert.AreEqual(first, tag.activeSelf, first ? "A new fish hangs a tag" : "A fish caught before has no tag");
+                Assert.AreEqual(!first, rise.activeSelf, first ? "A new fish has no rising line" : "A fish caught before rises as a line");
+                await Until(() => main.Fishing.State == FishingView.Beat.Ready, "the fish let go without a press");
+            }
+        });
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator TheJettyDissolvesIntoTheView() => Run(async main =>
         {
             var curtain = main.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Curtain");

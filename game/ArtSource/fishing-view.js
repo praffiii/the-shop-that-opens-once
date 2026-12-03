@@ -107,7 +107,10 @@
             '.ImmMmmmMmI.', 'IlmmmMmmmmMI', 'IMmmmmmMmmMI', '.IIIIIIIIII.', '............', '............'],
   };
   const BC = { I: INK, p: '#f29aa8', P: '#d8707f', o: '#f7a04a', O: '#d86f2e', b: '#f3d29a', c: '#b8743c',
-               w: '#fffaf0', g: '#e6e0cf', n: '#2f4a3a', m: '#6fae4a', M: '#3f7a34', l: '#a6d96a' };
+               w: '#fffaf0', g: '#e6e0cf', n: '#2f4a3a', m: '#6fae4a', M: '#3f7a34', l: '#a6d96a', k: '#c0604a', K: '#8f3f35' };
+  // Satria's journal, open, 13 x 11: where a new fish's spark flies on the catch.
+  const BOOK = ['.IIIII.IIIII.', 'IwwwwwIwwwwwI', 'IwggwwIwgggwI', 'IwwwwwIwwwwwI', 'IwgggwIwggwwI', 'IwwwwwIwwwwwI',
+                'IwggwwIwgggwI', 'IwwwwwIwwwwwI', 'IkkkkkIkkkkkI', 'IKKKKKKKKKKKI', '.IIIIIIIIIII.'];
   function grid(rows) {
     const [c, g] = canvas(rows[0].length, rows.length);
     rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') R(g, x, y, 1, 1, BC[ch]); }));
@@ -131,6 +134,7 @@
     for (const id in MARKS) png(`fish/${id}.png`, mark(MARKS[id]));
     for (const id in BAITS) png(`fish/tackle_${id}.png`, grid(BAITS[id]));
     for (const id in RODS) png(`fish/tackle_rod_${id}.png`, rodIcon(RODS[id]));
+    png('fish/book.png', grid(BOOK));
     json('fish/view.json', { light: LIGHT, rods: RODS });
   };
 })();
