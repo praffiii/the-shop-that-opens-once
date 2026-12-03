@@ -120,6 +120,29 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator AHitchDoesNotEatTheBite() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            FishingView.NextBite = "belanak";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            try
+            {
+                Time.captureDeltaTime = .4f; // two long frames, as a load can make
+                await Awaitable.NextFrameAsync();
+                await Awaitable.NextFrameAsync();
+            }
+            finally
+            {
+                Time.captureDeltaTime = 0;
+            }
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State != FishingView.Beat.Bite, "the bite answered or gone");
+            Assert.AreEqual(FishingView.Beat.Fighting, main.Fishing.State, "the bite was still there to answer");
+        });
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator ALostStarLetsHimDownAndLeavingClearsIt() => Run(async main =>
         {
             Main.Auto = false;
