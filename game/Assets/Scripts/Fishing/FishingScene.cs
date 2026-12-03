@@ -20,11 +20,18 @@ namespace Shop
         public int? Dip;
         public float? Flight;
         public float Sag;
-        /// <summary>The fish fighting under the water.</summary>
+        /// <summary>The fish fighting under the water, and which way it swims (1 toward the jetty).</summary>
         public Vector2Int? Under;
+        public int Facing;
+        /// <summary>0-1 of the hooked fish's leap clear of the water, from where (on the water) and by how much (dx, height).</summary>
+        public float? Leap;
+        public Vector2Int LeapFrom;
+        public Vector2 LeapBy;
         /// <summary>0-1 of the fish's tumble up out of the water.</summary>
         public float? Lift;
         public bool Held;
+        /// <summary>Radians the held fish is curled as it flops in Satria's hand.</summary>
+        public float Flop;
         /// <summary>Seconds since the fish was let back into the water (it goes in at 0.85 s, where it enters).</summary>
         public float? Drop;
         public bool Excl, Doze, Sparks;
@@ -43,7 +50,7 @@ namespace Shop
         public void Clear()
         {
             (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
-            (Dip, Flight, Sag, Under, Lift, Held, Drop) = (null, null, 6, null, null, false, null);
+            (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
         }
     }
@@ -102,6 +109,9 @@ namespace Shop
         readonly (float x, float vx, float next, int y)[] striders = new (float, float, float, int)[3];
         Vector2 fly = new(96, 100), flyTo = new(96, 100);
         float flyNext, clock, lastPull;
+        Vector2Int mouth; // where the line meets the fighting fish
+        Swing swing; // the fish hanging from the line as it is lifted
+        readonly Dictionary<(Texture2D, RectInt), (Color32[] p, bool left)> sprites = new();
         readonly Vector3[] bloom = new Vector3[W / 4 * (H / 4)], bloomBlur = new Vector3[W / 4 * (H / 4)];
 
         static FishingScene()
@@ -166,6 +176,7 @@ namespace Shop
                 }
             }
             if (s.Under is { } under) Fight(s, light, under, fr, q, t);
+            if (s.Lift == null) swing = null;
             if (s.Drop is { } drop) Release(s, light, drop, fr);
 
             screen.Over(props);
@@ -189,12 +200,12 @@ namespace Shop
                 if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, s.Land.y - 5, LineColour);
                 else Sag(t1, new Vector2Int(s.Land.x, s.Land.y - 6), s.Sag);
             }
-            if (tip is { } t2 && s.Under is { } u2) // taut to the fish, red while it is out of the zone
+            if (tip is { } t2 && s.Under != null) // taut to the fish, red while it is out of the zone
             {
                 var slack = s.Bar is { InZone: false };
-                screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, u2.x - 8, u2.y - 3, slack ? Pull : LineColour);
+                screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
             }
-            if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q);
+            if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q, dt);
             if (s.Sparks && s.Held)
             {
                 var spots = new[] { (held.x - 6, held.y + 4), (held.xMax + 4, held.y + 10), (held.x + 3, held.y - 6) };
@@ -262,10 +273,11 @@ namespace Shop
             var held = new RectInt();
             if (s.Held)
             {
-                var (tex, r) = FishPixels(s, fr);
-                var at = new Vector2Int(hand.x - r.height / 2, hand.y - r.width + 8);
-                Blit(props, tex, r, at.x, at.y, 1);
-                HeldAt = held = new RectInt(at.x, at.y, r.height, r.width);
+                var (src, w, h, _) = Sprite(s, fr);
+                var at = new Vector2Int(hand.x - h / 2, hand.y - w + 8);
+                var flop = s.Flop;
+                props.Turned(src, w, h, new Vector2(at.x + h / 2f, at.y + w / 2f), new Vector2(w / 2f, h / 2f), Mathf.PI / 2 + flop, u => flop * 8 * Sq((u / w - .5f) * 2));
+                HeldAt = held = new RectInt(at.x, at.y, h, w);
             }
             return (hand, tip, held);
         }
@@ -435,6 +447,26 @@ namespace Shop
 
         (Texture2D tex, RectInt rect) FishPixels(Shot s, int frame) => FishPixels(s.Fish, s.Size, s.Morph, frame);
 
+        // the shot's fish as pixels top row first, and whether its head (found by its eye) is on the left
+        (Color32[] p, int w, int h, bool left) Sprite(Shot s, int frame)
+        {
+            var (tex, r) = FishPixels(s, frame);
+            if (!sprites.TryGetValue((tex, r), out var o))
+            {
+                var all = Pixels(tex);
+                var p = new Color32[r.width * r.height];
+                int? eye = null;
+                for (var y = 0; y < r.height; y++)
+                    for (var x = 0; x < r.width; x++)
+                    {
+                        var c = p[y * r.width + x] = all[(r.y + r.height - 1 - y) * tex.width + r.x + x];
+                        if (eye == null && c.a > 0 && Same(c, Pupil)) eye = x;
+                    }
+                sprites[(tex, r)] = o = (p, (eye ?? 0) < r.width / 2f);
+            }
+            return (o.p, r.width, r.height, o.left);
+        }
+
         // fish passing under the surface now and then, as hints of what is down there
         void Passing(FishLight L, float t, int fr)
         {
@@ -450,23 +482,36 @@ namespace Shop
                 var x = dir > 0 ? -30 + age * speed : W + 30 - age * speed;
                 if (x < -40 || x > W + 40) continue;
                 var (tex, r) = FishPixels(fish, FishSize.Sedang, Morph.Normal, fr);
-                Blit(screen, tex, r, Pix.Round(x), y, 0, L.Lo, null, dir < 0, .32f);
+                Blit(screen, tex, r, Pix.Round(x), y, 0, L.Lo, dir < 0, .32f);
             }
         }
 
-        // the fish's shadow swinging under the water as it fights, spray off its back, a ring and a glow as it pulls
+        // the fish's shadow swimming hard under the water, or thrown clear of it; spray off its back, a ring and a glow as it pulls
         void Fight(Shot s, FishLight L, Vector2Int at, int fr, float q, float t)
         {
-            var (tex, r) = FishPixels(s, fr);
-            Blit(screen, tex, r, at.x - 10, at.y - 4, 0, L.Lo, null, false, .5f);
-            var e = new Vector2Int(at.x - 8, at.y - 3);
+            var (src, w, h, left) = Sprite(s, fr);
+            var pivot = new Vector2(w / 2f, h / 2f);
+            if (s.Leap is { } p)
+            {
+                Vector2 c = new(s.LeapFrom.x + s.LeapBy.x * p, s.LeapFrom.y - s.LeapBy.y * 4 * p * (1 - p));
+                Vector2 v = new(s.LeapBy.x, -s.LeapBy.y * 4 * (1 - 2 * p)); // its velocity, up to the leap's length
+                var ang = left ? Mathf.Atan2(-v.y, -v.x) : Mathf.Atan2(v.y, v.x);
+                screen.Turned(src, w, h, c, pivot, ang, u => 3.5f * Mathf.Sin(t * 28 - u * .3f) * Mathf.Abs(u / w - .5f) * 2);
+                mouth = Vector2Int.RoundToInt(Turn(c, pivot, ang, new Vector2(left ? 0 : w - 1, h / 2f)));
+                return;
+            }
+            var calm = s.Bar is not { InZone: false };
+            var swim = s.Facing > 0 ? -1 : 1; // up the bar is toward the jetty, to the left
+            screen.Turned(src, w, h, new Vector2(at.x - 8, at.y - 1), pivot, swim > 0 == left ? Mathf.PI : 0,
+                u => (calm ? 1.2f : 2.8f) * Mathf.Sin(t * (calm ? 9 : 20) - u * .35f) * Mathf.Abs(u / w - .5f) * 2, L.Lo, .5f);
+            var e = mouth = new Vector2Int(at.x - 8, at.y - 3);
             if (Mathf.Floor(t / .45f) != lastPull)
             {
                 lastPull = Mathf.Floor(t / .45f);
                 rings.Add((e, t, 9));
                 glows.Add((e, t, 8));
             }
-            var pull = s.Bend ?? .6f;
+            var pull = calm ? .5f : 1;
             for (var i = 0; i < 4; i++)
             {
                 var ph = (q * 2.5f + i / 4f) % 1;
@@ -474,30 +519,44 @@ namespace Shop
             }
         }
 
-        // The fish tumbling up out of the water along a curve into Satria's hand, shining as it turns.
-        void Lift(Shot s, float k, Vector2Int hand, Vector2Int? tip, int fr, float q)
+        // The fish lifted out of the water along a curve into Satria's hand, hanging from the hook by its mouth: it swings
+        // with every jerk of the line and fights in bursts, water running off its tail.
+        void Lift(Shot s, float k, Vector2Int hand, Vector2Int? tip, int fr, float q, float dt)
         {
             var p = .5f + .5f * Mathf.Sign(k - .5f) * Mathf.Pow(Mathf.Abs(2 * k - 1), 1.7f);
             Vector2 s0 = new(s.Land.x - 6, s.Land.y - 2), s1 = new(200, 20), s2 = new(hand.x - 6, hand.y - 6);
-            var at = Vector2Int.RoundToInt((1 - p) * (1 - p) * s0 + 2 * (1 - p) * p * s1 + p * p * s2);
-            var rot = (int)(q * 8) % 4;
-            var (tex, r) = FishPixels(s, fr);
-            var (w, h) = rot % 2 == 0 ? (r.width, r.height) : (r.height, r.width);
-            var (x, y) = (at.x - w / 2, at.y - h / 2);
-            if (tip is { } t) screen.Line(t.x, t.y, at.x, y, LineColour);
-            float? shine = k > .35f && k < .65f ? Mathf.Floor((k - .35f) / .3f * (w + 10)) - 5 : null;
-            Blit(screen, tex, r, x, y, rot, null, shine);
-            for (var i = 0; i < 5; i++)
+            var at = (1 - p) * (1 - p) * s0 + 2 * (1 - p) * p * s1 + p * p * s2;
+            (swing ??= new Swing()).Step(at, dt, .6f);
+            if (tip is { } t) screen.Line(t.x, t.y, Pix.Round(at.x), Pix.Round(at.y), LineColour);
+            var (src, w, h, left) = Sprite(s, fr);
+            var th = swing.Angle;
+            var ang = left ? Mathf.Atan2(Mathf.Cos(th), Mathf.Sin(th)) : Mathf.Atan2(-Mathf.Cos(th), -Mathf.Sin(th));
+            var pivot = new Vector2(left ? 0 : w - 1, h / 2f);
+            float Curl(float u) => swing.Curl((left ? u : w - u) / w);
+            screen.Turned(src, w, h, at, pivot, ang, Curl);
+            var tail = Turn(at, pivot, ang, new Vector2(left ? w - 1 : 0, h / 2f + Curl(left ? w - 1 : 0)));
+            for (var i = 0; i < 4; i++)
             {
-                var ph = (q * 1.5f + i / 5f) % 1;
-                screen.Fill(x + 2 + i * 4, y + h + Pix.Round(ph * 34), 1, 2, Foam);
+                var ph = (q * 1.5f + i / 4f) % 1;
+                screen.Fill(Pix.Round(tail.x) + i % 2, Pix.Round(tail.y) + 2 + Pix.Round(ph * 34), 1, 2, Foam);
             }
             if (k > .25f && k < .8f)
             {
-                var spots = new[] { (x - 6, y + 3), (x + w + 4, y + 6), (x + 8, y - 6), (x + w - 4, y + h + 3) };
+                var (x, y) = (Pix.Round(Mathf.Min(at.x, tail.x)), Pix.Round(Mathf.Min(at.y, tail.y)));
+                var spots = new[] { (x - 6, y + 3), (x + w / 2 + 4, y + 6), (x + 8, y - 6), (x + 4, y + w + 3) };
                 for (var i = 0; i < spots.Length; i++) Spark(spots[i].Item1, spots[i].Item2, new[] { 1, 2, 3, 2 }[((int)(q * 8) + i) % 4]);
             }
         }
+
+        // where a sprite point lands once the sprite is turned about its pivot to `at`
+        static Vector2 Turn(Vector2 at, Vector2 pivot, float angle, Vector2 point)
+        {
+            var d = point - pivot;
+            var (c, s) = (Mathf.Cos(angle), Mathf.Sin(angle));
+            return at + new Vector2(d.x * c - d.y * s, d.x * s + d.y * c);
+        }
+
+        static float Sq(float v) => v * v;
 
         // The fish lowered, dropped, and gone with a flick of its tail, a heart rising where it went in.
         void Release(Shot s, FishLight L, float tau, int fr)
@@ -511,7 +570,7 @@ namespace Shop
             if (tau > .85f && tau < 2.1f)
             {
                 var k = (tau - .85f) / 1.25f;
-                Blit(screen, tex, r, Pix.Round(Entry.x + k * 90), Entry.y + 2, 0, L.Lo, null, true, .45f);
+                Blit(screen, tex, r, Pix.Round(Entry.x + k * 90), Entry.y + 2, 0, L.Lo, true, .45f);
             }
             if (tau > .95f && tau < 2.2f) Mark("heart", Entry.x + 2, Pix.Round(Entry.y - 8 - (tau - .95f) * 14));
         }
@@ -789,7 +848,7 @@ namespace Shop
         /// Copies <paramref name="r"/> (Unity's rect, bottom-up) of a texture with its top-left at (x, y), turned a
         /// quarter clockwise <paramref name="rot"/> times. A mono copy paints every pixel but the outline in one colour.
         /// </summary>
-        void Blit(Pixmap to, Texture2D tex, RectInt r, int x, int y, int rot = 0, Color32? mono = null, float? shine = null, bool flip = false, float cover = 1)
+        void Blit(Pixmap to, Texture2D tex, RectInt r, int x, int y, int rot = 0, Color32? mono = null, bool flip = false, float cover = 1)
         {
             var src = Pixels(tex);
             var (w, h) = rot % 2 == 0 ? (r.width, r.height) : (r.height, r.width);
@@ -810,12 +869,6 @@ namespace Shop
                     {
                         if (Same(c, Ink)) continue;
                         c = m;
-                    }
-                    else if (shine is { } sh && !Same(c, Ink) && !Same(c, Pupil))
-                    {
-                        var d = ox + oy * .6f - sh;
-                        if (d >= 0 && d < 2) c = White;
-                        else if (d >= 2 && d < 3) c = Color32.Lerp(c, White, .5f);
                     }
                     var a = c.a / 255f * cover;
                     if (a >= 1) to.Put(x + ox, y + oy, c);
