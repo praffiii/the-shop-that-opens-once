@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export this folder's code-drawn art and synthesized sound into game/Assets/Resources/Art/.
 
-Usage: python3 export.py [--force] [part ...]    parts: areas, rooms, cast, sound (default: all)
+Usage: python3 export.py [--force] [part ...]    parts: areas, rooms, cast, sound, fishing (default: all)
 
 Renders export.html?only=<part> in headless Google Chrome and writes the files it returns: PNG and JSON as they
 are, and WAV audio encoded to OGG Vorbis with oggenc. Chrome is driven over the DevTools pipe, so a part may be
@@ -21,7 +21,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "Assets" / "Resources" / "Art"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-PARTS = ["areas", "rooms", "cast", "sound"]
+PARTS = ["areas", "rooms", "cast", "sound", "fishing"]
 
 
 def run(url: str) -> tuple[str, str]:
