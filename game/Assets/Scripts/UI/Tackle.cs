@@ -17,7 +17,7 @@ namespace Shop
         const int Rods = 0, Baits = 1, Floats = 2;
         static readonly string[] RowNames = { "Rod", "Bait", "Float" };
         static readonly string[] BaitIds = Array.ConvertAll((Bait[])Enum.GetValues(typeof(Bait)), b => b.ToString().ToLowerInvariant());
-        static readonly Dictionary<string, string> Names = new()
+        internal static readonly Dictionary<string, string> Names = new()
         {
             ["bambu"] = "Bamboo", ["kayu"] = "Wood", ["merah"] = "Red",
             ["cacing"] = "Worm", ["udang"] = "Shrimp", ["roti"] = "Bread", ["nasi"] = "Rice", ["lumut"] = "Moss",
