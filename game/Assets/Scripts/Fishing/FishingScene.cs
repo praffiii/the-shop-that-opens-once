@@ -27,10 +27,10 @@ namespace Shop
         public bool Held;
         /// <summary>Seconds since the fish was let back into the water (it goes in at 0.85 s, where it enters).</summary>
         public float? Drop;
-        public bool Excl, Doze, Flash, Sparks;
-        /// <summary>The tension arc (0-1, below 0 for none) and the good holds so far.</summary>
-        public float Tension;
-        public int Holds;
+        public bool Excl, Doze, Sparks;
+        /// <summary>The catch bar while a fish fights on it, and how far it has slid in (0 hidden, 1 in place).</summary>
+        public ReelBar Bar;
+        public float BarIn;
         public string Fish;
         public FishSize Size;
         public Morph Morph;
@@ -41,7 +41,7 @@ namespace Shop
         {
             (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
             (Dip, Flight, Sag, Under, Lift, Held, Drop) = (null, null, 6, null, null, false, null);
-            (Excl, Doze, Flash, Sparks, Tension, Holds) = (false, false, false, false, -1, 0);
+            (Excl, Doze, Sparks, Bar, BarIn) = (false, false, false, null, 0);
         }
     }
 
@@ -75,7 +75,13 @@ namespace Shop
         static readonly Color32 LampDark = Hex("#8a7a62"), LampCore = Hex("#fffbe6"), StriderBack = Hex("#3d2a2e"), Drop = Hex("#e6ecf8"), DropStreak = Hex("#c9d2ea");
         static readonly Color32[] Dragon = { Hex("#2a6f8a"), Hex("#3fb6c8"), Hex("#2f8fa8"), Hex("#7fe0f0") };
         static readonly Color32[] Trail = { Hex("#ffffff"), Hex("#fff0a8"), Hex("#ffd3a8"), Hex("#e79ab5") };
-        static readonly Color32[] Arc = { Hex("#86d964"), Hex("#f7cf6a"), Hex("#f2545b") };
+        static readonly Color32 BarFace = Hex("#fff1d2"), BarLight = Hex("#ffffff"), BarFoot = Hex("#e6cfa0"), Bubble = Hex("#e8f6ff");
+        static readonly Color32 ZoneIn = Hex("#9cf08f"), ZoneOut = Hex("#6fcf72"), ZoneEdge = Hex("#2f8f4e"), ZoneLight = Hex("#c9f28c"), MeterBack = Hex("#5a4636");
+        static readonly Color32[] Bands = { Hex("#c9ecff"), Hex("#a6dbff"), Hex("#84c3f5"), Hex("#6aa6e6"), Hex("#5288d2"), Hex("#3d6fc0") };
+        static readonly Color32[] Meter = { Hex("#f2545b"), Hex("#ffd86a"), Hex("#7fe07a") };
+        // the fish in the bar's column, head first, as [body, belly] for a common and a ★ fish
+        static readonly string[] Icon = { "..IIII.II", ".IebbbIbI", "IlllllbI.", ".IllllIbI", "..IIII.II" };
+        static readonly Color32[][] IconColours = { new[] { Hex("#9fb4d8"), Hex("#e6eef8") }, new[] { Hex("#f2545b"), Hex("#ffb0b8") } };
         static readonly List<int> Posts = new();
         // the sea's waves, each [along v, along u, speed, height, bent]; one too fine for its row is faded out, so the far
         // water goes calm instead of turning to noise
@@ -180,8 +186,11 @@ namespace Shop
                 if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, s.Land.y - 5, LineColour);
                 else Sag(t1, new Vector2Int(s.Land.x, s.Land.y - 6), s.Sag);
             }
-            if (tip is { } t2 && s.Under is { } u2) // taut to the fish, red while it pulls
-                screen.Line(t2.x + (s.Flash ? (int)(q * 16) % 2 : 0), t2.y, u2.x - 8, u2.y - 3, s.Flash ? Pull : LineColour);
+            if (tip is { } t2 && s.Under is { } u2) // taut to the fish, red while it is out of the zone
+            {
+                var slack = s.Bar is { InZone: false };
+                screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, u2.x - 8, u2.y - 3, slack ? Pull : LineColour);
+            }
             if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q);
             if (s.Sparks && s.Held)
             {
@@ -195,8 +204,8 @@ namespace Shop
                     var ph = (t * .5f + i / 3f) % 1;
                     if (ph < .85f) Mark("z", CourierX + 6 + Pix.Round(ph * 8), Feet - 30 - Pix.Round(ph * 16));
                 }
-            if (s.Tension >= 0) Tension(s);
             Bloom(light);
+            if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
 
             Texture.SetPixels32(screen.P);
             Texture.Apply(false);
@@ -627,19 +636,54 @@ namespace Shop
             }
         }
 
-        // The arc over the fish, filling green to red as the line tightens, and a pip for each good hold.
-        void Tension(Shot s)
+        // The catch bar on the right, as the mock draws it: a cream frame, a column of water with the zone and the fish in
+        // it, the meter beside it, and the float on top; it slides in from the right.
+        void Bar(Shot s, string floatId, float t)
         {
-            var c = new Vector2(s.Land.x - 22, s.Land.y - 18);
-            const int Steps = 13;
-            var lit = Pix.Round(s.Tension * Steps);
-            var colour = Arc[s.Tension > .66f ? 2 : s.Tension > .33f ? 1 : 0];
-            for (var i = 0; i < Steps; i++)
+            var b = s.Bar;
+            const int W0 = 21, H0 = 76, ColH = ReelBar.Column;
+            var x = 238 + Pix.Round((1 - s.BarIn) * 40);
+            const int y = 22;
+            var (cx, cy, mx) = (x + 3, y + 4, x + 15);
+            screen.FillMix(x + 2, y + 2, W0, H0, Ink, .3f);
+            screen.Fill(x, y + 1, W0, H0 - 2, Ink);
+            screen.Fill(x + 1, y, W0 - 2, H0, Ink);
+            screen.Fill(x + 1, y + 1, W0 - 2, H0 - 2, BarFace);
+            screen.Fill(x + 2, y + 1, W0 - 4, 1, BarLight);
+            screen.Fill(x + 1, y + H0 - 3, W0 - 2, 1, BarFoot);
+            // the column of water, light at the top and deep at the bottom, bubbles rising
+            screen.Fill(cx - 1, cy - 1, 12, ColH + 2, Ink);
+            for (var i = 0; i < ColH; i++) screen.Fill(cx, cy + i, 10, 1, Bands[Mathf.Min(5, i * 6 / ColH)]);
+            for (var i = 0; i < 3; i++)
             {
-                var a = Mathf.PI + i / (Steps - 1f) * Mathf.PI;
-                screen.Put(Pix.Round(c.x + Mathf.Cos(a) * 7), Pix.Round(c.y + Mathf.Sin(a) * 6), i < lit ? colour : Ink);
+                var ph = (t * (.35f + i * .07f) + i * .27f) % 1;
+                screen.Put(cx + 2 + i * 3, Pix.Round(cy + ColH - 2 - ph * (ColH - 4)), Bubble);
             }
-            for (var i = 0; i < FishingView.Holds; i++) screen.Fill((int)c.x - 6 + i * 4, (int)c.y + 2, 2, 2, i < s.Holds ? LineColour : Ink);
+            // the zone
+            var (zh, zy) = (b.Zone, Pix.Round(cy + ColH - b.ZoneY - b.Zone));
+            screen.FillMix(cx, zy, 10, zh, b.InZone ? ZoneIn : ZoneOut, .82f);
+            screen.Fill(cx, zy, 10, 1, ZoneEdge);
+            screen.Fill(cx, zy + zh - 1, 10, 1, ZoneEdge);
+            screen.Fill(cx, zy + 1, 1, zh - 2, ZoneLight);
+            if (b.InZone)
+                for (var i = 0; i < 3; i++)
+                    if ((int)(t * 10 + i * 3) % 4 == 0) screen.Put(cx + 2 + i * 3, zy + 2 + (i * 7 + (int)(t * 10)) % (zh - 4), BarLight);
+            // the fish, wriggling, facing the way it swims
+            var colours = IconColours[b.Kind == ReelKind.Star ? 1 : 0];
+            var (fx, fy) = (cx + (int)(t * 8) % 2, Pix.Round(cy + ColH - b.FishY - b.FishHeight));
+            for (var r = 0; r < Icon.Length; r++)
+                for (var i = 0; i < Icon[r].Length; i++)
+                {
+                    var ch = Icon[r][b.Facing > 0 ? i : Icon[r].Length - 1 - i];
+                    if (ch != '.') screen.Put(fx + i, fy + r, ch switch { 'I' => Ink, 'b' => colours[0], 'l' => colours[1], _ => White });
+                }
+            // the meter, red to gold to green
+            screen.Fill(mx - 1, cy - 1, 5, ColH + 2, Ink);
+            screen.Fill(mx, cy, 3, ColH, MeterBack);
+            var fh = Pix.Round(b.Meter * ColH);
+            screen.Fill(mx, cy + ColH - fh, 3, fh, Meter[b.Meter < .33f ? 0 : b.Meter < .66f ? 1 : 2]);
+            if (fh > 1) screen.Fill(mx, cy + ColH - fh, 3, 1, BarLight);
+            Blit(screen, Art.Texture("fish/float_" + floatId), x + 8, y - 7);
         }
 
         // A soft bloom: the brightest pixels at a quarter size, softened, and laid back over the scene as light.

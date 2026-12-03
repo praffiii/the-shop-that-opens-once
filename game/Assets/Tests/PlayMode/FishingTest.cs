@@ -24,6 +24,7 @@ namespace Shop.Tests
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
+            await Reel(main);
             await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch card");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
@@ -53,12 +54,34 @@ namespace Shop.Tests
         public IEnumerator AfkLandsOnlyCommons() => Run(async main =>
         {
             await Open(main);
-            await Until(() => FishData.All.Sum(s => Catches.Get(s.Id)?.Count ?? 0) >= 3, "three catches while dozing");
+            var fought = false;
+            await Until(() =>
+            {
+                fought |= main.Fishing.State == FishingView.Beat.Fighting;
+                return FishData.All.Sum(s => Catches.Get(s.Id)?.Count ?? 0) >= 3;
+            }, "three catches while dozing");
+            Assert.IsFalse(fought, "A dozing Satria never reels on the bar");
             foreach (var s in FishData.All.Where(s => Catches.Get(s.Id) != null))
             {
                 Assert.AreEqual(0, s.Star, s.Id);
                 Assert.IsTrue(Catches.Get(s.Id).OnlyAfk, s.Id);
             }
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator EveryAnsweredFishIsReeledOnTheBar() => Run(async main =>
+        {
+            Main.Auto = false;
+            await Open(main);
+            FishingView.NextBite = "belanak";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            Assert.AreEqual(ReelKind.Common, main.Fishing.Bar.Kind);
+            await Reel(main);
+            await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch");
+            Assert.IsNull(main.Fishing.Bar, "The bar goes with the fight");
         });
 
         [UnityTest, Timeout(120000)]
@@ -75,6 +98,7 @@ namespace Shop.Tests
                 await Press(Key.Space);
                 await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
                 await Press(Key.Space);
+                await Reel(main);
                 await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch");
                 Assert.AreEqual(first, tag.activeSelf, first ? "A new fish hangs a tag" : "A fish caught before has no tag");
                 Assert.AreEqual(!first, rise.activeSelf, first ? "A new fish has no rising line" : "A fish caught before rises as a line");
@@ -135,6 +159,11 @@ namespace Shop.Tests
                 var scene = new FishingScene();
                 scene.Draw(shot, l.Value, "bambu", "merahputih", .1f);
                 var px = scene.Texture.GetPixels32();
+                Color32 At(Color32[] p) => p[60 * FishingScene.W + 241]; // the column's middle (the scene is drawn top row first)
+                (shot.Bar, shot.BarIn) = (new ReelBar(ReelKind.Common, new System.Random(1)), 1);
+                var barred = new FishingScene();
+                barred.Draw(shot, l.Value, "bambu", "merahputih", .1f);
+                Assert.AreNotEqual(At(px), At(barred.Texture.GetPixels32()), $"{l.Key}: the bar shows");
                 Assert.AreEqual(FishingScene.W * FishingScene.H, px.Length, l.Key);
                 Assert.AreEqual((320, 180), (FishingScene.W, FishingScene.H));
                 Assert.IsTrue(px.All(p => p.a == 255), $"{l.Key}: every pixel painted");
@@ -181,6 +210,23 @@ namespace Shop.Tests
         {
             Assert.IsTrue(await main.Place.WalkAndUse("fish_spot"), "Could not reach the end of the jetty");
             await Until(() => main.Fishing.Open && main.Fishing.State == FishingView.Beat.Ready, "the fishing view");
+        }
+
+        internal static void Hold(bool down) => InputSystem.QueueStateEvent(keyboard, down ? new KeyboardState(Key.Space) : new KeyboardState());
+
+        /// <summary>Reels the fish in as an attentive player would: holding while the zone is below the fish.</summary>
+        internal static async Awaitable Reel(Main main)
+        {
+            await Until(() => main.Fishing.State != FishingView.Beat.Bite, "the bite answered");
+            var held = false;
+            while (main.Fishing.State == FishingView.Beat.Fighting)
+            {
+                var b = main.Fishing.Bar;
+                var hold = b != null && b.ZoneY + b.Zone / 2f < b.FishY + b.FishHeight / 2f;
+                if (hold != held) Hold(held = hold);
+                await Awaitable.NextFrameAsync();
+            }
+            if (held) Hold(false);
         }
 
         internal static async Awaitable Press(Key key)
