@@ -54,12 +54,13 @@ clear of Satria and the float: a frame at x 238, y 22, 21x76, with the fish colu
 inside it. It slides in when the fight starts and out when it ends.
 
 - **Control.** Holding Space, or the mouse button, pushes the zone up; letting go lets it sink. It has weight: velocity
-  `+150 px/s²` while holding, `-120 px/s²` while not, damped by `exp(-2.5·dt)`, capped at `±60 px/s`; it bounces a
-  little off the floor (`-0.3×` velocity when falling fast) and stops dead at the top. This is the same `Holding` the
+  `+150 px/s²` while holding, `-120 px/s²` while not, damped by `exp(-2.5·dt)`, capped at `±60 px/s`; it stops dead on
+  the floor and bounces back a little off the top (`-0.2×` velocity). This is the same `Holding` the
   view already reads.
 - **The fish in the column.** It picks a new target every `every` seconds, within `reach` px of where it is, and eases
   toward it at `rate`. A darting fish (chance `dart` per pick) jumps for the top or the floor instead. The fish drawn in
-  the column is the species' own small sprite, facing the way it moves.
+  the column is the mock's 9x5 fish icon, grey-blue for a common and red for a ★ fish, facing the way it moves (a
+  species' own sprite is too wide for the 10 px column).
 - **The catch meter.** Starts at 45%. While the fish's middle is inside the zone it fills by `dt / fill`; outside it
   drains by `dt / drain`. Full lands the fish; empty loses it.
 
@@ -77,8 +78,8 @@ What a lost fish costs is unchanged: nothing. A common that slips away goes quie
 fish lost gets the disappointed panel and Arlo's existing joke (`JettyMoment.LostRare`).
 
 This revises the decision "The reel is mixed": a common is no longer one press that never gets away. With the settings
-above it lands in under two seconds if held near the middle, and slipping away takes about nine seconds of doing
-nothing right.
+above it lands in under two seconds if kept in the zone, and slipping away takes at least four seconds with the
+fish out of the zone the whole time (the meter starts at 45% and drains over nine).
 
 ## Satria's face: the comic panels
 
