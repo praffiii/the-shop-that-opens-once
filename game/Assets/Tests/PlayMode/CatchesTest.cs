@@ -89,6 +89,23 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void AJournalFromAnotherBuildKeepsWhatItKnows() => Fresh(() =>
+        {
+            // a later build's rod, float and bait, a colour this build does not have, and a record with no colours at all
+            Catches.Raw = "{\"Fish\":{\"belanak\":{\"Count\":2,\"FirstBait\":\"Pelet\",\"Morphs\":[\"Normal\",\"Pelangi\"]},"
+                + "\"duri\":{\"Count\":1,\"Morphs\":null}},\"Bait\":\"Pelet\",\"Rod\":\"daniel\",\"Float\":\"kaca\"}";
+            Assert.DoesNotThrow(Catches.Reload);
+            Assert.AreEqual(2, Catches.Get("belanak").Count, "the catches it knows are kept");
+            CollectionAssert.AreEquivalent(new[] { Morph.Normal }, Catches.Get("belanak").Morphs);
+            Assert.IsNotNull(Catches.Get("duri").Morphs);
+            Assert.AreEqual(Bait.Cacing, Catches.Bait);
+            Assert.AreEqual("bambu", Catches.Rod);
+            Assert.AreEqual("merahputih", Catches.Float);
+            Catches.Raw = "{\"Bait\":9}";
+            Assert.AreEqual(Bait.Cacing, Catches.Bait, "a number that is no bait");
+        });
+
+        [Test]
         public void GearPersists() => Fresh(() =>
         {
             Catches.Bait = Bait.Udang;
