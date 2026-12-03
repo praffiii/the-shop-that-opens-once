@@ -112,6 +112,40 @@ namespace Shop.Tests
             Assert.Greater(falling, 1, "The view fades out over the jetty");
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheSceneFillsTheScreenUnderItsKeys() => Run(async main =>
+        {
+            await Open(main);
+            var parts = main.Fishing.GetComponentsInChildren<RectTransform>(true);
+            var (picture, hints) = (parts.First(p => p.name == "scene"), parts.First(p => p.name == "hints"));
+            Assert.AreEqual(Main.Size.y, picture.sizeDelta.y, "The sea fills the screen from top to bottom");
+            Assert.IsTrue(hints.gameObject.activeInHierarchy, "The keys stay on screen");
+            Assert.LessOrEqual(hints.sizeDelta.x, picture.sizeDelta.x, "The keys sit on the scene");
+        });
+
+        [Test]
+        public void EveryLightPaintsTheWholeScene()
+        {
+            float Top(Color32[] px) => (float)px.Take(FishingScene.W * 20).Average(p => p.r + p.g + p.b);
+            var tops = FishLight.All.ToDictionary(l => l.Key, l =>
+            {
+                var shot = new Shot();
+                shot.Clear();
+                (shot.Rod, shot.Land, shot.Dip) = (-1.15f, new Vector2Int(262, 147), 0);
+                var scene = new FishingScene();
+                scene.Draw(shot, l.Value, "bambu", "merahputih", .1f);
+                var px = scene.Texture.GetPixels32();
+                Assert.AreEqual(FishingScene.W * FishingScene.H, px.Length, l.Key);
+                Assert.AreEqual((320, 180), (FishingScene.W, FishingScene.H));
+                Assert.IsTrue(px.All(p => p.a == 255), $"{l.Key}: every pixel painted");
+                Assert.Greater(px.Distinct().Count(), 60, $"{l.Key}: a picture, not a fill");
+                return Top(px);
+            });
+            Assert.AreEqual(6, tops.Count);
+            Assert.Less(tops["night"], tops["midday"], "The night sky is darker than midday's");
+            Assert.Less(tops["rain_night"], tops["rain"], "A wet night is darker than a wet day");
+        }
+
         /// <summary>At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
         internal static IEnumerator Run(Func<Main, Awaitable> test)
         {

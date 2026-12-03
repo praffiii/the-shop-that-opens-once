@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -29,7 +28,7 @@ namespace Shop
         const float BiteSeconds = 1.5f, PullSeconds = .8f, ReelSeconds = 2.4f, SnapSeconds = 1.2f, EaseSeconds = 2;
         static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
-        static readonly Vector2Int[] Lands = { new(122, 89), new(132, 88), new(142, 87) };
+        static readonly Vector2Int[] Lands = { new(238, 151), new(262, 147), new(286, 144) };
         const float DissolveSeconds = .8f;
         const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
@@ -53,11 +52,11 @@ namespace Shop
         CanvasGroup group;
         RawImage picture;
         Text tagName, tagSize, stamp, rise, words;
-        RectTransform tag, pin, cast, leave, keep;
-        bool moment, isNew, room;
+        RectTransform tag, pin, hints, cast, leave, keep;
+        bool moment, isNew;
         Rect area;
         int scale;
-        JObject light;
+        FishLight light;
         System.Random rng;
         bool arlo, dozing, woke;
         float tau, idle, sinceTalk, talkLeft, held, tension, reel;
@@ -79,9 +78,11 @@ namespace Shop
             v.picture.raycastTarget = false;
             v.picture.texture = v.scene.Texture;
             v.picture.uvRect = new Rect(0, 1, 1, -1); // the scene is drawn top row first
-            v.cast = Board.Keys(v.transform, new[] { ("Space", "Cast, answer a bite, hold to reel") });
-            v.leave = Board.Keys(v.transform, new[] { ("Esc", "Leave") });
-            v.keep = Board.Keys(v.transform, new[] { ("K", "Keep it") });
+            v.hints = (RectTransform)Look.Panel("panel", v.transform).transform; // the keys on a card of their own, over the sea
+            v.hints.name = "hints";
+            v.cast = Board.Keys(v.hints, new[] { ("Space", "Cast, answer a bite, hold to reel") });
+            v.leave = Board.Keys(v.hints, new[] { ("Esc", "Leave") });
+            v.keep = Board.Keys(v.hints, new[] { ("K", "Keep it") });
             v.pin = Look.Block("pin", v.transform, default, Art.Color("#fffaf0")).rectTransform;
             v.tag = (RectTransform)Look.Panel("panel", v.transform).transform;
             v.tag.name = "tag";
@@ -114,8 +115,7 @@ namespace Shop
         {
             (arlo, rng) = (arloHere, random);
             (idle, dozing, woke, sinceTalk, lines) = (0, false, false, TalkGap, 0);
-            var all = (JObject)Art.Json("fish/view")["light"];
-            light = (JObject)all[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
+            light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
             scene.Clear();
             shot.Land = Lands[1];
             Layout();
@@ -349,15 +349,16 @@ namespace Shop
                 case Beat.Ready:
                     s.Rod = -1.15f;
                     break;
-                case Beat.Casting:
-                    s.Lean = -1;
-                    s.Rod = Mathf.Lerp(-1.15f, -2.4f, Ease(Mathf.Min(1, held / .56f)));
+                case Beat.Casting: // the rod swung back over his shoulder, farther the longer it is held
+                    var back = Ease(Mathf.Min(1, held / .56f));
+                    (s.Courier, s.Frame) = ("cast", back < .5f ? 0 : 1);
+                    s.Rod = Mathf.Lerp(-1.4f, -2.6f, back);
                     break;
-                case Beat.Flying when tau < ThrowSeconds:
+                case Beat.Flying when tau < ThrowSeconds: // and whipped out to sea
                     var step = Mathf.Min(2, (int)(tau / ThrowSeconds * 3));
-                    s.Lean = 1;
-                    s.Rod = new[] { -1.8f, -.9f, -.3f }[step];
-                    s.Smear = step switch { 1 => new[] { -1.8f }, 2 => new[] { -1.6f, -.9f }, _ => null };
+                    (s.Courier, s.Frame) = ("cast", tau / ThrowSeconds < .45f ? 2 : 3);
+                    s.Rod = new[] { -1.9f, -.9f, -.35f }[step];
+                    s.Smear = step switch { 0 => new[] { -2.4f }, 1 => new[] { -2.2f, -1.6f }, _ => new[] { -1.6f, -.9f } };
                     break;
                 case Beat.Flying:
                     s.Rod = -.45f;
@@ -367,7 +368,7 @@ namespace Shop
                     s.Courier = tau < SitSeconds ? "idle" : dozing ? "doze" : "sit";
                     s.Rod = dozing ? -.3f : -.55f;
                     s.Dip = Array.Exists(twitches, t => tau > t && tau < t + .25f) ? 2 : (int)(q * 2) % 4 == 1 ? 1 : 0;
-                    s.Sag = dozing ? 7 : 5;
+                    s.Sag = dozing ? 8 : 6;
                     s.Doze = dozing;
                     break;
                 case Beat.Bite:
@@ -377,16 +378,16 @@ namespace Shop
                     if (tau < .25f) (s.Dip, s.Sag) = (3, 0);
                     else s.Under = Under(0);
                     break;
-                case Beat.Fighting:
-                    s.Lean = (int)(q * 4) % 2 == 1 ? -1 : -2;
-                    s.Bend = .7f + .3f * Mathf.Abs(Mathf.Sin(tau * 5));
+                case Beat.Fighting: // leaning back and winding in, the rod bowing as the fish pulls
+                    s.Courier = "reel";
+                    s.Bend = .55f + .45f * Mathf.Abs(Mathf.Sin(tau * 4.6f));
                     s.Under = Under(tau);
                     (s.Flash, s.Tension, s.Holds) = (pulling, tension, Mathf.Min(Holds, (int)(reel * Holds)));
                     break;
                 case Beat.Landing:
                     var k = tau / LiftSeconds;
-                    (s.Lean, s.Bend) = (-2, .6f);
-                    s.Courier = k > .85f ? "inspect" : "idle";
+                    s.Bend = .6f;
+                    s.Courier = k > .85f ? "inspect" : "reel";
                     if (k <= .85f) s.Lift = k / .85f;
                     else s.Held = true;
                     break;
@@ -399,8 +400,8 @@ namespace Shop
             }
         }
 
-        // the fish's shadow, swinging under the float as it fights
-        Vector2Int Under(float t) => new(Mathf.RoundToInt(shot.Land.x - 6 + Mathf.Sin(t * 2.6f) * 14), Mathf.RoundToInt(90 + Mathf.Sin(t * 4) * 1.5f));
+        // the fish under the water, swinging about below the float as it fights
+        Vector2Int Under(float t) => new(Mathf.RoundToInt(shot.Land.x - 8 + Mathf.Sin(t * 2.4f) * 18), Mathf.RoundToInt(shot.Land.y + 4 + Mathf.Sin(t * 3.7f) * 2));
 
         static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
 
@@ -423,15 +424,19 @@ namespace Shop
             area = new Rect(Mathf.Round((view.x - size.x) / 2), Mathf.Round((view.y - size.y) / 2), size.x, size.y);
             Look.Place(shade.rectTransform, new Rect(Vector2.zero, view));
             Look.Place(picture.rectTransform, area);
-            // the keys in one row under the scene, where there is room for them
-            var x = Mathf.Round((view.x - cast.sizeDelta.x - 24 - leave.sizeDelta.x) / 2);
-            var y = area.yMax + Mathf.Round((view.y - area.yMax - cast.sizeDelta.y) / 2);
-            Look.Move(cast, new Vector2(x, y));
-            Look.Move(leave, new Vector2(x + cast.sizeDelta.x + 24, y));
-            room = view.y - area.yMax >= cast.sizeDelta.y + 2;
-            cast.gameObject.SetActive(room);
-            leave.gameObject.SetActive(room);
-            Look.Move(keep, new Vector2(x, y)); // in the cast's place while a catch is up
+            Hints(false);
+        }
+
+        // The keys in one row on a card at the foot of the scene: Space (or K while a catch is up) and Esc.
+        void Hints(bool keeping)
+        {
+            keep.gameObject.SetActive(keeping);
+            cast.gameObject.SetActive(!keeping);
+            var first = keeping ? keep : cast;
+            Look.Move(first, new Vector2(Margin, 3));
+            Look.Move(leave, new Vector2(Margin + first.sizeDelta.x + 24, 3));
+            var w = Margin + first.sizeDelta.x + 24 + leave.sizeDelta.x + Margin;
+            Look.Place(hints, new Rect(Mathf.Round(area.center.x - w / 2), area.yMax - Margin - first.sizeDelta.y - 6, w, first.sizeDelta.y + 6));
         }
 
         // A new or ★ fish: a paper tag hangs from it (NEW! stamped on the first one) and a spark flies into the journal.
@@ -456,15 +461,13 @@ namespace Shop
                 Look.Resize(rise.rectTransform, new Vector2(Look.Width(rise) + 4, Look.FontSize * 2 + 4));
                 rise.gameObject.SetActive(true);
             }
-            var keeping = room && !dozing && Catches.Kept == null;
-            keep.gameObject.SetActive(keeping);
-            cast.gameObject.SetActive(room && !keeping);
+            Hints(!dozing && Catches.Kept == null);
         }
 
         void HideCatch()
         {
-            foreach (var part in new Component[] { tag, pin, rise, book, spark, keep }) part.gameObject.SetActive(false);
-            if (cast) cast.gameObject.SetActive(room);
+            foreach (var part in new Component[] { tag, pin, rise, book, spark }) part.gameObject.SetActive(false);
+            if (keep && keep.gameObject.activeSelf) Hints(false);
         }
 
         // The catch's moment by the clock of its beat: the tag drops and swings to rest, NEW! thumps on, the spark arcs
