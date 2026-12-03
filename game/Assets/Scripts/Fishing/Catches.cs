@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using UnityEngine;
@@ -37,7 +39,7 @@ namespace Shop
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
         }
 
-        static readonly JsonSerializerSettings Json = new() { Converters = { new StringEnumConverter() } };
+        static readonly JsonSerializerSettings Json = new() { Converters = { new StringEnumConverter() }, Error = Unknown };
         static State state;
         static State S => state ??= Read();
 
@@ -111,14 +113,40 @@ namespace Shop
             try
             {
                 var read = JsonConvert.DeserializeObject<State>(raw, Json) ?? new State();
-                read.Fish ??= new Dictionary<string, Record>();
-                return read;
+                return Known(read);
             }
             catch (JsonException e)
             {
                 Debug.LogWarning($"The fishing journal could not be read, so it starts empty: {e.Message}");
                 return new State();
             }
+        }
+
+        // A value of another build's (a bait, a colour, a size this one lacks) is dropped on its own, keeping the rest.
+        static void Unknown(object sender, Newtonsoft.Json.Serialization.ErrorEventArgs e)
+        {
+            if (e.ErrorContext.Error is not JsonSerializationException || e.CurrentObject == null) return;
+            Debug.LogWarning($"The fishing journal dropped a value it does not know: {e.ErrorContext.Path}");
+            e.ErrorContext.Handled = true;
+        }
+
+        // Tackle this build does not have falls back to the starting tackle, so nothing later looks up what is not there.
+        static State Known(State read)
+        {
+            read.Fish ??= new Dictionary<string, Record>();
+            foreach (var id in read.Fish.Where(f => f.Value == null).Select(f => f.Key).ToList()) read.Fish.Remove(id);
+            foreach (var r in read.Fish.Values)
+            {
+                r.Morphs ??= new HashSet<Morph>();
+                r.Morphs.RemoveWhere(m => !Enum.IsDefined(typeof(Morph), m));
+                if (!Enum.IsDefined(typeof(Bait), r.FirstBait)) r.FirstBait = Bait.Cacing;
+                if (!Enum.IsDefined(typeof(Phase), r.FirstPhase)) r.FirstPhase = Phase.Morning;
+                if (!Enum.IsDefined(typeof(FishSize), r.BestSize)) r.BestSize = FishSize.Kecil;
+            }
+            if (!Enum.IsDefined(typeof(Bait), read.Bait)) read.Bait = Bait.Cacing;
+            if (!FishData.Rods.Contains(read.Rod)) read.Rod = FishData.Rods[0];
+            if (!FishData.Floats.Contains(read.Float)) read.Float = FishData.Floats[0];
+            return read;
         }
 
         static void Write()
