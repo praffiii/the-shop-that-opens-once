@@ -62,6 +62,11 @@ namespace Shop
         System.Random rng;
         bool arlo, dozing, woke;
         float tau, idle, sinceTalk, talkLeft, held, barIn, panelAge, panelLife;
+        // the hooked fish's leap (null between leaps), from where and by how much, and the held fish's flop
+        float? leapT;
+        float leapLength, nextLeap, flopAt, nextFlop, flopWay;
+        Vector2Int leapFrom;
+        Vector2 leapBy;
         string spoken;
         float typed;
         int lines;
@@ -268,13 +273,28 @@ namespace Shop
         {
             Enter(Beat.Fighting);
             (Bar, barIn) = (new ReelBar(ReelBar.KindOf(fish), rng), 0);
-            while (!Bar.Landed && !Bar.Lost)
+            var star = Bar.Kind == ReelKind.Star;
+            (leapT, nextLeap) = (null, .9f);
+            for (var t = 0f; !Bar.Landed && !Bar.Lost; t += Time.deltaTime)
             {
                 await Step();
                 barIn = Mathf.Min(1, barIn + Time.deltaTime / BarSlide);
                 Bar.Step(Time.deltaTime, Holding);
                 if (Bar.Darted) Sound.Play("reel_fast");
+                // now and then it leaps clear of the water, a ★ fish more often and higher
+                if (leapT == null && t > nextLeap)
+                {
+                    leapT = 0;
+                    leapLength = star ? .72f : .56f;
+                    leapFrom = new Vector2Int(Under().x - 8, shot.Land.y + 2);
+                    leapBy = new Vector2((rng.Next(2) == 0 ? -1 : 1) * Range(new Vector2(10, 24)), star ? 28 : 17);
+                    scene.Splash(leapFrom, 8, .8f);
+                    scene.Splash(leapFrom + new Vector2Int(Mathf.RoundToInt(leapBy.x), 0), 8, .9f, leapLength * .86f);
+                }
+                else if (leapT != null && (leapT += Time.deltaTime) > leapLength)
+                    (leapT, nextLeap) = (null, t + Range(star ? new Vector2(1.3f, 2.8f) : new Vector2(2.4f, 4.6f)));
             }
+            leapT = null;
             var landed = Bar.Landed;
             while (barIn > 0)
             {
@@ -382,13 +402,14 @@ namespace Shop
                     s.Bend = 1;
                     s.Excl = dozing; // awake, his startled face says it
                     if (tau < .25f) (s.Dip, s.Sag) = (3, 0);
-                    else s.Under = Under(0);
+                    else s.Under = Under();
                     break;
                 case Beat.Fighting: // leaning back and winding in, the rod bowing as the fish pulls
                     s.Courier = "reel";
                     s.Bend = .55f + .45f * Mathf.Abs(Mathf.Sin(tau * 4.6f));
-                    s.Under = Under(tau);
-                    (s.Bar, s.BarIn) = (Bar, barIn);
+                    s.Under = Under();
+                    (s.Bar, s.BarIn, s.Facing) = (Bar, barIn, Bar?.Facing ?? 1);
+                    if (leapT is { } leap) (s.Leap, s.LeapFrom, s.LeapBy) = (leap / leapLength, leapFrom, leapBy);
                     break;
                 case Beat.Landing:
                     var k = tau / LiftSeconds;
@@ -404,10 +425,24 @@ namespace Shop
                     (s.Courier, s.RodDown, s.Drop, s.Held) = ("crouch", true, tau, tau < .55f);
                     break;
             }
+            if (s.Held) s.Flop = Flop();
         }
 
-        // the fish under the water, swinging about below the float as it fights
-        Vector2Int Under(float t) => new(Mathf.RoundToInt(shot.Land.x - 8 + Mathf.Sin(t * 2.4f) * 18), Mathf.RoundToInt(shot.Land.y + 4 + Mathf.Sin(t * 3.7f) * 2));
+        // the fish under the water where it is on the bar: up the bar is toward the jetty
+        Vector2Int Under()
+        {
+            var (y, h) = Bar is { } b ? (b.FishY, b.FishHeight) : (30f, 5);
+            return new(shot.Land.x + 8 - Mathf.RoundToInt(y / (ReelBar.Column - h) * 36), shot.Land.y + 4 + Mathf.RoundToInt(Mathf.Sin(Time.time * 3.7f) * 2));
+        }
+
+        // the held fish slaps one way or the other every 1.2-2.2 s, curling to half a radian and back over 0.3 s
+        float Flop()
+        {
+            var now = Time.time;
+            if (now >= nextFlop) (flopAt, nextFlop, flopWay) = (now, now + Mathf.Lerp(1.2f, 2.2f, Pix.Hash(now)), Pix.Hash(now * 3.1f) < .5f ? -1 : 1);
+            var k = (now - flopAt) / .3f;
+            return k < 1 ? flopWay * .5f * Mathf.Sin(k * Mathf.PI) : 0;
+        }
 
         static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
 

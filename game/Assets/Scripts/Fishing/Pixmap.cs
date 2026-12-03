@@ -83,6 +83,37 @@ namespace Shop
             }
         }
 
+        /// <summary>
+        /// Draws <paramref name="src"/> (w x h, row 0 at the top) turned by <paramref name="angle"/> (radians, y down) about
+        /// <paramref name="pivot"/> (source px), the pivot landing at <paramref name="at"/>. Each pixel here samples the
+        /// source through the inverse turn, as the mock's drawRot does; <paramref name="bend"/>(u) shifts source column u
+        /// across the body, and <paramref name="mono"/> paints every pixel one colour.
+        /// </summary>
+        public void Turned(Color32[] src, int w, int h, Vector2 at, Vector2 pivot, float angle, System.Func<float, float> bend = null, Color32? mono = null, float cover = 1)
+        {
+            var (c, s) = (Mathf.Cos(angle), Mathf.Sin(angle));
+            var rad = Mathf.Sqrt(Sq(Mathf.Max(pivot.x, w - pivot.x)) + Sq(Mathf.Max(pivot.y, h - pivot.y) + 8)) + 2; // 8 for the bend
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(at.x - rad)), x1 = Mathf.Min(W, Mathf.CeilToInt(at.x + rad));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(at.y - rad)), y1 = Mathf.Min(H, Mathf.CeilToInt(at.y + rad));
+            const float Seam = 1e-4f; // a pixel on a seam between two source pixels lands the same way at every turn
+            for (var y = y0; y < y1; y++)
+                for (var x = x0; x < x1; x++)
+                {
+                    float dx = x + .5f - at.x, dy = y + .5f - at.y, u = dx * c + dy * s + pivot.x + Seam;
+                    if (u < 0 || u >= w) continue;
+                    var v = -dx * s + dy * c + pivot.y - (bend?.Invoke(u) ?? 0) + Seam;
+                    if (v < 0 || v >= h) continue;
+                    var p = src[(int)v * w + (int)u];
+                    if (p.a == 0) continue;
+                    if (mono is { } m) p = new Color32(m.r, m.g, m.b, p.a);
+                    var a = p.a / 255f * cover;
+                    if (a >= 1) P[y * W + x] = p;
+                    else Mix(x, y, p, a);
+                }
+        }
+
+        static float Sq(float v) => v * v;
+
         /// <summary>Lays a layer of the same size over this one, by its cover.</summary>
         public void Over(Pixmap layer)
         {
