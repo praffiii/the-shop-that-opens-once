@@ -68,7 +68,8 @@ namespace Shop.Tests
             Assert.IsTrue(main.Place.World.Shows("post_board"), "Satria's board stays up");
         });
 
-        static IEnumerator Run(Func<Main, Awaitable> test)
+        /// <summary>Runs a test in the post-game, entered from the title as a finished player would (also the fishing tests').</summary>
+        internal static IEnumerator Run(Func<Main, Awaitable> test)
         {
             var saved = Game.Raw;
             Main main = null;

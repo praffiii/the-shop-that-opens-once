@@ -1,0 +1,120 @@
+using System;
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TestTools;
+
+namespace Shop.Tests
+{
+    /// <summary>Fishing at the end of Arlo's jetty: it never moves the story, a fish on the line keeps the view open, and an idle rod lands commons.</summary>
+    public sealed class FishingTest
+    {
+        const float Limit = 30f;
+        static Keyboard keyboard;
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FishingLeavesTheStoryAlone() => Run(async main =>
+        {
+            var (phase, checkpoint, raw) = (Game.Phase, Game.Checkpoint, Game.Raw);
+            await Open(main);
+            FishingView.NextBite = "belanak";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch card");
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            await Press(Key.Escape);
+            await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+
+            Assert.AreEqual(phase, Game.Phase);
+            Assert.AreEqual(checkpoint, Game.Checkpoint);
+            Assert.AreEqual(raw, Game.Raw);
+            Assert.IsNotNull(Catches.Get("belanak"));
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator EscWaitsForTheFish() => Run(async main =>
+        {
+            await Open(main);
+            FishingView.NextBite = "duri";
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            await Press(Key.Escape);
+            Assert.IsTrue(main.Fishing.Open && main.Fishing.Hooked, "Esc lets a hooked fish go");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AfkLandsOnlyCommons() => Run(async main =>
+        {
+            await Open(main);
+            await Until(() => FishData.All.Sum(s => Catches.Get(s.Id)?.Count ?? 0) >= 3, "three catches while dozing");
+            foreach (var s in FishData.All.Where(s => Catches.Get(s.Id) != null))
+            {
+                Assert.AreEqual(0, s.Star, s.Id);
+                Assert.IsTrue(Catches.Get(s.Id).OnlyAfk, s.Id);
+            }
+        });
+
+        // At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after.
+        static IEnumerator Run(Func<Main, Awaitable> test)
+        {
+            var settings = InputSystem.settings;
+            var (editor, background) = (settings.editorInputBehaviorInPlayMode, settings.backgroundBehavior);
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            var catches = Catches.Raw;
+            Catches.Raw = null;
+            try
+            {
+                yield return PostGameTest.Run(async main =>
+                {
+                    main.Story.Wrap();
+                    Game.Phase = Phase.Dusk;
+                    await main.Go("coast", "from_square");
+                    main.Place.Controls = true; // as the player walks in
+                    await test(main);
+                });
+            }
+            finally
+            {
+                FishingView.NextBite = null;
+                InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode = editor;
+                settings.backgroundBehavior = background;
+                Catches.Raw = catches;
+            }
+        }
+
+        static async Awaitable Open(Main main)
+        {
+            Assert.IsTrue(await main.Place.WalkAndUse("fish_spot"), "Could not reach the end of the jetty");
+            await Until(() => main.Fishing.Open && main.Fishing.State == FishingView.Beat.Ready, "the fishing view");
+        }
+
+        static async Awaitable Press(Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            await Awaitable.NextFrameAsync();
+            await Awaitable.NextFrameAsync();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            await Awaitable.NextFrameAsync();
+        }
+
+        static async Awaitable Until(Func<bool> done, string what)
+        {
+            var end = Time.realtimeSinceStartup + Limit;
+            while (!done())
+            {
+                Assert.Less(Time.realtimeSinceStartup, end, $"Waited too long for {what}");
+                await Awaitable.NextFrameAsync();
+            }
+        }
+    }
+}

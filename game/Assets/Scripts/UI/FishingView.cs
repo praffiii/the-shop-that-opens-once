@@ -1,0 +1,430 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Shop
+{
+    /// <summary>
+    /// Fishing at the end of Arlo's jetty, on a screen of its own (<see cref="FishingScene"/>): cast with Space or a
+    /// click (held longer, farther), wait for the float to go under, answer the bite, and land the fish: a common with
+    /// one press, a ★ fish with a light tug-of-war, holding while it rests and letting go while it pulls. A card shows
+    /// the catch, which goes into <see cref="Catches"/> at once; then the fish goes back to the sea (or one is kept).
+    /// Left alone for 30 s, Satria dozes and the rod lands commons by itself. Nothing here moves the story or costs
+    /// anything; Esc leaves while no fish is on the line. While open it takes the keys and reads them itself.
+    /// </summary>
+    public sealed class FishingView : MonoBehaviour
+    {
+        public enum Beat { Ready, Casting, Flying, Waiting, Bite, Landing, Fighting, Card, Releasing }
+
+        /// <summary>Good holds a ★ fish takes to land.</summary>
+        public const int Holds = 4;
+        // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
+        const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
+        const float AfkCardSeconds = 2, ReleaseSeconds = 2.2f, TalkGap = 40, TalkSeconds = 5, AfkAnswer = .3f;
+        // The player's own time: the bite's answer, the cast's wind-up and the tug-of-war.
+        const float BiteSeconds = 1.5f, PullSeconds = .8f, ReelSeconds = 2.4f, SnapSeconds = 1.2f, EaseSeconds = 2;
+        static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
+        /// <summary>Where the float lands for each of the 3 cast steps.</summary>
+        static readonly Vector2Int[] Lands = { new(122, 89), new(132, 88), new(142, 87) };
+        const float CardWidth = 176, BubbleWidth = 250, Margin = 8;
+        static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
+        static readonly Dictionary<Morph, string> MorphWords = new() { [Morph.Albino] = "Albino", [Morph.Emas] = "Golden", [Morph.Bayang] = "Shadow" };
+
+        /// <summary>For tests: the next fish to bite, whatever the table says; it clears as it bites.</summary>
+        public static string NextBite;
+
+        /// <summary>Arlo's line for a moment at the jetty; null (or a null line) and he says nothing.</summary>
+        public Func<JettyMoment, string> Talk;
+
+        public Beat State { get; private set; }
+        public bool Open => gameObject.activeSelf;
+        /// <summary>A fish is on the line: Esc waits for it.</summary>
+        public bool Hooked => State is Beat.Bite or Beat.Landing or Beat.Fighting;
+
+        FishingScene scene;
+        readonly Shot shot = new();
+        Image shade, card, cardFish, bubble;
+        RawImage picture;
+        Text cardName, cardSize, cardNew, words;
+        RectTransform keys, cast, leave;
+        Rect area;
+        int scale;
+        JObject light;
+        System.Random rng;
+        bool arlo, dozing, woke;
+        float tau, idle, sinceTalk, talkLeft, held, tension, reel;
+        bool pulling;
+        float[] twitches = Array.Empty<float>();
+
+        static float Speed => Main.Auto ? 100 : 1;
+
+        public static FishingView Create(Transform parent)
+        {
+            var v = Look.Node("Fishing", parent).gameObject.AddComponent<FishingView>();
+            v.scene = new FishingScene();
+            v.shade = Look.Block("shade", v.transform, default, Look.Ink);
+            v.picture = Look.Node("scene", v.transform).gameObject.AddComponent<RawImage>();
+            v.picture.raycastTarget = false;
+            v.picture.texture = v.scene.Texture;
+            v.picture.uvRect = new Rect(0, 1, 1, -1); // the scene is drawn top row first
+            v.cast = Board.Keys(v.transform, new[] { ("Space", "Cast, answer a bite, hold to reel") });
+            v.leave = Board.Keys(v.transform, new[] { ("Esc", "Leave") });
+            v.card = Look.Panel("panel", v.transform);
+            v.cardFish = Look.Picture("fish", v.card.transform);
+            v.cardName = Look.Label("", v.card.transform);
+            v.cardSize = Look.Label("", v.card.transform, default, Look.Soft);
+            v.cardNew = Look.Label("NEW!", v.card.transform, default, Art.Color("#d8503f"));
+            v.bubble = Look.Panel("panel", v.transform);
+            v.words = Look.Label("", v.bubble.transform, new Rect(Margin, 4, BubbleWidth - 2 * Margin, 0));
+            v.gameObject.SetActive(false);
+            return v;
+        }
+
+        /// <summary>While open the view takes the keys; it reads them itself.</summary>
+        public bool Handle() => Open;
+
+        /// <summary>Fishes till the player leaves (Esc while nothing is on the line). The view stays up for the fade out.</summary>
+        public async Awaitable Show(bool arloHere, System.Random random)
+        {
+            (arlo, rng) = (arloHere, random);
+            (idle, dozing, woke, sinceTalk) = (0, false, false, TalkGap);
+            var all = (JObject)Art.Json("fish/view")["light"];
+            light = (JObject)all[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
+            scene.Clear();
+            shot.Land = Lands[1];
+            Layout();
+            card.gameObject.SetActive(false);
+            bubble.gameObject.SetActive(false);
+            Enter(Beat.Ready);
+            gameObject.SetActive(true);
+            while (await Cast()) { }
+        }
+
+        public void Close() => gameObject.SetActive(false);
+
+        // One cast, from Ready back to Ready; false when the player leaves instead.
+        async Awaitable<bool> Cast()
+        {
+            Enter(Beat.Ready);
+            while (true)
+            {
+                await Step();
+                if (Leaving) return false;
+                if (dozing || Pressed) break;
+            }
+
+            held = 0;
+            if (!dozing)
+            {
+                Enter(Beat.Casting);
+                while (Holding)
+                {
+                    await Step();
+                    held += Time.deltaTime;
+                }
+            }
+            shot.Land = Lands[dozing ? 1 : held < .4f ? 0 : held < .8f ? 1 : 2];
+            Sound.Play("cast");
+            Enter(Beat.Flying);
+            await Until(ThrowSeconds + FlySeconds);
+            Sound.Play("plop");
+            scene.Splash(shot.Land, 8, 1);
+
+            Enter(Beat.Waiting);
+            var wait = Range(WaitRange);
+            twitches = rng.Next(2) == 0 ? new[] { Range(new Vector2(1, wait - .5f)) } : new[] { Range(new Vector2(1, wait / 2)), Range(new Vector2(wait / 2, wait - .5f)) };
+            var said = false;
+            while (tau < wait)
+            {
+                var before = tau;
+                await Step();
+                if (Leaving) return false;
+                foreach (var t in twitches)
+                    if (before < t && tau >= t)
+                    {
+                        Sound.Play("tick");
+                        scene.Ring(shot.Land);
+                    }
+                if (!said && tau > LongWait)
+                {
+                    said = true;
+                    Say(JettyMoment.LongWait);
+                }
+            }
+
+            var fish = NextBite != null ? FishData.Get(NextBite) : FishTable.Bite(Catches.Bait, Game.Phase, Main.Raining, dozing, rng);
+            NextBite = null;
+            var (size, cm, morph) = FishTable.Roll(fish, rng);
+            (shot.Fish, shot.Size, shot.Morph) = (fish.Id, size, morph);
+            Enter(Beat.Bite);
+            Sound.Play("bite");
+            scene.Splash(shot.Land, 6, .7f, .2f);
+            var answered = false;
+            for (var left = BiteSeconds; left > 0 && !answered; left -= Time.deltaTime)
+            {
+                await Step();
+                answered = dozing ? tau >= AfkAnswer : Pressed;
+            }
+            if (!answered)
+            {
+                scene.Ring(shot.Land); // it swims off
+                return true;
+            }
+            if (fish.Star > 0 && !await Fight())
+            {
+                Sound.Play("snap");
+                scene.Ring(shot.Land);
+                Enter(Beat.Ready);
+                Say(JettyMoment.LostRare);
+                return true;
+            }
+
+            Enter(Beat.Landing);
+            Sound.Play("reel");
+            scene.Splash(shot.Land + Vector2Int.up, 12, 1.4f);
+            await Until(LiftSeconds);
+            Sound.Play("land");
+
+            var afk = dozing;
+            var isNew = Catches.Add(fish, size, cm, morph, Catches.Bait, arlo ? "arlo" : "satria", afk);
+            Enter(Beat.Card);
+            ShowCard(fish, size, cm, morph, isNew);
+            var keep = false;
+            while (true)
+            {
+                await Step();
+                if (dozing ? tau >= AfkCardSeconds : Pressed) break;
+                if (!woke && Catches.Kept == null && Keyboard.current?.kKey.wasPressedThisFrame == true)
+                {
+                    keep = true;
+                    break;
+                }
+            }
+            card.gameObject.SetActive(false);
+            if (keep)
+            {
+                Catches.Keep(fish.Id);
+                Sound.Play("pop");
+            }
+            else
+            {
+                Enter(Beat.Releasing);
+                scene.Splash(FishingScene.Entry, 6, .7f, .85f);
+                await Until(ReleaseSeconds);
+            }
+            Enter(Beat.Ready);
+            Say(JettyMoment.Caught);
+            return true;
+        }
+
+        // The tug-of-war: holding reels the resting fish in; holding through a pull tightens the line, letting go eases it.
+        async Awaitable<bool> Fight()
+        {
+            Enter(Beat.Fighting);
+            (tension, reel, pulling) = (0, 0, false);
+            var next = Range(PullRange);
+            while (true)
+            {
+                await Step();
+                var dt = Time.deltaTime;
+                var holding = Holding;
+                next -= dt;
+                if (pulling)
+                {
+                    if (holding) tension += dt / SnapSeconds;
+                    if (next <= 0) (pulling, next) = (false, Range(PullRange));
+                }
+                else
+                {
+                    if (holding) reel += dt / ReelSeconds;
+                    if (next <= 0)
+                    {
+                        (pulling, next) = (true, PullSeconds);
+                        Sound.Play("reel_fast");
+                    }
+                }
+                if (!holding) tension = Mathf.Max(0, tension - dt / EaseSeconds);
+                if (tension >= 1) return false;
+                if (reel >= 1) return true;
+            }
+        }
+
+        // ---- the frame
+        async Awaitable Step()
+        {
+            await Main.Frame();
+            var dt = Time.deltaTime * Speed;
+            tau += dt;
+            sinceTalk += dt;
+            if (talkLeft > 0 && (talkLeft -= dt) <= 0) bubble.gameObject.SetActive(false);
+            woke = false;
+            if (AnyInput)
+            {
+                idle = 0;
+                if (dozing) (dozing, woke) = (false, true); // the press that wakes him does nothing else
+            }
+            else if (State is Beat.Ready or Beat.Waiting)
+            {
+                idle += dt;
+                if (idle >= IdleSeconds) dozing = true;
+            }
+        }
+
+        async Awaitable Until(float seconds)
+        {
+            while (tau < seconds) await Step();
+        }
+
+        void Enter(Beat beat) => (State, tau) = (beat, 0);
+
+        void Update()
+        {
+            if (!Open) return;
+            Pose();
+            scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
+            var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
+            Look.Place(picture.rectTransform, new Rect(area.x + shake * scale, area.y, area.width, area.height));
+        }
+
+        // Who does what in the scene now, as the mockup choreographs each beat.
+        void Pose()
+        {
+            var s = shot;
+            s.Clear();
+            s.Tau = tau;
+            if (arlo) s.Arlo = State is Beat.Card ? "cheer" : "fish";
+            var q = Mathf.Floor(Time.time * 8) / 8;
+            switch (State)
+            {
+                case Beat.Ready:
+                    s.Rod = -1.15f;
+                    break;
+                case Beat.Casting:
+                    s.Lean = -1;
+                    s.Rod = Mathf.Lerp(-1.15f, -2.4f, Ease(Mathf.Min(1, held / .56f)));
+                    break;
+                case Beat.Flying when tau < ThrowSeconds:
+                    var step = Mathf.Min(2, (int)(tau / ThrowSeconds * 3));
+                    s.Lean = 1;
+                    s.Rod = new[] { -1.8f, -.9f, -.3f }[step];
+                    s.Smear = step switch { 1 => new[] { -1.8f }, 2 => new[] { -1.6f, -.9f }, _ => null };
+                    break;
+                case Beat.Flying:
+                    s.Rod = -.45f;
+                    s.Flight = Mathf.Min(1, (tau - ThrowSeconds) / FlySeconds);
+                    break;
+                case Beat.Waiting:
+                    s.Courier = tau < SitSeconds ? "idle" : dozing ? "doze" : "sit";
+                    s.Rod = dozing ? -.3f : -.55f;
+                    s.Dip = Array.Exists(twitches, t => tau > t && tau < t + .25f) ? 2 : (int)(q * 2) % 4 == 1 ? 1 : 0;
+                    s.Sag = dozing ? 7 : 5;
+                    s.Doze = dozing;
+                    break;
+                case Beat.Bite:
+                    s.Courier = tau < .28f ? "jump" : "idle";
+                    s.Bend = 1;
+                    s.Excl = true;
+                    if (tau < .25f) (s.Dip, s.Sag) = (3, 0);
+                    else s.Under = Under(0);
+                    break;
+                case Beat.Fighting:
+                    s.Lean = (int)(q * 4) % 2 == 1 ? -1 : -2;
+                    s.Bend = .7f + .3f * Mathf.Abs(Mathf.Sin(tau * 5));
+                    s.Under = Under(tau);
+                    (s.Flash, s.Tension, s.Holds) = (pulling, tension, Mathf.Min(Holds, (int)(reel * Holds)));
+                    break;
+                case Beat.Landing:
+                    var k = tau / LiftSeconds;
+                    (s.Lean, s.Bend) = (-2, .6f);
+                    s.Courier = k > .85f ? "inspect" : "idle";
+                    if (k <= .85f) s.Lift = k / .85f;
+                    else s.Held = true;
+                    break;
+                case Beat.Card:
+                    (s.Courier, s.Held, s.Sparks, s.RodDown) = ("inspect", true, true, true);
+                    break;
+                case Beat.Releasing:
+                    (s.Courier, s.RodDown, s.Drop, s.Held) = ("crouch", true, tau, tau < .55f);
+                    break;
+            }
+        }
+
+        // the fish's shadow, swinging under the float as it fights
+        Vector2Int Under(float t) => new(Mathf.RoundToInt(shot.Land.x - 6 + Mathf.Sin(t * 2.6f) * 14), Mathf.RoundToInt(90 + Mathf.Sin(t * 4) * 1.5f));
+
+        static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
+
+        float Range(Vector2 r) => Mathf.Lerp(r.x, r.y, (float)rng.NextDouble());
+
+        // ---- the input: Space or a click; any key or click wakes a dozing Satria and does nothing else
+        bool Pressed => !woke && (Controls.Interact || Controls.Click);
+        bool Holding => Controls.Holding || Mouse.current?.leftButton.isPressed == true;
+        bool Leaving => !woke && Controls.Cancel;
+
+        static bool AnyInput => Keyboard.current?.anyKey.wasPressedThisFrame == true ||
+                                Mouse.current is { } m && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame);
+
+        // ---- the card and Arlo's words
+        void Layout()
+        {
+            var view = Main.Size;
+            scale = Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(view.x / FishingScene.W, view.y / FishingScene.H)));
+            var size = new Vector2(FishingScene.W, FishingScene.H) * scale;
+            area = new Rect(Mathf.Round((view.x - size.x) / 2), Mathf.Round((view.y - size.y) / 2), size.x, size.y);
+            Look.Place(shade.rectTransform, new Rect(Vector2.zero, view));
+            Look.Place(picture.rectTransform, area);
+            // the keys in one row under the scene, where there is room for them
+            var x = Mathf.Round((view.x - cast.sizeDelta.x - 24 - leave.sizeDelta.x) / 2);
+            var y = area.yMax + Mathf.Round((view.y - area.yMax - cast.sizeDelta.y) / 2);
+            Look.Move(cast, new Vector2(x, y));
+            Look.Move(leave, new Vector2(x + cast.sizeDelta.x + 24, y));
+            var room = view.y - area.yMax >= cast.sizeDelta.y + 2;
+            cast.gameObject.SetActive(room);
+            leave.gameObject.SetActive(room);
+        }
+
+        void ShowCard(Species fish, FishSize size, int cm, Morph morph, bool isNew)
+        {
+            var sprite = FishArt.Frame(fish.Id, size, morph, 0);
+            var zoom = sprite.rect.width * 2 <= CardWidth - 2 * Margin ? 2 : 1;
+            Look.SetSprite(cardFish, sprite, zoom);
+            var y = Margin + 6;
+            Look.Move(cardFish.rectTransform, new Vector2(Mathf.Round((CardWidth - sprite.rect.width * zoom) / 2), y));
+            y += sprite.rect.height * zoom + 6;
+            Look.SetText(cardName, fish.Name);
+            Look.Move(cardName.rectTransform, new Vector2(Margin, y));
+            y += 15;
+            var words = fish.Star == 0 ? Lang.F("{0} cm", cm)
+                : morph == Morph.Normal ? Lang.F("{0} cm · {1}", cm, Lang.T(SizeWords[size]))
+                : Lang.F("{0} cm · {1} · {2}", cm, Lang.T(SizeWords[size]), Lang.T(MorphWords[morph]));
+            Look.SetText(cardSize, words);
+            Look.Move(cardSize.rectTransform, new Vector2(Margin, y));
+            y += 18;
+            cardNew.gameObject.SetActive(isNew);
+            Look.Move(cardNew.rectTransform, new Vector2(CardWidth - Look.Width(cardNew) - Margin, 4));
+            if (keys) Destroy(keys.gameObject);
+            keys = Board.Keys(card.transform, Catches.Kept == null ? new[] { ("Space", "Let it go"), ("K", "Keep it") } : new[] { ("Space", "Let it go") });
+            Look.Move(keys, new Vector2(Margin, y));
+            y += keys.sizeDelta.y + Margin;
+            Look.Place(card.rectTransform, new Rect(area.x + Margin, area.y + Margin, CardWidth, y));
+            card.gameObject.SetActive(true);
+            if (isNew) Sound.Play("chime");
+        }
+
+        // Arlo says a line for the moment, when he is here, has been quiet a while and no fish is fighting.
+        bool Say(JettyMoment moment)
+        {
+            if (!arlo || Talk == null || sinceTalk < TalkGap || State == Beat.Fighting) return false;
+            var line = Talk(moment);
+            if (string.IsNullOrEmpty(line)) return false;
+            Look.SetText(words, Lang.F("<color=#2f6fae>Arlo:</color> {0}", Lang.T(line)));
+            Look.Place(bubble.rectTransform, new Rect(area.x + Margin, area.y + Margin, BubbleWidth, Mathf.Ceil(words.preferredHeight) + 10));
+            bubble.gameObject.SetActive(true);
+            (sinceTalk, talkLeft) = (0, TalkSeconds);
+            return true;
+        }
+    }
+}

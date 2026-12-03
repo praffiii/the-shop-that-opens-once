@@ -54,6 +54,8 @@ namespace Shop
         const string TitlePlace = "grove";
         static readonly Vector2 TitleView = new(300, 236);
         const float FadeSeconds = 0.4f;
+        /// <summary>How far past the courier, toward the camera, the camera looks out to sea before the fishing view (art px).</summary>
+        const float SeaLook = 40f;
         /// <summary>How long the light takes to turn when the courier watches the time of day move on.</summary>
         const float TurnSeconds = 3f;
 
@@ -94,6 +96,8 @@ namespace Shop
         public Settings Settings { get; private set; }
         /// <summary>The screen minigames are played on (<see cref="Shop.Board"/>).</summary>
         public Board Board { get; private set; }
+        /// <summary>The screen Satria fishes on at the end of Arlo's jetty (<see cref="FishingView"/>).</summary>
+        public FishingView Fishing { get; private set; }
         public Reveal Reveal { get; private set; }
 
         RawImage screen;
@@ -216,6 +220,7 @@ namespace Shop
                 bar.gameObject.SetActive(false);
             }
             Board = Board.Create(t); // under the talk box, which speaks over it
+            Fishing = FishingView.Create(t);
             Talk = Talk.Create(t);
             Hud = Hud.Create(t);
             Bag = Bag.Create(t);
@@ -583,6 +588,7 @@ namespace Shop
                 var to = h.ExitTo.Split('/');
                 await Go(to[0], to[1]);
             }
+            else if (h.Id == "fish_spot") await GoFishing();
             else if (Story != null && h.Step) await Story.Stepped(h.Id);
             else if (Story != null)
             {
@@ -663,6 +669,38 @@ namespace Shop
             Sound.Play("page");
         }
 
+        /// <summary>
+        /// Satria fishes at the end of the jetty till the player leaves: the camera eases toward the sea, a fade, the
+        /// fishing view to the fishing theme over the coast's sea, and a fade back. Arlo keeps him company when he is on
+        /// the jetty (fishing, or sitting there at dusk). Nothing in it moves the story.
+        /// </summary>
+        public async Awaitable GoFishing()
+        {
+            Hold();
+            try
+            {
+                var arlo = Place.Who("arlo") is { Pose: "fish" or "sit" };
+                await LookAt(courier.Feet + new Vector2(0, SeaLook));
+                await Fade(true);
+                Sound.Mood("fishing", false, "coast");
+                var session = Fishing.Show(arlo, new System.Random());
+                await Fade(false);
+                await session;
+                await Fade(true);
+            }
+            finally
+            {
+                Fishing.Close();
+                if (!destroyCancellationToken.IsCancellationRequested) // not when the game itself is closing
+                {
+                    Sound.Mood(Place.Def.Music, Place.Def.Indoors);
+                    await Fade(false);
+                    await LookAt(null);
+                    Release();
+                }
+            }
+        }
+
         void Hold()
         {
             held++;
@@ -687,7 +725,7 @@ namespace Shop
             Controls.MouseCanvas = new Vector2(Mathf.Floor(p.x), Mathf.Floor(Size.y - p.y));
             if (Place) Controls.MouseWorld = Pick(Controls.PointerScreen);
 
-            var input = !(Cards.Handle() || Credits.Handle() || Journal.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Talk.Handle() || Board.Handle());
+            var input = !(Fishing.Handle() || Cards.Handle() || Credits.Handle() || Journal.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Talk.Handle() || Board.Handle());
             if (input && Hud.Handle())
             {
                 Run(OpenBag());
