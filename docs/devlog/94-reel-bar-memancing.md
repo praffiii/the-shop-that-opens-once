@@ -65,6 +65,15 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
   dikenal dibuang satu per satu, tangkapan lain tetap tersimpan, dan perlengkapan kembali ke perlengkapan awal. Tes
   `AJournalFromAnotherBuildKeepsWhatItKnows` gagal sebelum perbaikan dan lulus sesudahnya. Ini penting untuk proyek 3,
   karena di sana ada joran Daniel.
+- **Garis tanpa batas (tindak lanjut review).** `Pixmap.Line` dulu menelusuri garis piksel demi piksel berapa pun
+  panjangnya, jadi satu ujung bernilai raksasa (misalnya `NaN` yang dibulatkan) bisa membuat editor macet lagi.
+  Sekarang garis yang ujungnya jauh di luar gambar dipotong dulu ke batas di sekeliling gambar. Garis di dekat gambar
+  tidak berubah. Tes `ALineFromFarOffTheScreenIsCutNotWalked` butuh hampir 2 detik sebelum perbaikan dan lulus
+  sesudahnya.
+- **Gigitan yang termakan frame lambat (tindak lanjut review).** Jendela 1,5 detik untuk menyambut gigitan dulu
+  dihitung dengan `deltaTime` mentah, jadi satu frame yang tersendat bisa menghabiskannya sebelum pemain sempat
+  menekan Spasi. Sekarang setiap frame memotong jendela itu paling banyak 0,05 detik. Tes `AHitchDoesNotEatTheBite`
+  gagal sebelum perbaikan (ikannya sudah pergi) dan lulus sesudahnya.
 
 ## Tangkapan layar
 
@@ -92,11 +101,15 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
 
 ## Cara dicek
 
-- Seluruh tes PlayMode lulus, 80 dari 80, termasuk tes semua malam dan playthrough.
+- Seluruh tes PlayMode lulus, 82 dari 82, termasuk tes semua malam dan playthrough.
+  - Satu kali suite penuh gagal di dua tes `FishingTest`: `ALostStarLetsHimDownAndLeavingClearsIt` dan
+    `FishingLeavesTheStoryAlone`. Pada keduanya ikan yang menggigit bukan ikan yang diminta tes.
+  - Tanpa perubahan kode, grup `FishingTest` lulus 13 dari 13, dan dua kali suite penuh berikutnya lulus 82 dari 82.
+  - Penyebabnya belum ketemu, jadi dicatat sebagai tes yang kadang gagal.
 - Tes baru:
   - `ReelBarTest`: aturan bar tangkap, 9 tes;
   - `LivingFishTest`: sprite yang diputar dan dibengkokkan, ayunan ikan, pegas, pose Arlo, Satria yang condong, dan
-    frame yang lambat, 8 tes;
+    frame yang lambat, dan garis dari luar layar, 9 tes;
   - tes panel dan bar di `FishingTest` dan `FishArtTest`.
 - Dicek langsung lewat tes sementara yang menyimpan tangkapan layar dan tidak di-commit:
   - senja: satu ikan biasa sampai kartunya;
@@ -116,10 +129,15 @@ wajah Satria muncul sebagai panel komik, ikannya berenang dan melompat, dan Satr
 - `fix(fishing): a slow frame no longer throws Satria's body or the hooked fish to NaN and freezes the editor`
 - `docs(devlog): the catch bar, Satria's face panels and a living fish`
 - `fix(fishing): a journal from another build keeps its catches and falls back on tackle this build lacks`
+- `fix(fishing): a line with a runaway end is cut to a margin round the picture instead of walked pixel by pixel`
+- `fix(fishing): a frame hitch no longer eats the bite's window`
 
 ## Langkah berikutnya
 
 Proyek 3: ikan mitos. Aturan barnya sudah ada (zona khusus dan peringatan sebelum menyentak), tetapi ikannya,
-kemunculannya dari laut, dan reaksi besar Satria dan Arlo seperti di mock belum dibuat. Ada enam catatan kecil dari
-review akhir yang ditunda sebagai tindak lanjut, misalnya tes untuk tombol J saat ikan sedang ditarik dan batas aman
-untuk `Pixmap.Line`.
+kemunculannya dari laut, dan reaksi besar Satria dan Arlo seperti di mock belum dibuat. Dari enam catatan kecil review akhir,
+dua sudah dikerjakan (batas `Pixmap.Line` dan jendela gigitan). Empat sisanya masih ditunda:
+- tes untuk tombol J saat ikan sedang ditarik;
+- tata letak ulang saat ukuran layar berubah;
+- satu kalimat di `GAME-CONTEXT.md` tentang tombol J yang bertentangan dengan kode;
+- alokasi memori di setiap frame.
