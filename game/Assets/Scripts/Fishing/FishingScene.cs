@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace Shop
@@ -9,8 +8,8 @@ namespace Shop
     {
         /// <summary>The courier's pose, and Arlo's (null when he is not on the jetty).</summary>
         public string Courier, Arlo;
-        /// <summary>The courier's step back from the jetty end, in art px (negative leans back).</summary>
-        public int Lean;
+        /// <summary>The courier's frame when the beat picks it (the cast's wind-up and throw), else by the clock.</summary>
+        public int? Frame;
         /// <summary>The rod's angle (radians, y down) when it is straight, or how far a fish bends it (0-1).</summary>
         public float? Rod, Bend;
         /// <summary>The blur of the rod as it is thrown: earlier angles, drawn pale.</summary>
@@ -21,7 +20,7 @@ namespace Shop
         public int? Dip;
         public float? Flight;
         public float Sag;
-        /// <summary>The fish's shadow under the water as it fights.</summary>
+        /// <summary>The fish fighting under the water.</summary>
         public Vector2Int? Under;
         /// <summary>0-1 of the fish's tumble up out of the water.</summary>
         public float? Lift;
@@ -40,242 +39,234 @@ namespace Shop
 
         public void Clear()
         {
-            (Courier, Arlo, Lean, Rod, Bend, Smear, RodDown) = ("idle", null, 0, null, null, null, false);
-            (Dip, Flight, Sag, Under, Lift, Held, Drop) = (null, null, 5, null, null, false, null);
+            (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
+            (Dip, Flight, Sag, Under, Lift, Held, Drop) = (null, null, 6, null, null, false, null);
             (Excl, Doze, Flash, Sparks, Tension, Holds) = (false, false, false, false, -1, 0);
         }
     }
 
     /// <summary>
-    /// The fishing view's picture: 176 x 99 art px drawn on the CPU each frame, as the mockup fishing-anim.html draws it.
-    /// Sky and sea come in bands from fish/view.json; the jetty, Arlo, Satria and the rod are drawn on their own layer so
-    /// the water can mirror them; then the splashes, the float, the line and the fish in the air go over the top.
+    /// The fishing view's picture: the whole screen at the world's own pixel size, 320 x 180, drawn on the CPU each
+    /// frame as the mockup fishing-water.html draws it. The sky and coast come from <see cref="FishingSky"/>. The sea is a
+    /// height field seen in perspective: each pixel's slope says whether it shows a lit face, a dark back or foam, and
+    /// what it mirrors: the sky in the far water, the jetty, the ants and the lantern under the jetty, broken by the
+    /// crests. On the water: the sun's or moon's road, rings, spray, plankton glowing at night, water striders, fish
+    /// passing under, rain; then the jetty layer, a dragonfly, the line and the marks, and a soft bloom over the brights.
     /// </summary>
     public sealed class FishingScene
     {
-        public const int W = 176, H = 99;
-        public const int Feet = 72, CourierX = 80;
-        const int Horizon = 44, Water = 82, ArloX = 44, RodLength = 24;
+        public const int W = 320, H = 180, Horizon = 72;
+        /// <summary>The jetty's deck row, where the ants stand, and where the courier stands on it.</summary>
+        public const int Feet = 120, CourierX = 176;
+        const int Water = 133, JettyEnd = 198, ArloX = 116, RodLength = 30, LampX = 58;
         const int Cell = 40, FeetX = 20, FeetY = 37;
         /// <summary>Where a released fish goes back into the water.</summary>
-        public static readonly Vector2Int Entry = new(CourierX + 20, 87);
+        public static readonly Vector2Int Entry = new(CourierX + 22, 156);
         /// <summary>Where the held fish was last drawn, in scene px (top row first); the catch's tag hangs from it.</summary>
         public RectInt HeldAt { get; private set; }
 
-        static readonly Color32 Ink = Hex("#2a1b22"), Pupil = Hex("#1b1016"), White = Hex("#ffffff"), Line = Hex("#fffaf0");
-        static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#b4c8ff"), Smear = Hex("#ffd9a0");
-        static readonly Color32 Pull = Hex("#ff8a7a"), Glow = Hex("#7fe8ff"), GlowPale = Hex("#d8fbff"), Moonlight = Hex("#fffbe6");
-        static readonly Color32 AntShadow = new(60, 50, 110, 255), Rain = Hex("#e6ecf8");
+        static readonly Color32 Ink = Hex("#2a1b22"), Pupil = Hex("#1b1016"), White = Hex("#ffffff"), LineColour = Hex("#fffaf0");
+        static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#c9d6ff"), Smear = Hex("#ffd9a0");
+        static readonly Color32 Pull = Hex("#ff8a7a"), Lamp = Hex("#ffd86a"), AntShadow = new(60, 50, 110, 255);
+        static readonly Color32 Glow = Hex("#9ff4ff"), GlowPale = Hex("#e6feff"), GlowEdge = Hex("#4fd8f0");
+        static readonly Color32 Post = Hex("#7a452e"), PostDark = Hex("#4f2d25"), PostLit = Hex("#b8764a"), PostLitDark = Hex("#8a5236");
+        static readonly Color32 Deck = Hex("#cf8a4c"), DeckTop = Hex("#ffd9a0"), Plank = Hex("#a8643a"), DeckLit = Hex("#d89a62");
+        static readonly Color32 BoxGreen = Hex("#4fb34f"), BoxLid = Hex("#86d964"), BoxLatch = Hex("#f7cf6a"), Bucket = Hex("#aab3c5"), BucketRim = Hex("#dfe4ee");
+        static readonly Color32 LampDark = Hex("#8a7a62"), LampCore = Hex("#fffbe6"), StriderBack = Hex("#3d2a2e"), Drop = Hex("#e6ecf8"), DropStreak = Hex("#c9d2ea");
+        static readonly Color32[] Dragon = { Hex("#2a6f8a"), Hex("#3fb6c8"), Hex("#2f8fa8"), Hex("#7fe0f0") };
         static readonly Color32[] Trail = { Hex("#ffffff"), Hex("#fff0a8"), Hex("#ffd3a8"), Hex("#e79ab5") };
         static readonly Color32[] Arc = { Hex("#86d964"), Hex("#f7cf6a"), Hex("#f2545b") };
+        static readonly List<int> Posts = new();
+        // the sea's waves, each [along v, along u, speed, height, bent]; one too fine for its row is faded out, so the far
+        // water goes calm instead of turning to noise
+        static readonly float[][] Waves = { new[] { 4.6f, 0, -1.4f, .5f, .9f }, new[] { 7.5f, 1.6f, -2.1f, .3f, 0 }, new[] { 11, -2.3f, 2.8f, .14f, 0 } };
 
         public readonly Texture2D Texture;
-        readonly Color32[] screen = new Color32[W * H], props = new Color32[W * H];
+        readonly Pixmap screen = new(W, H), props = new(W, H);
+        readonly Color32[] skyRows = new Color32[W * Horizon];
         readonly Dictionary<Texture2D, Color32[]> pixels = new();
         readonly List<(Vector2Int at, float start, int n, float power)> splashes = new();
-        readonly List<(Vector2Int at, float start)> rings = new();
-        float clock;
+        readonly List<(Vector2Int at, float start, float r)> rings = new();
+        readonly List<(Vector2Int at, float start, int n)> glows = new();
+        readonly List<(float start, string fish, int y, int dir, float speed)> passing = new();
+        readonly (float x, float y, float v, float land)[] drops = new (float, float, float, float)[70];
+        readonly (float x, float vx, float next, int y)[] striders = new (float, float, float, int)[3];
+        Vector2 fly = new(96, 100), flyTo = new(96, 100);
+        float flyNext, clock, lastPull;
+        readonly Vector3[] bloom = new Vector3[W / 4 * (H / 4)], bloomBlur = new Vector3[W / 4 * (H / 4)];
 
-        public FishingScene() => Texture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        static FishingScene()
+        {
+            for (var x = JettyEnd - 6; x > -10; x -= 22) Posts.Add(x);
+        }
+
+        public FishingScene()
+        {
+            Texture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            for (var i = 0; i < drops.Length; i++) drops[i] = (Pix.Hash(i) * W, Pix.Hash(i + 9) * H, 150 + Pix.Hash(i + 4) * 60, LandAt(i + 2));
+            for (var i = 0; i < striders.Length; i++) striders[i] = (40 + i * 90, 0, i * .7f, 160 + i * 6);
+        }
 
         /// <summary>A crown of spray where something hits the water, <paramref name="after"/> seconds from now.</summary>
         public void Splash(Vector2Int at, int n, float power, float after = 0) => splashes.Add((at, clock + after, n, power));
 
         /// <summary>A ring spreading where the float twitched or a fish swam off.</summary>
-        public void Ring(Vector2Int at) => rings.Add((at, clock));
+        public void Ring(Vector2Int at) => rings.Add((at, clock, 10));
 
         public void Clear()
         {
             splashes.Clear();
             rings.Clear();
+            glows.Clear();
         }
 
         /// <summary>Draws a frame; <paramref name="dt"/> moves the scene's own clock on (sped up with the view's).</summary>
-        public void Draw(Shot s, JObject light, string rod, string floatId, float dt)
+        public void Draw(Shot s, FishLight light, string rod, string floatId, float dt)
         {
             clock += dt;
-            var q = Mathf.Floor(clock * 8) / 8;
+            var t = clock;
+            var q = Mathf.Floor(t * 8) / 8;
             var fr = (int)(q * 8) % 4;
-            Sky(light, q);
 
-            // the jetty, the ants and the rod
-            System.Array.Clear(props, 0, props.Length);
-            Blit(props, Art.Texture((bool)light["lamp"] ? "fish/jetty_lit" : "fish/jetty"), 0, 0);
-            var rodColours = (JArray)Art.Json("fish/view")["rods"][rod];
-            var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
-            if (s.RodDown) Bres(props, CourierX - 26, Feet - 1, CourierX - 4, Feet - 2, i => i % 7 == 6 ? node : cane);
-            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, q, ArloX, Feet);
-            var hand = Ant(props, "courier", s.Courier, q, CourierX + s.Lean, Feet);
-            Vector2Int? tip = null;
-            if (s.Smear != null)
-                foreach (var th in s.Smear) RodLine(props, hand, th, Smear, Smear);
-            if (s.Bend is { } bend) tip = RodBent(props, hand, s.Lift != null || s.Held ? new Vector2(118, 40) : s.Under is { } u ? new Vector2(u.x - 8, 86) : s.Land, bend, cane, node);
-            else if (s.Rod is { } theta) tip = RodLine(props, hand, theta, cane, node);
-            var held = Vector2Int.zero;
-            if (s.Held)
+            FishingSky.Draw(screen, light, t);
+            var (hand, tip, held) = Props(s, light, rod, t, q, fr);
+            Sea(light, t);
+            FishingSky.Surf(screen, light, t);
+            Passing(light, t, fr);
+            PostFeet(t);
+            if (light.Rain) Rain(dt);
+            Striders(light, dt);
+            Marks(light);
+
+            // the float, its rings, the bite and the fight on the water
+            if (s.Dip is { } dip)
             {
-                var (tex, r) = FishPixels(s, fr);
-                held = new Vector2Int(hand.x - r.height / 2, hand.y - r.width + 8);
-                Blit(props, tex, r, held.x, held.y, 1);
-                HeldAt = new RectInt(held.x, held.y, (int)r.height, (int)r.width);
+                for (var k = 0; k < 2; k++) Ring(s.Land.x, s.Land.y + 1, 3 + (int)((q * 3 + k * 2.5f) % 7), k > 0 ? light.Hi : Foam);
+                Blit(screen, Art.Texture("fish/float_" + floatId), s.Land.x - 2, s.Land.y + dip - 6);
+                Plankton(light, s.Land.x, s.Land.y + 1, t * .7f % 1.6f, 4, (int)(t * .7f / 1.6f), 12);
             }
-
-            // the water mirrors that layer, wobbling more toward the camera
-            for (var y = Water; y < H; y++)
-            {
-                var k = (y - Water) / (float)(H - Water);
-                var dx = Mathf.RoundToInt(Mathf.Sin(y * .8f + Mathf.Floor(q * 4)) * (1 + k * 2));
-                var src = (2 * Water - y) * W;
-                for (var x = 0; x < W; x++)
-                {
-                    var p = props[src + x];
-                    if (p.a > 0) Mix(screen, x + dx, y, p, .38f * p.a / 255f);
-                }
-            }
-
-            // on the water
-            Rings(light);
-            if (s.Dip != null)
-                for (var k = 0; k < 2; k++)
-                    FlatRing(screen, s.Land.x, s.Land.y + 1, 3 + (int)((q * 3 + k * 2) % 6), 1, k > 0 ? Hex((string)light["glint"][0]) : Ripple);
-            var lamp = (bool)light["lamp"];
             for (var i = splashes.Count - 1; i >= 0; i--)
             {
                 var (at, start, n, power) = splashes[i];
-                var age = clock - start;
-                if (age > 1.8f) splashes.RemoveAt(i);
+                var age = t - start;
+                if (age > 2.2f) splashes.RemoveAt(i);
                 else
                 {
                     Crown(at, age, n, power);
-                    if (lamp) GlowBits(at, age, n * 2, i + n);
+                    Plankton(light, at.x, at.y, age, (int)(n * 2.6f), i * 7 + n, 30 * power);
                 }
             }
-            var shadow = Hex((string)light["shadow"]);
-            if (s.Under is { } under)
-            {
-                var (tex, r) = FishPixels(s, fr);
-                Blit(screen, tex, r, under.x - 6, under.y - 8, 0, shadow);
-                var ex = under.x - 8;
-                for (var i = 0; i < 3; i++)
-                {
-                    var ph = (q * 2 + i / 3f) % 1;
-                    Put(screen, ex + (i - 1) * 3, 85 - Mathf.RoundToInt(Mathf.Sin(ph * Mathf.PI) * 4), Foam);
-                }
-                FlatRing(screen, ex, 86, 2 + (int)(q * 8) % 3, 1, Foam);
-            }
-            if (s.Drop is { } drop) Release(s, drop, fr, q, shadow);
-            if (s.Dip is { } dip) Blit(screen, Art.Texture("fish/float_" + floatId), s.Land.x - 2, s.Land.y + dip - 6);
+            if (s.Under is { } under) Fight(s, light, under, fr, q, t);
+            if (s.Drop is { } drop) Release(s, light, drop, fr);
 
-            Over(screen, props);
+            screen.Over(props);
+            Dragonfly(t, dt);
 
             // over everything: the line, the float in flight, the fish in the air, the marks
-            if (s.Flight is { } fly && tip is { } t0)
+            if (s.Flight is { } k1 && tip is { } t0)
             {
-                Vector2Int At(float k) => new(Mathf.RoundToInt(Mathf.Lerp(t0.x, s.Land.x, k)), Mathf.RoundToInt(Mathf.Lerp(t0.y, s.Land.y, k) - Mathf.Sin(k * Mathf.PI) * 30));
+                Vector2Int At(float k) => new(Pix.Round(Mathf.Lerp(t0.x, s.Land.x, k)), Pix.Round(Mathf.Lerp(t0.y, s.Land.y, k) - Mathf.Sin(k * Mathf.PI) * 44));
                 for (var j = 1; j <= 4; j++)
                 {
-                    var p = At(Mathf.Max(0, fly - j * .06f));
-                    Put(screen, p.x, p.y, Trail[j - 1]);
+                    var p = At(Mathf.Max(0, k1 - j * .05f));
+                    screen.Put(p.x, p.y, Trail[j - 1]);
                 }
-                var fp = At(fly);
-                Bres(screen, t0.x, t0.y, fp.x, fp.y, _ => Line);
+                var fp = At(k1);
+                screen.Line(t0.x, t0.y, fp.x, fp.y, LineColour);
                 Blit(screen, Art.Texture("fish/float_" + floatId), fp.x - 2, fp.y - 6);
             }
-            var line = s.Flash && (int)(q * 8) % 2 == 0 ? Pull : Line;
-            if (tip is { } t1 && s.Dip != null) Sag(t1, new Vector2Int(s.Land.x, s.Land.y - 6), s.Sag);
-            if (tip is { } t2 && s.Under is { } u2) Bres(screen, t2.x, t2.y, u2.x - 8, 86, _ => line);
+            if (tip is { } t1 && s.Dip != null)
+            {
+                if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, s.Land.y - 5, LineColour);
+                else Sag(t1, new Vector2Int(s.Land.x, s.Land.y - 6), s.Sag);
+            }
+            if (tip is { } t2 && s.Under is { } u2) // taut to the fish, red while it pulls
+                screen.Line(t2.x + (s.Flash ? (int)(q * 16) % 2 : 0), t2.y, u2.x - 8, u2.y - 3, s.Flash ? Pull : LineColour);
             if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q);
             if (s.Sparks && s.Held)
             {
-                var (_, r) = FishPixels(s, fr);
-                var spots = new[] { (held.x - 5, held.y + 4), (held.x + r.height + 4, held.y + 10), (held.x + 3, held.y - 6) };
+                var spots = new[] { (held.x - 6, held.y + 4), (held.xMax + 4, held.y + 10), (held.x + 3, held.y - 6) };
                 for (var i = 0; i < spots.Length; i++) Spark(spots[i].Item1, spots[i].Item2, new[] { 0, 1, 2, 1 }[((int)(q * 8) + i * 2) % 4]);
             }
-            if (s.Excl) Mark("excl", CourierX + s.Lean - 3, Feet - 46 + new[] { 0, -3, -1, 0 }[Mathf.Min(3, (int)(s.Tau * 12))]);
+            if (s.Excl) Mark("excl", CourierX - 3, Feet - 48 + new[] { 0, -3, -1, 0 }[Mathf.Min(3, (int)(s.Tau * 12))]);
             if (s.Doze)
                 for (var i = 0; i < 3; i++)
                 {
-                    var ph = (clock * .5f + i / 3f) % 1;
-                    if (ph < .85f) Mark("z", CourierX + 6 + Mathf.RoundToInt(ph * 8), Feet - 30 - Mathf.RoundToInt(ph * 16));
+                    var ph = (t * .5f + i / 3f) % 1;
+                    if (ph < .85f) Mark("z", CourierX + 6 + Pix.Round(ph * 8), Feet - 30 - Pix.Round(ph * 16));
                 }
             if (s.Tension >= 0) Tension(s);
-            if ((bool)light["rain"]) Rainfall();
+            Bloom(light);
 
-            Texture.SetPixels32(screen);
+            Texture.SetPixels32(screen.P);
             Texture.Apply(false);
         }
 
-        // ---- the sky and the sea
-        void Sky(JObject light, float q)
+        // ---- the jetty, Arlo, Satria, the rod and the held fish, on their own layer so the sea can mirror it
+        (Vector2Int hand, Vector2Int? tip, RectInt held) Props(Shot s, FishLight light, string rod, float t, float q, int fr)
         {
-            var y = 0;
-            foreach (var band in light["sky"]) y = Band(band, y);
-            if ((bool)light["stars"])
-                for (var i = 0; i < 30; i++)
-                    if (((int)(q * 2) + i) % 5 != 0) Put(screen, (int)(Hash(i) * W), (int)(Hash(i + 50) * 38), Moonlight);
-            if (light["moon"] is JArray moon)
-            {
-                var (mx, my) = ((int)moon[0], (int)moon[1]);
-                Disc(mx, my, 5, Moonlight);
-                Disc(mx + 2, my - 1, 4, Hex((string)light["sky"][0][0]));
-            }
-            if (light["sun"] is JObject sun)
-                for (var i = 0; i < 3; i++) Disc((int)sun["at"][0], (int)sun["at"][1], 11 - i * 3, Hex((string)sun["rings"][i]));
-            var cloud = light["cloud"];
-            for (var i = 0; i < 3; i++)
-            {
-                var cx = ((int)(Hash(i) * W) + (int)(q * (1 + i * .5f))) % (W + 40) - 20;
-                var cy = 6 + i * 8;
-                Fill(screen, cx, cy, 20, 3, Hex((string)cloud[0]));
-                Fill(screen, cx + 4, cy - 2, 10, 2, Hex((string)cloud[1]));
-                Fill(screen, cx + 2, cy + 3, 16, 1, Hex((string)cloud[2]));
-            }
-            var hill = Hex((string)light["hill"]);
-            for (var x = 0; x < 56; x++)
-            {
-                var h = Mathf.RoundToInt(5 * Mathf.Sin(x / 56f * Mathf.PI) + (x % 7 < 3 ? 1 : 0));
-                if (h > 0) Fill(screen, x, Horizon - h, 1, h, hill);
-            }
-            y = Horizon;
-            foreach (var band in light["sea"]) y = Band(band, y);
-            var (far, near) = (Hex((string)light["glint"][0]), Hex((string)light["glint"][1]));
-            for (var yy = Horizon + 2; yy < H; yy += 2)
-                for (var i = 0; i < 3; i++)
+            props.Clear();
+            foreach (var x in Posts)
+                for (var y = Feet + 4; y < Water + 1; y++)
                 {
-                    var dir = i % 2 == 1 ? 1 : -1;
-                    var len = 2 + (int)(Hash(yy * 7 + i) * 3);
-                    var gx = ((int)Mathf.Floor(Hash(yy * 3 + i) * W + Mathf.Floor(q * (2 + i)) * dir) % W + W) % W;
-                    Fill(screen, gx, yy, len, 1, i > 0 ? far : near);
+                    var lit = Mathf.Sin(y * 1.15f + t * 4.2f + x * .9f) + Mathf.Sin(y * .45f - t * 2.6f) > 1.15f; // light thrown up off the water
+                    props.Fill(x, y, 4, 1, lit ? PostLit : Post);
+                    props.Put(x, y, lit ? PostLitDark : PostDark);
                 }
-            if (light["road"] is not JArray road) return;
-            var roadX = light["sun"] is JObject s ? (int)s["at"][0] : (int)light["moon"][0];
-            for (var yy = Horizon + 1; yy < H; yy += 2)
+            props.Fill(0, Feet, JettyEnd, 1, DeckTop);
+            props.Fill(0, Feet + 1, JettyEnd, 2, Deck);
+            props.Fill(0, Feet + 3, JettyEnd, 1, Post);
+            for (var x = 6; x < JettyEnd; x += 8) props.Fill(x, Feet + 1, 1, 2, Plank);
+            for (var x = 0; x < JettyEnd; x++)
+                if (Mathf.Sin(x * .32f - t * 3.4f) + Mathf.Sin(x * .11f + t * 1.7f) > 1.3f) props.Put(x, Feet + 4, DeckLit); // under the deck
+            // Arlo's tackle box, the bucket and the lantern
+            props.Fill(30, Feet - 7, 10, 7, Ink);
+            props.Fill(31, Feet - 6, 8, 5, BoxGreen);
+            props.Fill(31, Feet - 6, 8, 1, BoxLid);
+            props.Fill(34, Feet - 4, 2, 1, BoxLatch);
+            props.Fill(43, Feet - 6, 7, 6, Ink);
+            props.Fill(44, Feet - 5, 5, 4, Bucket);
+            props.Fill(44, Feet - 5, 5, 1, BucketRim);
+            props.Fill(LampX - 2, Feet - 8, 5, 8, Ink);
+            props.Fill(LampX - 1, Feet - 7, 3, 6, light.Lamp ? Lamp : LampDark);
+            if (light.Lamp) props.Fill(LampX, Feet - 6, 1, 3, LampCore);
+            props.Fill(LampX, Feet - 10, 1, 2, Ink);
+
+            var rodColours = Art.Json("fish/view")["rods"][rod];
+            var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
+            if (s.RodDown) props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
+            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, ArloX, Feet);
+            var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX, Feet);
+            Vector2Int? tip = null;
+            if (s.Smear != null)
+                foreach (var th in s.Smear) RodLine(hand, th, Smear, Smear);
+            if (s.Bend is { } bend)
             {
-                var k = (yy - Horizon) / (float)(H - Horizon);
-                var w = 2 + Mathf.RoundToInt(k * 9) + ((int)(q * 4) + yy) % 3;
-                var wob = ((int)(q * 3) + yy) % 3 - 1;
-                Fill(screen, roadX - (w >> 1) + wob, yy, w, 1, Hex((string)road[yy % 4 == 1 ? 0 : 1]));
+                Vector2 target = s.Lift != null || s.Held ? new Vector2(150, 50) : s.Under is { } u ? new Vector2(u.x - 8, u.y - 3) : s.Land;
+                tip = RodBent(hand, target, bend, cane, node);
             }
+            else if (s.Rod is { } theta) tip = RodLine(hand, theta, cane, node);
+            var held = new RectInt();
+            if (s.Held)
+            {
+                var (tex, r) = FishPixels(s, fr);
+                var at = new Vector2Int(hand.x - r.height / 2, hand.y - r.width + 8);
+                Blit(props, tex, r, at.x, at.y, 1);
+                HeldAt = held = new RectInt(at.x, at.y, r.height, r.width);
+            }
+            return (hand, tip, held);
         }
 
-        int Band(JToken band, int y)
-        {
-            var h = (int)band[1];
-            Fill(screen, 0, y, W, h, Hex((string)band[0]));
-            return y + h;
-        }
-
-        // ---- the people and the rod
         // Draws an ant with its feet at (x, y) and returns where its hand is.
-        Vector2Int Ant(Color32[] to, string id, string pose, float q, int x, int y)
+        Vector2Int Ant(Pixmap to, string id, string pose, int? frame, float q, int x, int y)
         {
             var info = Shop.Ant.Cast["chars"][id]["poses"][pose];
             var frames = (int)info["frames"];
-            var f = (int)(q * (int)info["fps"]) % frames;
+            var f = (frame ?? (int)(q * (int)info["fps"])) % frames;
             for (var dy = -1; dy <= 1; dy++)
             {
                 var w = Mathf.RoundToInt(8 * Mathf.Sqrt(1 - dy * dy));
-                for (var dx = -w; dx <= w; dx++) Mix(to, x - 2 + dx, y + dy, AntShadow, .28f);
+                for (var dx = -w; dx <= w; dx++) to.Mix(x - 2 + dx, y + dy, AntShadow, .28f);
             }
             var sheet = Art.Texture("chars/" + id);
             Blit(to, sheet, new RectInt(f * Cell, sheet.height - ((int)info["row"] + 1) * Cell, Cell, Cell), x - FeetX, y - FeetY);
@@ -283,27 +274,27 @@ namespace Shop
             return new Vector2Int(x + (int)hand[0], y + (int)hand[1]);
         }
 
-        Vector2Int RodLine(Color32[] to, Vector2Int hand, float theta, Color32 cane, Color32 node)
+        Vector2Int RodLine(Vector2Int hand, float theta, Color32 cane, Color32 node)
         {
-            var tip = new Vector2Int(Mathf.RoundToInt(hand.x + Mathf.Cos(theta) * RodLength), Mathf.RoundToInt(hand.y + Mathf.Sin(theta) * RodLength));
-            Bres(to, hand.x, hand.y, tip.x, tip.y, i => i % 7 == 6 ? node : cane);
+            var tip = new Vector2Int(Pix.Round(hand.x + Mathf.Cos(theta) * RodLength), Pix.Round(hand.y + Mathf.Sin(theta) * RodLength));
+            props.Line(hand.x, hand.y, tip.x, tip.y, cane, node, 7);
             return tip;
         }
 
-        Vector2Int RodBent(Color32[] to, Vector2Int hand, Vector2 target, float tens, Color32 cane, Color32 node)
+        // The rod bowed toward what pulls it: the harder, the deeper the bend and the lower the tip.
+        Vector2Int RodBent(Vector2Int hand, Vector2 target, float tens, Color32 cane, Color32 node)
         {
-            var d = new Vector2(Mathf.Cos(-.95f), Mathf.Sin(-.95f));
-            var toward = (target - (Vector2)hand).normalized;
-            var dir = Vector2.Lerp(d, toward, .55f * tens).normalized;
-            var len = RodLength * (1 - .14f * tens);
+            var d = new Vector2(Mathf.Cos(-1f), Mathf.Sin(-1f));
+            var dir = Vector2.Lerp(d, (target - (Vector2)hand).normalized, .65f * tens).normalized;
+            var len = RodLength * (1 - .18f * tens);
             var tip = hand + dir * len;
-            var c = hand + d * len * .55f;
+            var c = hand + d * len * .6f;
             var last = new Vector2Int(int.MinValue, 0);
-            for (var i = 0; i <= 40; i++)
+            for (var i = 0; i <= 50; i++)
             {
-                var s = i / 40f;
+                var s = i / 50f;
                 var p = Vector2Int.RoundToInt((1 - s) * (1 - s) * (Vector2)hand + 2 * (1 - s) * s * c + s * s * tip);
-                if (p != last) Put(to, p.x, p.y, i % 10 == 9 ? node : cane);
+                if (p != last) props.Put(p.x, p.y, i % 12 == 11 ? node : cane);
                 last = p;
             }
             return Vector2Int.RoundToInt(tip);
@@ -312,40 +303,181 @@ namespace Shop
         void Sag(Vector2Int a, Vector2Int b, float sag)
         {
             var last = new Vector2Int(int.MinValue, 0);
-            for (var i = 0; i <= 60; i++)
+            for (var i = 0; i <= 70; i++)
             {
-                var s = i / 60f;
-                var p = new Vector2Int(Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, s)), Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, s) + Mathf.Sin(s * Mathf.PI) * sag));
-                if (p != last) Put(screen, p.x, p.y, Line);
+                var s = i / 70f;
+                var p = new Vector2Int(Pix.Round(Mathf.Lerp(a.x, b.x, s)), Pix.Round(Mathf.Lerp(a.y, b.y, s) + Mathf.Sin(s * Mathf.PI) * sag));
+                if (p != last) screen.Put(p.x, p.y, LineColour);
                 last = p;
             }
         }
 
-        // ---- the fish
-        (Texture2D tex, RectInt rect) FishPixels(Shot s, int frame)
+        // ---- the sea's surface: a height field seen in perspective. Row r below the horizon lies at distance v; a
+        // pixel's slope (dH/dv) decides what it mirrors: the sky higher up on faces turned to us, the deep on the backs.
+        static float Slope(float u, float v, float t, float dvdr)
         {
-            var sprite = FishArt.Frame(s.Fish, s.Size, s.Morph, frame);
+            var s = 0f;
+            foreach (var w in Waves)
+            {
+                var rows = 2 * Mathf.PI / (w[0] * dvdr);
+                var lod = Mathf.Clamp01((rows - 2.5f) / 3);
+                if (lod > 0) s += Mathf.Cos(w[0] * v + w[1] * u + w[2] * t + (w[4] > 0 ? Mathf.Sin(.9f * u + .3f * t) * 1.2f : 0)) * w[0] * w[3] * lod;
+            }
+            return s / 4;
+        }
+
+        void Sea(FishLight L, float t)
+        {
+            System.Array.Copy(screen.P, skyRows, skyRows.Length);
+            var p = screen.P;
+            var road = L.Road;
+            var roadX = L.Sun?.x ?? L.Moon?.x ?? -999;
+            var calm = L.Rain ? .6f : 1;
+            for (var y = Horizon; y < H; y++)
+            {
+                int r = y - Horizon;
+                float k = r / (float)(H - Horizon), z = 1f / (r + 40), v = 3000 * z, dvdr = 3000 * z * z;
+                var basis = L.Sea[k < .04f ? 0 : k < .14f ? 1 : k < .32f ? 2 : k < .62f ? 3 : 4];
+                var far = Mathf.Clamp01((6 - 2 * Mathf.PI / (4.6f * dvdr)) / 4);
+                var dash = 2 + y % 3;
+                var drift = Mathf.Floor(t * (5 + y % 3 * 3)) * (y % 2 == 1 ? 1 : -1);
+                var sky = k < .38f ? Mathf.Round((1 - k / .38f) * .6f * 4) / 4 : 0; // the far water mirrors the sky; the near water is the sea's own
+                for (var x = 0; x < W; x++)
+                {
+                    var u = (x - 160) * z * 49;
+                    var s = Mathf.Clamp(Slope(u, v, t, dvdr) * calm, -1, 1);
+                    var c = basis;
+                    if (sky > 0) c = Color32.Lerp(c, skyRows[Mathf.Clamp(Horizon - 1 - r - Pix.Round(s * 3), 0, Horizon - 1) * W + x], sky);
+                    // the swell's lit faces and dark backs, in hard steps; foam on the nearest crests
+                    if (s > .58f) c = Color32.Lerp(c, L.Hi, s > .82f ? .85f : .45f);
+                    else if (s < -.66f) c = Color32.Lerp(c, L.Lo, s < -.88f ? .55f : .3f);
+                    if (k > .55f && s > .93f) c = Color32.Lerp(c, Foam, .9f);
+                    // far off, where the waves are too fine to draw, short dashes of glint and shade drift along the rows
+                    var seg = Mathf.Floor((x + drift) / dash);
+                    if (far > 0)
+                    {
+                        var hs = Pix.Hash(seg * 1.31 + y * 7.17);
+                        if (hs > 1 - .14f * far) c = Color32.Lerp(c, L.Hi, .7f);
+                        else if (hs < .07f * far) c = Color32.Lerp(c, L.Lo, .3f);
+                    }
+                    // the jetty, the ants and the lantern mirrored under the jetty, broken by the crests
+                    if (y >= Water && s < .55f)
+                    {
+                        int sy = 2 * Water - y - 1 + Pix.Round(s * 1.5f), sx = x + Pix.Round(s * (2 + k * 3) + Mathf.Sin(y * .9f + t * 3) * k);
+                        if (sy >= 0 && sx >= 0 && sx < W)
+                        {
+                            var m = props.P[sy * W + sx];
+                            if (m.a > 0) c = Color32.Lerp(c, new Color32((byte)(m.r * .8f), (byte)(m.g * .8f), (byte)(m.b * .9f), 255), .58f - k * .2f);
+                        }
+                    }
+                    // the road of light: wider toward us, made of the faces turned to the sun or the moon
+                    if (road != null)
+                    {
+                        var dx = Mathf.Abs(x - roadX + Pix.Round(s * 3));
+                        var w = 2.5f + k * 16 + (L.Stars ? 0 : 2);
+                        if (dx < w)
+                        {
+                            var edge = dx / w;
+                            var need = .05f + edge * .6f;
+                            if (s > need || (far > .3f && Pix.Hash(seg * 2.13 + y * 3.7) > .25f + edge * .6f))
+                                c = s > need + .35f || (far > .3f && edge < .35f) ? road[0] : s > need + .15f ? road[1] : road[2];
+                            if (dx < w * .7f && Pix.Hash(x * 3.1 + y * 7.7 + Mathf.Floor(t * 6)) > .994f) c = White;
+                        }
+                    }
+                    // the lantern's warm streak
+                    if (L.Lamp && y >= Water + 1)
+                    {
+                        var dx = Mathf.Abs(x - LampX + Pix.Round(s * 4));
+                        var w = 1 + k * 4;
+                        if (dx < w && s > -.2f && ((y + Mathf.FloorToInt(t * 4)) % 3 != 0 || s > .3f)) c = Color32.Lerp(c, Lamp, dx < w / 2 ? .75f : .4f);
+                    }
+                    if (L.Stars && k < .5f && s > .35f && Pix.Hash(x * 1.7 + y * 3.3) > .992f) c = new Color32(255, 255, 230, 255); // a star caught on a wave
+                    c.a = 255;
+                    p[y * W + x] = c;
+                }
+            }
+        }
+
+        // the posts' feet in the water: their drowned part, a lip of foam rising and falling with the swell
+        void PostFeet(float t)
+        {
+            for (var i = 0; i < Posts.Count; i++)
+            {
+                var x = Posts[i];
+                var bob = Pix.Round(Mathf.Sin(t * 1.8f + i * 1.3f));
+                screen.FillMix(x, Water + 1 + bob, 4, 7, PostDark, .35f);
+                screen.Fill(x - 1, Water + bob, 6, 1, Foam);
+                if (Mathf.FloorToInt(t * 3 + i) % 3 != 0) screen.Fill(x - 3, Water + 1 + bob, 2, 1, Ripple);
+                if (Mathf.FloorToInt(t * 3 + i + 1) % 3 != 0) screen.Fill(x + 5, Water + 1 + bob, 2, 1, Ripple);
+            }
+        }
+
+        // ---- the fish
+        (Texture2D tex, RectInt rect) FishPixels(string fish, FishSize size, Morph morph, int frame)
+        {
+            var sprite = FishArt.Frame(fish, size, morph, frame);
             var r = sprite.rect;
             return (sprite.texture, new RectInt((int)r.x, (int)r.y, (int)r.width, (int)r.height));
+        }
+
+        (Texture2D tex, RectInt rect) FishPixels(Shot s, int frame) => FishPixels(s.Fish, s.Size, s.Morph, frame);
+
+        // fish passing under the surface now and then, as hints of what is down there
+        void Passing(FishLight L, float t, int fr)
+        {
+            if (passing.Count == 0 || passing[^1].start + 6 < t)
+            {
+                var all = FishData.All;
+                passing.Add((t, all[(int)(Pix.Hash(t) * all.Count) % all.Count].Id, 152 + (int)(Pix.Hash(t * 2) * 20), Pix.Hash(t * 3) > .5f ? 1 : -1, 14 + Pix.Hash(t * 4) * 10));
+                if (passing.Count > 4) passing.RemoveAt(0);
+            }
+            foreach (var (start, fish, y, dir, speed) in passing)
+            {
+                var age = t - start;
+                var x = dir > 0 ? -30 + age * speed : W + 30 - age * speed;
+                if (x < -40 || x > W + 40) continue;
+                var (tex, r) = FishPixels(fish, FishSize.Sedang, Morph.Normal, fr);
+                Blit(screen, tex, r, Pix.Round(x), y, 0, L.Lo, null, dir < 0, .32f);
+            }
+        }
+
+        // the fish's shadow swinging under the water as it fights, spray off its back, a ring and a glow as it pulls
+        void Fight(Shot s, FishLight L, Vector2Int at, int fr, float q, float t)
+        {
+            var (tex, r) = FishPixels(s, fr);
+            Blit(screen, tex, r, at.x - 10, at.y - 4, 0, L.Lo, null, false, .5f);
+            var e = new Vector2Int(at.x - 8, at.y - 3);
+            if (Mathf.Floor(t / .45f) != lastPull)
+            {
+                lastPull = Mathf.Floor(t / .45f);
+                rings.Add((e, t, 9));
+                glows.Add((e, t, 8));
+            }
+            var pull = s.Bend ?? .6f;
+            for (var i = 0; i < 4; i++)
+            {
+                var ph = (q * 2.5f + i / 4f) % 1;
+                screen.Put(Pix.Round(e.x + (i - 1.5f) * 3), e.y - Pix.Round(Mathf.Sin(ph * Mathf.PI) * 5 * pull), Foam);
+            }
         }
 
         // The fish tumbling up out of the water along a curve into Satria's hand, shining as it turns.
         void Lift(Shot s, float k, Vector2Int hand, Vector2Int? tip, int fr, float q)
         {
             var p = .5f + .5f * Mathf.Sign(k - .5f) * Mathf.Pow(Mathf.Abs(2 * k - 1), 1.7f);
-            Vector2 s0 = new(s.Land.x - 10, 80), s1 = new(112, 6), s2 = new(hand.x - 6, hand.y - 4);
+            Vector2 s0 = new(s.Land.x - 6, s.Land.y - 2), s1 = new(200, 20), s2 = new(hand.x - 6, hand.y - 6);
             var at = Vector2Int.RoundToInt((1 - p) * (1 - p) * s0 + 2 * (1 - p) * p * s1 + p * p * s2);
             var rot = (int)(q * 8) % 4;
             var (tex, r) = FishPixels(s, fr);
             var (w, h) = rot % 2 == 0 ? (r.width, r.height) : (r.height, r.width);
             var (x, y) = (at.x - w / 2, at.y - h / 2);
-            if (tip is { } t) Bres(screen, t.x, t.y, at.x, at.y, _ => Line);
+            if (tip is { } t) screen.Line(t.x, t.y, at.x, y, LineColour);
             float? shine = k > .35f && k < .65f ? Mathf.Floor((k - .35f) / .3f * (w + 10)) - 5 : null;
             Blit(screen, tex, r, x, y, rot, null, shine);
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < 5; i++)
             {
-                var ph = (q * 1.5f + i / 4f) % 1;
-                Fill(screen, x + 4 + i * 6, y + h + Mathf.RoundToInt(ph * 26), 1, 2, Foam);
+                var ph = (q * 1.5f + i / 5f) % 1;
+                screen.Fill(x + 2 + i * 4, y + h + Pix.Round(ph * 34), 1, 2, Foam);
             }
             if (k > .25f && k < .8f)
             {
@@ -355,90 +487,201 @@ namespace Shop
         }
 
         // The fish lowered, dropped, and gone with a flick of its tail, a heart rising where it went in.
-        void Release(Shot s, float tau, int fr, float q, Color32 shadow)
+        void Release(Shot s, FishLight L, float tau, int fr)
         {
-            var ent = Entry;
             var (tex, r) = FishPixels(s, fr);
             if (tau >= .55f && tau < .85f)
             {
                 var k = (tau - .55f) / .3f;
-                Blit(screen, tex, r, CourierX + 10, Mathf.RoundToInt(Mathf.Lerp(Feet - 34, 80, k * k)), 1);
+                Blit(screen, tex, r, CourierX + 12, Pix.Round(Mathf.Lerp(Feet - 30, Entry.y - 6, k * k)), 1);
             }
             if (tau > .85f && tau < 2.1f)
             {
                 var k = (tau - .85f) / 1.25f;
-                if ((int)(q * 8) % 4 != 0 || k < .6f) Blit(screen, tex, r, Mathf.RoundToInt(ent.x + k * 60), 89, 0, shadow, null, true);
+                Blit(screen, tex, r, Pix.Round(Entry.x + k * 90), Entry.y + 2, 0, L.Lo, null, true, .45f);
             }
-            if (tau > .95f && tau < 2.2f) Mark("heart", ent.x + 2, Mathf.RoundToInt(80 - (tau - .95f) * 14));
+            if (tau > .95f && tau < 2.2f) Mark("heart", Entry.x + 2, Pix.Round(Entry.y - 8 - (tau - .95f) * 14));
         }
 
-        // ---- the water's marks
+        // ---- on the water
+        void Ring(int cx, int cy, int rx, Color32 c) => screen.FlatRing(cx, cy, rx, Mathf.Max(1, Pix.Round(rx * .28f)), c);
+
         void Crown(Vector2Int at, float age, int n, float power)
         {
             if (age <= 0) return;
             for (var i = 0; i < n; i++)
             {
-                var vx = (i - (n - 1) / 2f) * 9 * power;
-                var vy = (26 + i % 3 * 9) * power;
-                var y = at.y - vy * age + 70 * age * age;
-                if (y <= at.y) Fill(screen, Mathf.FloorToInt(at.x + vx * age), Mathf.FloorToInt(y), 1, 2, i % 2 == 1 ? Foam : Spray);
+                var vx = (i - (n - 1) / 2f) * 10 * power;
+                var vy = (30 + i % 3 * 10) * power;
+                var y = at.y - vy * age + 80 * age * age;
+                if (y <= at.y) screen.Fill(Mathf.FloorToInt(at.x + vx * age), Mathf.FloorToInt(y), 1, i % 3 != 0 ? 2 : 1, i % 2 == 1 ? Foam : Spray);
             }
             for (var k = 0; k < 3; k++)
             {
                 var a = age - k * .12f;
-                if (a <= 0 || a >= .9f) continue;
-                var rx = 2 + Mathf.RoundToInt(a * 12 * power);
-                FlatRing(screen, at.x, at.y, rx, Mathf.Max(1, Mathf.RoundToInt(rx * .28f)), a < .45f ? Foam : Ripple);
+                if (a > 0 && a < 1) Ring(at.x, at.y, 2 + Pix.Round(a * 14 * power), a < .45f ? Foam : Ripple);
             }
         }
 
-        // the sea's own glow, stirred up at night
-        void GlowBits(Vector2Int at, float age, int n, int seed)
+        // the sea's own light at night, stirred up by anything breaking the water
+        void Plankton(FishLight L, int cx, int cy, float age, int n, int seed, float spread)
         {
-            if (age < 0 || age > 1.6f) return;
+            if (!L.Glow || age < 0 || age > 2.2f) return;
             for (var i = 0; i < n; i++)
             {
-                if (age > .8f + Hash(i + seed) * .8f) continue;
-                var gx = Mathf.RoundToInt(at.x + (Hash(i * 7 + seed) - .5f) * 26);
-                var gy = Mathf.RoundToInt(at.y + (Hash(i * 3 + seed) - .5f) * 6 - age * 2 * Hash(i + 9));
-                for (var dy = -1; dy <= 1; dy++)
-                    for (var dx = -1; dx <= 1; dx++) Mix(screen, gx + dx, gy + dy, Glow, .35f);
-                Put(screen, gx, gy, (int)(age * 8 + i) % 3 != 0 ? GlowPale : Glow);
+                if (age > 1 + Pix.Hash(i + seed) * 1.2f) continue;
+                int gx = Pix.Round(cx + (Pix.Hash(i * 7 + seed) - .5f) * spread), gy = Pix.Round(cy + (Pix.Hash(i * 3 + seed) - .5f) * spread * .22f);
+                var on = Mathf.FloorToInt(age * 9 + i) % 4;
+                screen.Put(gx, gy, on != 0 ? Glow : GlowPale);
+                if (on != 1) continue;
+                screen.Put(gx - 1, gy, GlowEdge);
+                screen.Put(gx + 1, gy, GlowEdge);
             }
         }
 
-        void Rings(JObject light)
+        // rings spreading and fading, and the glow some leave at night
+        void Marks(FishLight L)
         {
             for (var i = rings.Count - 1; i >= 0; i--)
             {
-                var age = clock - rings[i].start;
-                if (age > .6f) rings.RemoveAt(i);
-                else FlatRing(screen, rings[i].at.x, rings[i].at.y, 2 + Mathf.RoundToInt(age * 8), 1, Foam);
+                var (at, start, r) = rings[i];
+                var k = (clock - start) / .9f;
+                if (k > 1) rings.RemoveAt(i);
+                else if (k >= 0) Ring(at.x, at.y, 1 + Pix.Round(k * r), k < .5f ? Foam : Ripple);
+            }
+            for (var i = glows.Count - 1; i >= 0; i--)
+            {
+                var (at, start, n) = glows[i];
+                var age = clock - start;
+                if (age > 2) glows.RemoveAt(i);
+                else Plankton(L, at.x, at.y, age, n, at.x, 10);
             }
         }
 
-        // The arc over the fish's shadow, filling green to red as the line tightens, and a pip for each good hold.
+        // water striders skating in spurts, a ring where each kicks off
+        void Striders(FishLight L, float dt)
+        {
+            for (var i = 0; i < striders.Length; i++)
+            {
+                var (x, vx, next, y) = striders[i];
+                if (clock > next)
+                {
+                    vx = (Pix.Hash(next * 13) > .5f ? 1 : -1) * (26 + Pix.Hash(next * 7) * 22);
+                    next = clock + .9f + Pix.Hash(next * 3) * 1.6f;
+                    rings.Add((new Vector2Int(Pix.Round(x), y), clock, 7));
+                    if (L.Glow) glows.Add((new Vector2Int(Pix.Round(x), y), clock, 5));
+                }
+                x += vx * dt;
+                vx *= Mathf.Pow(.06f, dt);
+                if (x < 10 || x > W - 10) (x, vx) = (Mathf.Clamp(x, 10, W - 10), -vx);
+                striders[i] = (x, vx, next, y);
+                var (sx, b) = (Pix.Round(x), Mathf.Abs(vx) > 6 ? .25f : 0);
+                foreach (var (fx, fy) in new[] { (-4, -1), (4, -1), (-3, 1), (3, 1) }) screen.Put(sx + Pix.Round(fx * (1 + b)), y + fy, Foam); // the dimples where its feet press the water
+                screen.Fill(sx - 1, y, 3, 1, Ink);
+                screen.Put(sx + 2, y, StriderBack);
+                screen.Line(sx - 1, y, sx - 4, y - 1, Ink);
+                screen.Line(sx + 1, y, sx + 4, y - 1, Ink);
+                screen.Line(sx, y, sx - 3, y + 1, Ink);
+                screen.Line(sx + 1, y, sx + 3, y + 1, Ink);
+            }
+        }
+
+        // a dragonfly darting about the jetty, hovering between darts
+        void Dragonfly(float t, float dt)
+        {
+            if (t > flyNext)
+            {
+                flyTo = new Vector2(70 + Pix.Hash(t * 3.1) * 110, 88 + Pix.Hash(t * 5.3) * 22);
+                flyNext = t + 1.4f + Pix.Hash(t) * 2;
+            }
+            var dir = flyTo.x >= fly.x ? 1 : -1;
+            fly += (flyTo - fly) * Mathf.Min(1, dt * 6);
+            int x = Pix.Round(fly.x + Mathf.Sin(t * 9) * .6f), y = Pix.Round(fly.y + Mathf.Sin(t * 7)), w = Mathf.FloorToInt(t * 30) % 2;
+            for (var i = 0; i < 7; i++) screen.Put(x - dir * i, y, Dragon[i < 2 ? 0 : i % 2 == 1 ? 1 : 2]);
+            screen.Put(x + dir, y, Dragon[3]);
+            var wing = new Color32(230, 251, 255, 255);
+            screen.Mix(x - dir * 2, y - 1 - w, wing, .8f);
+            screen.Mix(x - dir * 3, y - 2 - w, wing, .8f);
+            screen.Mix(x - dir * 3, y - 1 + w, wing, .8f);
+            screen.Mix(x - dir * 4, y - 2 + w, wing, .8f);
+        }
+
+        // each drop falls to its own spot on the water and leaves a ring there
+        static float LandAt(float n) => Horizon + 6 + Mathf.Floor(Pix.Hash(n) * (H - Horizon - 8));
+
+        void Rain(float dt)
+        {
+            for (var i = 0; i < drops.Length; i++)
+            {
+                var (x, y, v, land) = drops[i];
+                y += v * dt;
+                x -= v * .25f * dt;
+                if (y >= land)
+                {
+                    if (x > 0 && x < W) rings.Add((new Vector2Int(Pix.Round(x), (int)land), clock, 2 + Mathf.Floor(Pix.Hash(v + clock) * 3) + Pix.Round((land - Horizon) / 40)));
+                    (y, x, land) = (-4 - Pix.Hash(clock + v) * 30, Pix.Hash(clock * 7 + v) * (W + 50), LandAt(clock * 13 + v));
+                }
+                drops[i] = (x, y, v, land);
+                screen.Put(Pix.Round(x), Pix.Round(y), Drop);
+                screen.Fill(Pix.Round(x + 1), Pix.Round(y - 2), 1, 2, DropStreak);
+            }
+        }
+
+        // The arc over the fish, filling green to red as the line tightens, and a pip for each good hold.
         void Tension(Shot s)
         {
             var c = new Vector2(s.Land.x - 22, s.Land.y - 18);
             const int Steps = 13;
-            var lit = Mathf.RoundToInt(s.Tension * Steps);
+            var lit = Pix.Round(s.Tension * Steps);
             var colour = Arc[s.Tension > .66f ? 2 : s.Tension > .33f ? 1 : 0];
             for (var i = 0; i < Steps; i++)
             {
                 var a = Mathf.PI + i / (Steps - 1f) * Mathf.PI;
-                Put(screen, Mathf.RoundToInt(c.x + Mathf.Cos(a) * 7), Mathf.RoundToInt(c.y + Mathf.Sin(a) * 6), i < lit ? colour : Ink);
+                screen.Put(Pix.Round(c.x + Mathf.Cos(a) * 7), Pix.Round(c.y + Mathf.Sin(a) * 6), i < lit ? colour : Ink);
             }
-            for (var i = 0; i < FishingView.Holds; i++) Fill(screen, (int)c.x - 6 + i * 4, (int)c.y + 2, 2, 2, i < s.Holds ? Line : Ink);
+            for (var i = 0; i < FishingView.Holds; i++) screen.Fill((int)c.x - 6 + i * 4, (int)c.y + 2, 2, 2, i < s.Holds ? LineColour : Ink);
         }
 
-        void Rainfall()
+        // A soft bloom: the brightest pixels at a quarter size, softened, and laid back over the scene as light.
+        void Bloom(FishLight L)
         {
-            for (var i = 0; i < 40; i++)
+            const int Q = 4, BW = W / Q, BH = H / Q;
+            var cut = L.Glow ? 190f : 242f; // at night the lamps and the moon bloom; by day only the sun
+            for (var by = 0; by < BH; by++)
+                for (var bx = 0; bx < BW; bx++)
+                {
+                    var sum = Vector3.zero;
+                    for (var j = 0; j < Q; j++)
+                        for (var i = 0; i < Q; i++)
+                        {
+                            var p = screen.P[(by * Q + j) * W + bx * Q + i];
+                            if (p.r * .3f + p.g * .59f + p.b * .11f >= cut) sum += new Vector3(p.r, p.g, p.b);
+                        }
+                    bloom[by * BW + bx] = sum / (Q * Q * 255f);
+                }
+            for (var by = 0; by < BH; by++) // a small blur across, then down
+                for (var bx = 0; bx < BW; bx++)
+                    bloomBlur[by * BW + bx] = (bloom[by * BW + Mathf.Max(0, bx - 1)] + 2 * bloom[by * BW + bx] + bloom[by * BW + Mathf.Min(BW - 1, bx + 1)]) / 4;
+            for (var by = 0; by < BH; by++)
+                for (var bx = 0; bx < BW; bx++)
+                    bloom[by * BW + bx] = (bloomBlur[Mathf.Max(0, by - 1) * BW + bx] + 2 * bloomBlur[by * BW + bx] + bloomBlur[Mathf.Min(BH - 1, by + 1) * BW + bx]) / 4;
+            var strength = L.Glow ? .5f : .3f;
+            for (var y = 0; y < H; y++)
             {
-                var y = (int)(Hash(i + 7) * H + clock * 140) % (H + 6) - 3;
-                var x = ((int)(Hash(i) * W) - y / 3 % W + W) % W;
-                for (var j = 0; j < 3; j++) Mix(screen, x - j / 2, y - j, Rain, .45f);
+                var fy = Mathf.Clamp((y + .5f) / Q - .5f, 0, BH - 1);
+                int y0 = (int)fy, y1 = Mathf.Min(BH - 1, y0 + 1);
+                var ky = fy - y0;
+                for (var x = 0; x < W; x++)
+                {
+                    var fx = Mathf.Clamp((x + .5f) / Q - .5f, 0, BW - 1);
+                    int x0 = (int)fx, x1 = Mathf.Min(BW - 1, x0 + 1);
+                    var kx = fx - x0;
+                    var b = Vector3.Lerp(Vector3.Lerp(bloom[y0 * BW + x0], bloom[y0 * BW + x1], kx), Vector3.Lerp(bloom[y1 * BW + x0], bloom[y1 * BW + x1], kx), ky) * strength;
+                    if (b.x + b.y + b.z < .004f) continue;
+                    var i = y * W + x;
+                    var p = screen.P[i];
+                    screen.P[i] = new Color32((byte)(255 - (255 - p.r) * (1 - b.x)), (byte)(255 - (255 - p.g) * (1 - b.y)), (byte)(255 - (255 - p.b) * (1 - b.z)), 255); // screen blending
+                }
             }
         }
 
@@ -458,13 +701,13 @@ namespace Shop
             return p;
         }
 
-        void Blit(Color32[] to, Texture2D tex, int x, int y) => Blit(to, tex, new RectInt(0, 0, tex.width, tex.height), x, y);
+        void Blit(Pixmap to, Texture2D tex, int x, int y) => Blit(to, tex, new RectInt(0, 0, tex.width, tex.height), x, y);
 
         /// <summary>
         /// Copies <paramref name="r"/> (Unity's rect, bottom-up) of a texture with its top-left at (x, y), turned a
         /// quarter clockwise <paramref name="rot"/> times. A mono copy paints every pixel but the outline in one colour.
         /// </summary>
-        void Blit(Color32[] to, Texture2D tex, RectInt r, int x, int y, int rot = 0, Color32? mono = null, float? shine = null, bool flip = false)
+        void Blit(Pixmap to, Texture2D tex, RectInt r, int x, int y, int rot = 0, Color32? mono = null, float? shine = null, bool flip = false, float cover = 1)
         {
             var src = Pixels(tex);
             var (w, h) = rot % 2 == 0 ? (r.width, r.height) : (r.height, r.width);
@@ -492,83 +735,10 @@ namespace Shop
                         if (d >= 0 && d < 2) c = White;
                         else if (d >= 2 && d < 3) c = Color32.Lerp(c, White, .5f);
                     }
-                    if (c.a == 255) Put(to, x + ox, y + oy, c);
-                    else Mix(to, x + ox, y + oy, c, c.a / 255f);
+                    var a = c.a / 255f * cover;
+                    if (a >= 1) to.Put(x + ox, y + oy, c);
+                    else to.Mix(x + ox, y + oy, c, a);
                 }
-        }
-
-        static void Over(Color32[] to, Color32[] layer)
-        {
-            for (var i = 0; i < to.Length; i++)
-            {
-                var p = layer[i];
-                if (p.a == 255) to[i] = p;
-                else if (p.a > 0) to[i] = Color32.Lerp(to[i], new Color32(p.r, p.g, p.b, 255), p.a / 255f);
-            }
-        }
-
-        static void Put(Color32[] to, int x, int y, Color32 c)
-        {
-            if ((uint)x < W && (uint)y < H) to[y * W + x] = c;
-        }
-
-        // Paints over a pixel partly; on the empty layer it leaves the colour with that much cover.
-        static void Mix(Color32[] to, int x, int y, Color32 c, float a)
-        {
-            if ((uint)x >= W || (uint)y >= H) return;
-            var i = y * W + x;
-            var under = to[i];
-            if (under.a == 0) to[i] = new Color32(c.r, c.g, c.b, (byte)Mathf.RoundToInt(a * 255));
-            else
-            {
-                var mixed = Color32.Lerp(under, c, a);
-                mixed.a = under.a;
-                to[i] = mixed;
-            }
-        }
-
-        static void Fill(Color32[] to, int x, int y, int w, int h, Color32 c)
-        {
-            for (var j = 0; j < h; j++)
-                for (var i = 0; i < w; i++) Put(to, x + i, y + j, c);
-        }
-
-        void Disc(int cx, int cy, int r, Color32 c)
-        {
-            for (var dy = -r; dy <= r; dy++)
-            {
-                var w = Mathf.RoundToInt(Mathf.Sqrt(r * r - dy * dy));
-                Fill(screen, cx - w, cy + dy, w * 2 + 1, 1, c);
-            }
-        }
-
-        static void FlatRing(Color32[] to, int cx, int cy, int rx, int ry, Color32 c)
-        {
-            for (var i = -rx; i <= rx; i++)
-            {
-                var h = Mathf.RoundToInt(ry * Mathf.Sqrt(Mathf.Max(0, 1 - i * i / (float)(rx * rx))));
-                Put(to, cx + i, cy - h, c);
-                Put(to, cx + i, cy + h, c);
-            }
-        }
-
-        static void Bres(Color32[] to, int x0, int y0, int x1, int y1, System.Func<int, Color32> colour)
-        {
-            int dx = Mathf.Abs(x1 - x0), dy = -Mathf.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, i = 0;
-            while (true)
-            {
-                Put(to, x0, y0, colour(i++));
-                if (x0 == x1 && y0 == y1) break;
-                var e2 = 2 * e;
-                if (e2 >= dy) { e += dy; x0 += sx; }
-                if (e2 <= dx) { e += dx; y0 += sy; }
-            }
-        }
-
-        static float Hash(int n)
-        {
-            var s = System.Math.Sin(n * 127.1 + 311.7) * 43758.5453;
-            return (float)(s - System.Math.Floor(s));
         }
 
         static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;

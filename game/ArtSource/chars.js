@@ -613,9 +613,9 @@
   TURN.sam.face = (x, d) => { for (const ex of [16, 22]) { rect(x, ex - 1, 16 + d, 4, 1, 'iron3'); rect(x, ex - 1, 20 + d, 4, 1, 'iron3'); rect(x, ex - 1, 17 + d, 1, 3, 'iron3'); rect(x, ex + 2, 17 + d, 1, 3, 'iron3'); } };
 
   /* ---------------- poses ---------------- */
-  const POSES = { idle: 4, walk: 6, talk: 2, give: 2, receive: 2, carry: 2, carryWalk: 6, inspect: 2, wave: 2, sit: 2, moved: 2, run: 6, brew: 4, hammer: 4, look: 4, lift: 2, polish: 4, sweep: 4, weave: 4, water: 4, tend: 4, peer: 2, photo: 2, fish: 4, rake: 4, lie: 2, wake: 2, write: 4, drink: 2, crouch: 2, strike: 2, wash: 2, knead: 4, tinker: 4, crank: 4, unchain: 2, stretch: 2,
+  const POSES = { cast: 4, reel: 4, idle: 4, walk: 6, talk: 2, give: 2, receive: 2, carry: 2, carryWalk: 6, inspect: 2, wave: 2, sit: 2, moved: 2, run: 6, brew: 4, hammer: 4, look: 4, lift: 2, polish: 4, sweep: 4, weave: 4, water: 4, tend: 4, peer: 2, photo: 2, fish: 4, rake: 4, lie: 2, wake: 2, write: 4, drink: 2, crouch: 2, strike: 2, wash: 2, knead: 4, tinker: 4, crank: 4, unchain: 2, stretch: 2,
     climb: 4, balance: 2, slip: 2, pick: 2, sitCross: 2, doze: 2, pump: 4, jump: 2, tumble: 2, tired: 2, read: 2, hug: 2, tear: 2, bow: 2, cheer: 2, laugh: 2, stamp: 2, shocked: 2, panic: 2, whistle: 2, agitate: 4 };
-  const FPS = { idle: 4, walk: 10, run: 12, carryWalk: 9, talk: 6, give: 3, receive: 3, carry: 4, inspect: 3, wave: 5, sit: 2, moved: 2, brew: 3, hammer: 6, look: 2, lift: 2, polish: 4, sweep: 4, weave: 3, water: 4, tend: 3, peer: 1, photo: 1, fish: 2, rake: 3, lie: 1, wake: 1, write: 4, drink: 1, crouch: 3, strike: 2, wash: 1, knead: 4, tinker: 3, crank: 6, unchain: 3, stretch: 1,
+  const FPS = { cast: 8, reel: 6, idle: 4, walk: 10, run: 12, carryWalk: 9, talk: 6, give: 3, receive: 3, carry: 4, inspect: 3, wave: 5, sit: 2, moved: 2, brew: 3, hammer: 6, look: 2, lift: 2, polish: 4, sweep: 4, weave: 3, water: 4, tend: 3, peer: 1, photo: 1, fish: 2, rake: 3, lie: 1, wake: 1, write: 4, drink: 1, crouch: 3, strike: 2, wash: 1, knead: 4, tinker: 3, crank: 6, unchain: 3, stretch: 1,
     climb: 4, balance: 2, slip: 4, pick: 3, sitCross: 1, doze: 1, pump: 4, jump: 3, tumble: 3, tired: 3, read: 1, hug: 2, tear: 2, bow: 2, cheer: 4, laugh: 5, stamp: 4, shocked: 5, panic: 5, whistle: 2, agitate: 5 };
   // Those in TURN also face the camera (pose_front) and turn away from it (pose_back) as they stand, walk, run and carry.
   const TURNS = ['idle', 'walk', 'run', 'carry', 'carryWalk'], VIEWS = ['front', 'back'];
@@ -668,6 +668,7 @@
     if (id === 'breadboy') s.push('wave');
     // Day 8: the whole village gathered in the square cheers
     if (!['valdo', 'marlow', 'marcus', 'daniel', 'mother'].includes(id) && !id.startsWith('young_')) s.push('cheer');
+    if (id === 'courier') s.push('cast', 'reel');   // casting and reeling at the end of Arlo's jetty
     if (id === 'arlo') s.push('fish', 'tend', 'sit');
     if (id === 'neighbour_a' || id === 'neighbour_b') s.push('sit');
     if (id === 'neighbour_a') s.push('look');
@@ -761,6 +762,17 @@
         break;
       case 'carry':
         r.dy = [0, -1][f];
+        break;
+      case 'cast':   // the rod swung back over the shoulder, then whipped out to sea
+        r.dx = [-1, -1, 1, 1][f]; r.hx += [-1, -2, 2, 1][f];
+        armN = [[[0, -2], [-3, -7]], [[1, -4], [0, -10]], [[4, -1], [10, -4]], [[4, 1], [9, 2]]][f];
+        armF = [[[0, -1], [-2, -6]], [[1, -3], [1, -9]], [[4, 0], [9, -3]], [[3, 2], [8, 3]]][f];
+        r.mouth = f === 2 ? 'open' : 'closed';
+        break;
+      case 'reel':   // leaning back against the fish, the near hand on the rod, the far one winding the reel
+        r.dx = -1; r.hx -= 2; r.hy -= 1; r.eye = 'squint';
+        armN = [[3, 1], [7, -1]];
+        armF = [[2, 2], [[5, 0], [7, 1], [5, 3], [3, 1]][f]];
         break;
       case 'inspect':
         armN = [[4, 1], [10, -5 + f]]; r.hold = [15, -6 + f]; r.hy -= 1; r.eye = f ? 'squint' : 'open';

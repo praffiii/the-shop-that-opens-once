@@ -1,31 +1,13 @@
 'use strict';
-/* Fishing part, the view: the jetty end as a layer (posts, deck, Arlo's tackle box, the bucket, the lantern dark and
-   lit), the three floats, the marks drawn over the scene ("!", heart, "z", sparks), the tackle box's icons for each
-   bait and rod, and fish/view.json, the light for
-   each time of day and for rain (sky and sea bands, glints, the sun's road, clouds, the hill) and each rod's colours.
-   The scene itself (water, rings, splashes, the line) is drawn by FishingScene at runtime from these. Follows the
-   mockup fishing-anim.html. Writes fish/ under game/Assets/Resources/Art. */
+/* Fishing part, the view: the three floats, the marks drawn over the scene ("!", heart, "z", sparks), the tackle
+   box's icons for each bait and rod, the journal, and fish/view.json: the light for each time of day and for rain,
+   and each rod's colours. The scene itself (sky, coast, sea, the jetty, its reflections and everything on the water)
+   is drawn by FishingScene at runtime from that light, as the mockup fishing-water.html draws it. Writes fish/ under
+   game/Assets/Resources/Art. */
 (() => {
   const { canvas, png, json } = BAKE;
-  const W = 176, H = 99, JY = 72, WL = 82, JX = 96, INK = '#2a1b22';
+  const INK = '#2a1b22';
   const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const disc = (g, cx, cy, r, c) => { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); R(g, cx - w, cy + dy, w * 2 + 1, 1, c); } };
-
-  // the jetty end, its posts down to the water, the tackle box, the bucket and the lantern
-  function jetty(lit) {
-    const [c, g] = canvas(W, H);
-    for (let x = JX - 5; x > -8; x -= 14) { R(g, x, JY + 3, 3, WL - JY - 2, '#7a452e'); R(g, x, JY + 3, 1, WL - JY - 2, '#4f2d25'); }
-    R(g, 0, JY, JX, 1, '#ffd9a0'); R(g, 0, JY + 1, JX, 2, '#cf8a4c'); R(g, 0, JY + 3, JX, 1, '#7a452e');
-    for (let x = 5; x < JX; x += 7) R(g, x, JY + 1, 1, 2, '#a8643a');
-    R(g, 14, JY - 7, 10, 7, INK); R(g, 15, JY - 6, 8, 5, '#4fb34f'); R(g, 15, JY - 6, 8, 1, '#86d964'); R(g, 18, JY - 4, 2, 1, '#f7cf6a');
-    R(g, 27, JY - 6, 7, 6, INK); R(g, 28, JY - 5, 5, 4, '#aab3c5'); R(g, 28, JY - 5, 5, 1, '#dfe4ee');
-    R(g, 34, JY - 7, 5, 7, INK);
-    if (lit) {
-      R(g, 35, JY - 6, 3, 5, '#ffd86a'); R(g, 36, JY - 5, 1, 2, '#fffbe6');
-      disc(g, 36, JY - 4, 15, 'rgba(255,216,106,.10)'); disc(g, 36, JY - 4, 9, 'rgba(255,216,106,.14)');
-    } else { R(g, 35, JY - 6, 3, 5, '#8a7a66'); R(g, 36, JY - 5, 1, 2, '#b8a888'); }
-    return c;
-  }
 
   // a float 5 x 8, standing on the water at (2, 6)
   const FLOATS = {
@@ -50,44 +32,60 @@
     return c;
   }
 
-  // The light. sky and sea: [colour, rows] from the top and from the horizon; glint: the far and near water's
-  // sparkle; road: the sun's or moon's path on the water (none in rain); sun: where, and its rings, outside in.
+  // The light. sky: six keys stepped into the sky's bands; sea: far to near; hi and lo: the swell's lit faces and dark
+  // backs; road: the sun's or moon's path on the water, brightest first (none under cloud); sun: where, its radius and
+  // its rings outside in; moon: where and its radius. stars: the night sky (stars, the milky way, the moon); glow: the
+  // plankton lit by anything breaking the water; lamp: the lantern on the jetty lit; beam: the lighthouse turning;
+  // window: Theo's studio lit. land: the coast (rock, its dark, the grass, the trees, the edge the light catches, Theo's
+  // wall), side: 1 when the light comes from the right. cloud: lit, middle, shade. cumulus: [seed, w, h, y, speed];
+  // streaks: [y, x, length]; deck: the overcast's layers, highest last, [edge row, colour]; curtains: rain far out at
+  // sea, [x, width].
   const LIGHT = {
     morning: {
-      sky: [['#9fc4ec', 8], ['#b4d2f0', 8], ['#c9def2', 8], ['#dfe6ef', 7], ['#f6e6d8', 7], ['#ffeccf', 6]],
-      sea: [['#cfe0f2', 2], ['#a9c8ee', 7], ['#93b6e6', 10], ['#7fa3dc', 14], ['#6d8fcc', 40]],
-      glint: ['#e2efff', '#5f7fc0'], road: ['#fffbe6', '#ffeccf'], shadow: '#56709e', cloud: ['#f4f8ff', '#ffffff', '#c9d8ec'], hill: '#8fb0d4',
-      sun: { at: [30, 36], rings: ['#ffe6c4', '#fff4d6', '#fffdf2'] }, moon: null, stars: false, lamp: false, rain: false,
+      sky: ['#9fc4ec', '#b4d2f0', '#c9def2', '#dfe6ef', '#f6e6d8', '#ffeccf'], sea: ['#d6e6f4', '#a9c8ee', '#93b6e6', '#7fa3dc', '#6d8fcc'],
+      hi: '#e8f2ff', lo: '#56709e', road: ['#fffdf2', '#fff4d6', '#ffe6c4'], sun: { at: [214, 44], r: 11, rings: ['#ffe6c4', '#fff4d6', '#fffdf2'] }, moon: null,
+      stars: false, glow: false, lamp: false, beam: false, window: false, rain: false,
+      land: { rock: '#9aaec8', dark: '#7c90ae', top: '#a4c89a', tree: '#64967e', rim: '#fff0dc', wall: '#e8d8c0', side: 1 },
+      cloud: ['#fff8ee', '#eef4fc', '#c4d4ea'], cumulus: [[5, 54, 16, 10, 1.6], [8, 34, 12, 40, 2.6], [9, 40, 13, 22, 2.0]], streaks: [[60, 60, 50], [64, 250, 40]], cirrus: true,
     },
     midday: {
-      sky: [['#7fb6ea', 8], ['#8fc0ee', 8], ['#a1caf0', 8], ['#b5d5f2', 7], ['#cae1f4', 7], ['#def0f6', 6]],
-      sea: [['#d6eef4', 2], ['#8ccbe6', 7], ['#6fb6dc', 10], ['#5aa2d2', 14], ['#4a8ec4', 40]],
-      glint: ['#e6fbff', '#3f78b0'], road: ['#ffffff', '#d6f2ff'], shadow: '#3d6e9e', cloud: ['#ffffff', '#ffffff', '#cfe2f2'], hill: '#7fae9a',
-      sun: { at: [124, 10], rings: ['#fff6d0', '#fffbe6', '#ffffff'] }, moon: null, stars: false, lamp: false, rain: false,
+      sky: ['#7fb6ea', '#8fc0ee', '#a1caf0', '#b5d5f2', '#cae1f4', '#def0f6'], sea: ['#cfeef4', '#8ccbe6', '#6fb6dc', '#5aa2d2', '#4a8ec4'],
+      hi: '#e6fbff', lo: '#3f78b0', road: ['#ffffff', '#e6fbff', '#bfe8f8'], sun: { at: [252, 16], r: 10, rings: ['#fff6d0', '#fffbe6', '#ffffff'] }, moon: null,
+      stars: false, glow: false, lamp: false, beam: false, window: false, rain: false,
+      land: { rock: '#97aab2', dark: '#748a93', top: '#8cc47e', tree: '#4e9670', rim: '#f2faff', wall: '#e8d8c0', side: 1 },
+      cloud: ['#ffffff', '#eef6fc', '#c2d6ea'], cumulus: [[5, 58, 18, 8, 2.0], [6, 46, 15, 30, 2.8], [7, 66, 20, 0, 1.4], [8, 34, 12, 44, 3.4], [9, 40, 13, 18, 2.2]],
+      streaks: [[62, 40, 50], [66, 200, 40]], cirrus: true,
     },
     dusk: {
-      sky: [['#8f8ad6', 8], ['#b893d6', 8], ['#e79ab5', 8], ['#ffb3a0', 7], ['#ffd3a8', 7], ['#fff0cf', 6]],
-      sea: [['#b0a4e6', 2], ['#8aa2f0', 7], ['#7590e4', 10], ['#6a7fd6', 14], ['#5a6cc4', 40]],
-      glint: ['#b4c8ff', '#5060b0'], road: ['#fff0a8', '#ffd3a8'], shadow: '#4b57a6', cloud: ['#ffd3e0', '#ffe6ee', '#e79ab5'], hill: '#a184c8',
-      sun: { at: [150, 41], rings: ['#ffd3a8', '#fff0a8', '#fffbe6'] }, moon: null, stars: false, lamp: false, rain: false,
+      sky: ['#8f8ad6', '#b893d6', '#e79ab5', '#ffb3a0', '#ffd3a8', '#fff0cf'], sea: ['#c3a9e0', '#8aa2f0', '#7590e4', '#6a7fd6', '#5a6cc4'],
+      hi: '#c9d6ff', lo: '#4b57a6', road: ['#fff6c8', '#ffd3a8', '#ffb3a0'], sun: { at: [262, 62], r: 13, rings: ['#ffd3a8', '#fff0a8', '#fffbe6'] }, moon: null,
+      stars: false, glow: false, lamp: false, beam: false, window: true, rain: false,
+      land: { rock: '#a088bf', dark: '#826ca6', top: '#c7a0d2', tree: '#705c9c', rim: '#ffcdb4', wall: '#e8d8c0', side: 1 },
+      cloud: ['#fff2dc', '#ffd3e0', '#d996bc'], cumulus: [[1, 62, 16, 10, 1.6], [2, 44, 13, 26, 2.4], [3, 70, 18, 2, 1.1], [4, 38, 11, 40, 3.0]],
+      streaks: [[60, 210, 80], [64, 240, 60], [52, 20, 70], [57, 120, 50], [66, 160, 40]], cirrus: true,
     },
     night: {
-      sky: [['#3a4585', 8], ['#46519a', 8], ['#5060b0', 8], ['#6a7fd6', 7], ['#8a95dc', 7], ['#a9b2e6', 6]],
-      sea: [['#8a95dc', 2], ['#5f70c8', 7], ['#5060b0', 10], ['#45539e', 14], ['#3a4585', 40]],
-      glint: ['#8aa2f0', '#2f3a78'], road: ['#fffbe6', '#c2cdf5'], shadow: '#2f3a78', cloud: ['#6a7fd6', '#8a95dc', '#46519a'], hill: '#46519a',
-      sun: null, moon: [140, 14], stars: true, lamp: true, rain: false,
+      sky: ['#2f3a78', '#3a4585', '#46519a', '#5060b0', '#6a7fd6', '#8a95dc'], sea: ['#7884d0', '#5060b0', '#45539e', '#3a4585', '#2f3a78'],
+      hi: '#8aa2f0', lo: '#262f66', road: ['#fffbe6', '#c2cdf5', '#8aa2f0'], sun: null, moon: [250, 22, 7],
+      stars: true, glow: true, lamp: true, beam: true, window: true, rain: false,
+      land: { rock: '#34407a', dark: '#2a346c', top: '#3e4c86', tree: '#262f64', rim: '#6070c0', wall: '#8a86b0', side: 1 },
+      cloud: ['#a8b2ec', '#5868b4', '#3e4a8e'], cumulus: [[10, 56, 14, 34, .9], [11, 40, 11, 46, 1.5]], streaks: [[60, 140, 70], [65, 30, 50]], cirrus: false,
     },
     rain: {
-      sky: [['#7d86a8', 8], ['#8790b0', 8], ['#939bb8', 8], ['#a0a7c0', 7], ['#adb3c8', 7], ['#bbc0d0', 6]],
-      sea: [['#aab1c6', 2], ['#8a94b4', 7], ['#7a84a6', 10], ['#6c7698', 14], ['#5e688a', 40]],
-      glint: ['#c4cbe0', '#4a5376'], road: null, shadow: '#4a5376', cloud: ['#8a90ac', '#9aa0ba', '#6f7694'], hill: '#6f7a94',
-      sun: null, moon: null, stars: false, lamp: false, rain: true,
+      sky: ['#7d86a8', '#8790b0', '#939bb8', '#a0a7c0', '#adb3c8', '#bbc0d0'], sea: ['#aab1c6', '#8a94b4', '#7a84a6', '#6c7698', '#5e688a'],
+      hi: '#c4cbe0', lo: '#4a5376', road: null, sun: null, moon: null,
+      stars: false, glow: false, lamp: true, beam: true, window: true, rain: true,
+      land: { rock: '#78829c', dark: '#666f8a', top: '#829092', tree: '#5e6e7c', rim: '#949eb6', wall: '#e8d8c0', side: 0 },
+      cloud: ['#aab0c6', '#8e95b0', '#6e7592'], cumulus: [], streaks: [[58, 60, 90], [63, 200, 80], [67, 120, 60]], cirrus: false,
+      deck: [[38, '#b4bace'], [28, '#9aa1ba'], [18, '#838aa6'], [9, '#6e7592']], curtains: [[30, 46], [168, 38], [262, 52]],
     },
     rain_night: {
-      sky: [['#2e3458', 8], ['#353c62', 8], ['#3d446c', 8], ['#464e76', 7], ['#505880', 7], ['#5a628a', 6]],
-      sea: [['#5a628a', 2], ['#454d78', 7], ['#3b4370', 10], ['#333a66', 14], ['#2b325c', 40]],
-      glint: ['#6a76a8', '#232a50'], road: null, shadow: '#232a50', cloud: ['#3d446c', '#464e76', '#2e3458'], hill: '#353c62',
-      sun: null, moon: null, stars: false, lamp: true, rain: true,
+      sky: ['#2e3458', '#353c62', '#3d446c', '#464e76', '#505880', '#5a628a'], sea: ['#5a628a', '#454d78', '#3b4370', '#333a66', '#2b325c'],
+      hi: '#6a76a8', lo: '#232a50', road: null, sun: null, moon: null,
+      stars: false, glow: true, lamp: true, beam: true, window: true, rain: true,
+      land: { rock: '#3a4068', dark: '#30365c', top: '#40486e', tree: '#2c3256', rim: '#4a5280', wall: '#7a7898', side: 0 },
+      cloud: ['#4a5278', '#3d446c', '#2e3458'], cumulus: [], streaks: [[58, 60, 90], [63, 200, 80]], cirrus: false,
+      deck: [[38, '#4a5278'], [28, '#40476e'], [18, '#363d62'], [9, '#2e3458']], curtains: [[30, 46], [168, 38], [262, 52]],
     },
   };
   // each rod: its cane and its nodes
@@ -128,8 +126,6 @@
   const prev = PARTS.fishing;
   PARTS.fishing = () => {
     prev();
-    png('fish/jetty.png', jetty(false));
-    png('fish/jetty_lit.png', jetty(true));
     for (const id in FLOATS) { const [c, g] = canvas(5, 8); FLOATS[id](g); png(`fish/float_${id}.png`, c); }
     for (const id in MARKS) png(`fish/${id}.png`, mark(MARKS[id]));
     for (const id in BAITS) png(`fish/tackle_${id}.png`, grid(BAITS[id]));
