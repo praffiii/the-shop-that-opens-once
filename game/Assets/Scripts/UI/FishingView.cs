@@ -8,8 +8,8 @@ namespace Shop
 {
     /// <summary>
     /// Fishing at the end of Arlo's jetty, on a screen of its own (<see cref="FishingScene"/>): cast with Space or a
-    /// click (held longer, farther), wait for the float to go under, answer the bite, and land the fish: a common with
-    /// one press, a ★ fish with a light tug-of-war, holding while it rests and letting go while it pulls. The catch goes
+    /// click (held longer, farther), wait for the float to go under, answer the bite, and reel the fish in on the catch
+    /// bar (<see cref="ReelBar"/>): hold to raise the zone, let go to let it sink, and keep the fish in it. The catch goes
     /// into <see cref="Catches"/> at once; a new or ★ fish is held up with a tag, any other rises as a line, and then
     /// it goes back to the sea by itself (Space sooner, or K keeps one).
     /// Left alone for 30 s, Satria dozes and the rod lands commons by itself. Nothing here moves the story or costs
@@ -19,14 +19,12 @@ namespace Shop
     {
         public enum Beat { Ready, Casting, Flying, Waiting, Bite, Landing, Fighting, Card, Releasing }
 
-        /// <summary>Good holds a ★ fish takes to land.</summary>
-        public const int Holds = 4;
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
         const float TagSeconds = 3, RiseSeconds = 1.2f, ReleaseSeconds = 2.2f, TalkGap = 40, TalkSeconds = 5, AfkAnswer = .3f;
-        // The player's own time: the bite's answer, the cast's wind-up and the tug-of-war.
-        const float BiteSeconds = 1.5f, PullSeconds = .8f, ReelSeconds = 2.4f, SnapSeconds = 1.2f, EaseSeconds = 2;
-        static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
+        // The player's own time: the bite's answer, the cast's wind-up and the fight on the bar (and its slide in and out).
+        const float BiteSeconds = 1.5f, BarSlide = .25f;
+        static readonly Vector2 WaitRange = new(4, 14);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         static readonly Vector2Int[] Lands = { new(238, 151), new(262, 147), new(286, 144) };
         const float DissolveSeconds = .8f;
@@ -45,6 +43,8 @@ namespace Shop
         public bool Open => gameObject.activeSelf;
         /// <summary>A fish is on the line: Esc waits for it.</summary>
         public bool Hooked => State is Beat.Bite or Beat.Landing or Beat.Fighting;
+        /// <summary>The catch bar while a fish fights on it, else null.</summary>
+        public ReelBar Bar { get; private set; }
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -59,8 +59,7 @@ namespace Shop
         FishLight light;
         System.Random rng;
         bool arlo, dozing, woke;
-        float tau, idle, sinceTalk, talkLeft, held, tension, reel;
-        bool pulling;
+        float tau, idle, sinceTalk, talkLeft, held, barIn;
         string spoken;
         float typed;
         int lines;
@@ -208,12 +207,15 @@ namespace Shop
                 scene.Ring(shot.Land); // it swims off
                 return true;
             }
-            if (fish.Star > 0 && !await Fight())
+            if (!dozing && !await Fight(fish)) // dozing, the rod lands its common by itself
             {
-                Sound.Play("snap");
                 scene.Ring(shot.Land);
                 Enter(Beat.Ready);
-                Say(JettyMoment.LostRare);
+                if (fish.Star > 0) // a common slips away quietly
+                {
+                    Sound.Play("snap");
+                    Say(JettyMoment.LostRare);
+                }
                 return true;
             }
 
@@ -255,36 +257,26 @@ namespace Shop
             return true;
         }
 
-        // The tug-of-war: holding reels the resting fish in; holding through a pull tightens the line, letting go eases it.
-        async Awaitable<bool> Fight()
+        // The fight on the catch bar, in the player's own time; the bar slides in, and out again once it is settled.
+        async Awaitable<bool> Fight(Species fish)
         {
             Enter(Beat.Fighting);
-            (tension, reel, pulling) = (0, 0, false);
-            var next = Range(PullRange);
-            while (true)
+            (Bar, barIn) = (new ReelBar(ReelBar.KindOf(fish), rng), 0);
+            while (!Bar.Landed && !Bar.Lost)
             {
                 await Step();
-                var dt = Time.deltaTime;
-                var holding = Holding;
-                next -= dt;
-                if (pulling)
-                {
-                    if (holding) tension += dt / SnapSeconds;
-                    if (next <= 0) (pulling, next) = (false, Range(PullRange));
-                }
-                else
-                {
-                    if (holding) reel += dt / ReelSeconds;
-                    if (next <= 0)
-                    {
-                        (pulling, next) = (true, PullSeconds);
-                        Sound.Play("reel_fast");
-                    }
-                }
-                if (!holding) tension = Mathf.Max(0, tension - dt / EaseSeconds);
-                if (tension >= 1) return false;
-                if (reel >= 1) return true;
+                barIn = Mathf.Min(1, barIn + Time.deltaTime / BarSlide);
+                Bar.Step(Time.deltaTime, Holding);
+                if (Bar.Darted) Sound.Play("reel_fast");
             }
+            var landed = Bar.Landed;
+            while (barIn > 0)
+            {
+                await Step();
+                barIn = Mathf.Max(0, barIn - Time.deltaTime / BarSlide);
+            }
+            Bar = null;
+            return landed;
         }
 
         // ---- the frame
@@ -382,7 +374,7 @@ namespace Shop
                     s.Courier = "reel";
                     s.Bend = .55f + .45f * Mathf.Abs(Mathf.Sin(tau * 4.6f));
                     s.Under = Under(tau);
-                    (s.Flash, s.Tension, s.Holds) = (pulling, tension, Mathf.Min(Holds, (int)(reel * Holds)));
+                    (s.Bar, s.BarIn) = (Bar, barIn);
                     break;
                 case Beat.Landing:
                     var k = tau / LiftSeconds;
