@@ -669,7 +669,7 @@
     // Day 8: the whole village gathered in the square cheers
     if (!['valdo', 'marlow', 'marcus', 'daniel', 'mother'].includes(id) && !id.startsWith('young_')) s.push('cheer');
     if (id === 'courier') s.push('cast', 'reel');   // casting and reeling at the end of Arlo's jetty
-    if (id === 'arlo') s.push('fish', 'tend', 'sit');
+    if (id === 'arlo') s.push('fish', 'tend', 'sit', 'shocked');
     if (id === 'neighbour_a' || id === 'neighbour_b') s.push('sit');
     if (id === 'neighbour_a') s.push('look');
     if (id === 'shopper') s.push('look', 'sit');
