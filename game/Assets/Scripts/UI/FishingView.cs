@@ -10,8 +10,9 @@ namespace Shop
     /// <summary>
     /// Fishing at the end of Arlo's jetty, on a screen of its own (<see cref="FishingScene"/>): cast with Space or a
     /// click (held longer, farther), wait for the float to go under, answer the bite, and land the fish: a common with
-    /// one press, a ★ fish with a light tug-of-war, holding while it rests and letting go while it pulls. A card shows
-    /// the catch, which goes into <see cref="Catches"/> at once; then the fish goes back to the sea (or one is kept).
+    /// one press, a ★ fish with a light tug-of-war, holding while it rests and letting go while it pulls. The catch goes
+    /// into <see cref="Catches"/> at once; a new or ★ fish is held up with a tag, any other rises as a line, and then
+    /// it goes back to the sea by itself (Space sooner, or K keeps one).
     /// Left alone for 30 s, Satria dozes and the rod lands commons by itself. Nothing here moves the story or costs
     /// anything; Esc leaves while no fish is on the line. While open it takes the keys and reads them itself.
     /// </summary>
@@ -23,14 +24,14 @@ namespace Shop
         public const int Holds = 4;
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
-        const float AfkCardSeconds = 2, ReleaseSeconds = 2.2f, TalkGap = 40, TalkSeconds = 5, AfkAnswer = .3f;
+        const float TagSeconds = 3, RiseSeconds = 1.2f, ReleaseSeconds = 2.2f, TalkGap = 40, TalkSeconds = 5, AfkAnswer = .3f;
         // The player's own time: the bite's answer, the cast's wind-up and the tug-of-war.
         const float BiteSeconds = 1.5f, PullSeconds = .8f, ReelSeconds = 2.4f, SnapSeconds = 1.2f, EaseSeconds = 2;
         static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         static readonly Vector2Int[] Lands = { new(122, 89), new(132, 88), new(142, 87) };
         const float DissolveSeconds = .8f;
-        const float CardWidth = 176, BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
+        const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
         static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
         static readonly Dictionary<Morph, string> MorphWords = new() { [Morph.Albino] = "Albino", [Morph.Emas] = "Golden", [Morph.Bayang] = "Shadow" };
@@ -48,11 +49,12 @@ namespace Shop
 
         FishingScene scene;
         readonly Shot shot = new();
-        Image shade, card, cardFish, bubble;
+        Image shade, bubble, book, spark;
         CanvasGroup group;
         RawImage picture;
-        Text cardName, cardSize, cardNew, words;
-        RectTransform keys, cast, leave;
+        Text tagName, tagSize, stamp, rise, words;
+        RectTransform tag, pin, cast, leave, keep;
+        bool moment, isNew, room;
         Rect area;
         int scale;
         JObject light;
@@ -79,11 +81,24 @@ namespace Shop
             v.picture.uvRect = new Rect(0, 1, 1, -1); // the scene is drawn top row first
             v.cast = Board.Keys(v.transform, new[] { ("Space", "Cast, answer a bite, hold to reel") });
             v.leave = Board.Keys(v.transform, new[] { ("Esc", "Leave") });
-            v.card = Look.Panel("panel", v.transform);
-            v.cardFish = Look.Picture("fish", v.card.transform);
-            v.cardName = Look.Label("", v.card.transform);
-            v.cardSize = Look.Label("", v.card.transform, default, Look.Soft);
-            v.cardNew = Look.Label("NEW!", v.card.transform, default, Art.Color("#d8503f"));
+            v.keep = Board.Keys(v.transform, new[] { ("K", "Keep it") });
+            v.pin = Look.Block("pin", v.transform, default, Art.Color("#fffaf0")).rectTransform;
+            v.tag = (RectTransform)Look.Panel("panel", v.transform).transform;
+            v.tag.name = "tag";
+            v.tagName = Look.Label("", v.tag, new Rect(Margin, 5, 200, 12));
+            v.tagSize = Look.Label("", v.tag, new Rect(Margin, 19, 200, 12), Look.Soft);
+            v.stamp = Look.Label("NEW!", v.tag, default, Art.Color("#d8503f"));
+            v.stamp.alignment = TextAnchor.MiddleCenter;
+            v.stamp.fontSize = Look.FontSize * 2; // twice the font's grid, as crisp
+            v.stamp.gameObject.AddComponent<Outline>().effectColor = Look.Cream;
+            v.rise = Look.Label("", v.transform, default, Look.Cream);
+            v.rise.name = "rise";
+            v.rise.alignment = TextAnchor.UpperCenter;
+            v.rise.fontSize = Look.FontSize * 2;
+            v.rise.gameObject.AddComponent<Outline>().effectColor = Look.Ink;
+            v.book = Look.Picture("book", v.transform, Art.Sprite(Art.Texture("fish/book")), 2);
+            v.spark = Look.Picture("spark", v.transform, Art.Sprite(Art.Texture("fish/spark2")), 2);
+            v.HideCatch();
             v.bubble = Look.Panel("panel", v.transform);
             v.words = Look.Label("", v.bubble.transform, new Rect(Margin, 4, BubbleWidth - 2 * Margin, 0));
             v.Talk = moment => JettyTalk.Line(Game.Chapter, Game.Phase, moment, v.lines++);
@@ -104,7 +119,7 @@ namespace Shop
             scene.Clear();
             shot.Land = Lands[1];
             Layout();
-            card.gameObject.SetActive(false);
+            HideCatch();
             bubble.gameObject.SetActive(false);
             Enter(Beat.Ready);
             group.alpha = 0;
@@ -209,22 +224,22 @@ namespace Shop
             Sound.Play("land");
 
             var afk = dozing;
-            var isNew = Catches.Add(fish, size, cm, morph, Catches.Bait, arlo ? "arlo" : "satria", afk);
+            isNew = Catches.Add(fish, size, cm, morph, Catches.Bait, arlo ? "arlo" : "satria", afk);
+            moment = !afk && (isNew || fish.Star > 0); // a new or ★ fish has its moment; the rest only rise as a line
             Enter(Beat.Card);
-            ShowCard(fish, size, cm, morph, isNew);
-            var keep = false;
-            while (true)
+            ShowCatch(fish, size, cm, morph);
+            var keeping = false;
+            while (tau < (moment ? TagSeconds : RiseSeconds) && !Pressed)
             {
                 await Step();
-                if (dozing ? tau >= AfkCardSeconds : Pressed) break;
                 if (!woke && Catches.Kept == null && Keyboard.current?.kKey.wasPressedThisFrame == true)
                 {
-                    keep = true;
+                    keeping = true;
                     break;
                 }
             }
-            card.gameObject.SetActive(false);
-            if (keep)
+            HideCatch();
+            if (keeping)
             {
                 Catches.Keep(fish.Id);
                 Sound.Play("pop");
@@ -307,6 +322,7 @@ namespace Shop
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
             var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
             Look.Place(picture.rectTransform, new Rect(area.x + shake * scale, area.y, area.width, area.height));
+            if (State == Beat.Card) AnimateCatch();
             if (bubble.gameObject.activeSelf && typed < spoken.Length) Type();
         }
 
@@ -375,7 +391,7 @@ namespace Shop
                     else s.Held = true;
                     break;
                 case Beat.Card:
-                    (s.Courier, s.Held, s.Sparks, s.RodDown) = ("inspect", true, true, true);
+                    (s.Courier, s.Held, s.Sparks, s.RodDown) = ("inspect", true, moment, true);
                     break;
                 case Beat.Releasing:
                     (s.Courier, s.RodDown, s.Drop, s.Held) = ("crouch", true, tau, tau < .55f);
@@ -398,7 +414,7 @@ namespace Shop
         static bool AnyInput => Keyboard.current?.anyKey.wasPressedThisFrame == true ||
                                 Mouse.current is { } m && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame);
 
-        // ---- the card and Arlo's words
+        // ---- the layout, the catch and Arlo's words
         void Layout()
         {
             var view = Main.Size;
@@ -412,37 +428,88 @@ namespace Shop
             var y = area.yMax + Mathf.Round((view.y - area.yMax - cast.sizeDelta.y) / 2);
             Look.Move(cast, new Vector2(x, y));
             Look.Move(leave, new Vector2(x + cast.sizeDelta.x + 24, y));
-            var room = view.y - area.yMax >= cast.sizeDelta.y + 2;
+            room = view.y - area.yMax >= cast.sizeDelta.y + 2;
             cast.gameObject.SetActive(room);
             leave.gameObject.SetActive(room);
+            Look.Move(keep, new Vector2(x, y)); // in the cast's place while a catch is up
         }
 
-        void ShowCard(Species fish, FishSize size, int cm, Morph morph, bool isNew)
+        // A new or ★ fish: a paper tag hangs from it (NEW! stamped on the first one) and a spark flies into the journal.
+        // Any other catch: its name and size rise off it and fade. K keeps the fish while none is kept.
+        void ShowCatch(Species fish, FishSize size, int cm, Morph morph)
         {
-            var sprite = FishArt.Frame(fish.Id, size, morph, 0);
-            var zoom = sprite.rect.width * 2 <= CardWidth - 2 * Margin ? 2 : 1;
-            Look.SetSprite(cardFish, sprite, zoom);
-            var y = Margin + 6;
-            Look.Move(cardFish.rectTransform, new Vector2(Mathf.Round((CardWidth - sprite.rect.width * zoom) / 2), y));
-            y += sprite.rect.height * zoom + 6;
-            Look.SetText(cardName, fish.Name);
-            Look.Move(cardName.rectTransform, new Vector2(Margin, y));
-            y += 15;
             var words = fish.Star == 0 ? Lang.F("{0} cm", cm)
                 : morph == Morph.Normal ? Lang.F("{0} cm · {1}", cm, Lang.T(SizeWords[size]))
                 : Lang.F("{0} cm · {1} · {2}", cm, Lang.T(SizeWords[size]), Lang.T(MorphWords[morph]));
-            Look.SetText(cardSize, words);
-            Look.Move(cardSize.rectTransform, new Vector2(Margin, y));
-            y += 18;
-            cardNew.gameObject.SetActive(isNew);
-            Look.Move(cardNew.rectTransform, new Vector2(CardWidth - Look.Width(cardNew) - Margin, 4));
-            if (keys) Destroy(keys.gameObject);
-            keys = Board.Keys(card.transform, Catches.Kept == null ? new[] { ("Space", "Let it go"), ("K", "Keep it") } : new[] { ("Space", "Let it go") });
-            Look.Move(keys, new Vector2(Margin, y));
-            y += keys.sizeDelta.y + Margin;
-            Look.Place(card.rectTransform, new Rect(area.x + Margin, area.y + Margin, CardWidth, y));
-            card.gameObject.SetActive(true);
-            if (isNew) Sound.Play("chime");
+            if (moment)
+            {
+                Look.SetText(tagName, fish.Name);
+                Look.SetText(tagSize, words);
+                var w = Mathf.Max(Look.Width(tagName), Look.Width(tagSize)) + 2 * Margin;
+                Look.Resize(tag, new Vector2(w, 36));
+                stamp.gameObject.SetActive(false);
+                foreach (var part in new Component[] { tag, pin }) part.gameObject.SetActive(true);
+            }
+            else
+            {
+                rise.text = "+ " + Lang.T(fish.Name) + "  " + words;
+                Look.Resize(rise.rectTransform, new Vector2(Look.Width(rise) + 4, Look.FontSize * 2 + 4));
+                rise.gameObject.SetActive(true);
+            }
+            var keeping = room && !dozing && Catches.Kept == null;
+            keep.gameObject.SetActive(keeping);
+            cast.gameObject.SetActive(room && !keeping);
+        }
+
+        void HideCatch()
+        {
+            foreach (var part in new Component[] { tag, pin, rise, book, spark, keep }) part.gameObject.SetActive(false);
+            if (cast) cast.gameObject.SetActive(room);
+        }
+
+        // The catch's moment by the clock of its beat: the tag drops and swings to rest, NEW! thumps on, the spark arcs
+        // into the journal in the corner, which hops; or the line rises and fades.
+        void AnimateCatch()
+        {
+            var fish = scene.HeldAt;
+            var top = area.position + new Vector2(fish.xMax + 2, fish.y + 4) * scale; // the canvas point beside the fish
+            if (!moment)
+            {
+                var r = Ease(Mathf.Min(1, tau / RiseSeconds));
+                Look.Move(rise.rectTransform, area.position + new Vector2((fish.x + fish.xMax) / 2f, fish.y) * scale
+                                              - new Vector2(rise.rectTransform.sizeDelta.x / 2, rise.rectTransform.sizeDelta.y + 2 + 10 * r));
+                rise.color = new Color(rise.color.r, rise.color.g, rise.color.b, Mathf.Clamp01((RiseSeconds - tau) / .4f));
+                return;
+            }
+            var drop = Ease(Mathf.Min(1, tau / .35f));
+            var swing = Mathf.Round(Mathf.Sin(tau * 7) * Mathf.Exp(-tau * 2.2f) * 3);
+            var at = top + new Vector2(10, 2 + 6 * drop + swing);
+            Look.Move(tag, at);
+            Look.Place(pin, new Rect(top.x, top.y + 2, at.x - top.x, 1)); // the string from the fish to the tag's hole
+            if (isNew && tau > .45f)
+            {
+                if (!stamp.gameObject.activeSelf)
+                {
+                    stamp.gameObject.SetActive(true);
+                    Sound.Play("chime");
+                }
+                var k = 1 + 1.2f * Mathf.Max(0, 1 - (tau - .45f) / .18f);
+                Look.Place(stamp.rectTransform, new Rect(tag.sizeDelta.x - 34, -14, 64, Look.FontSize * 2 + 4));
+                stamp.rectTransform.localScale = Vector3.one * k;
+                stamp.rectTransform.localRotation = Quaternion.Euler(0, 0, 10);
+            }
+            var corner = new Vector2(area.xMax - Margin - book.rectTransform.sizeDelta.x, area.yMax - Margin - book.rectTransform.sizeDelta.y);
+            book.gameObject.SetActive(tau > .6f);
+            var f = (tau - 1.9f) / .7f;
+            spark.gameObject.SetActive(f is > 0 and < 1);
+            if (f is > 0 and < 1)
+            {
+                var from = area.position + new Vector2(fish.center.x, fish.center.y) * scale;
+                var p = Vector2.Lerp(from, corner + book.rectTransform.sizeDelta / 2, Ease(f)) - new Vector2(0, Mathf.Sin(f * Mathf.PI) * 40);
+                Look.Move(spark.rectTransform, p - spark.rectTransform.sizeDelta / 2);
+            }
+            var hop = f is >= 1 and < 1.4f ? Mathf.Round(Mathf.Sin((f - 1) / .4f * Mathf.PI) * 4) : 0;
+            Look.Move(book.rectTransform, corner - new Vector2(0, hop));
         }
 
         // Arlo says a line for the moment, when he is here, has been quiet a while and no fish is fighting.

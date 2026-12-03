@@ -59,6 +59,8 @@ namespace Shop
         const int Cell = 40, FeetX = 20, FeetY = 37;
         /// <summary>Where a released fish goes back into the water.</summary>
         public static readonly Vector2Int Entry = new(CourierX + 20, 87);
+        /// <summary>Where the held fish was last drawn, in scene px (top row first); the catch's tag hangs from it.</summary>
+        public RectInt HeldAt { get; private set; }
 
         static readonly Color32 Ink = Hex("#2a1b22"), Pupil = Hex("#1b1016"), White = Hex("#ffffff"), Line = Hex("#fffaf0");
         static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#b4c8ff"), Smear = Hex("#ffd9a0");
@@ -115,6 +117,7 @@ namespace Shop
                 var (tex, r) = FishPixels(s, fr);
                 held = new Vector2Int(hand.x - r.height / 2, hand.y - r.width + 8);
                 Blit(props, tex, r, held.x, held.y, 1);
+                HeldAt = new RectInt(held.x, held.y, (int)r.height, (int)r.width);
             }
 
             // the water mirrors that layer, wobbling more toward the camera
