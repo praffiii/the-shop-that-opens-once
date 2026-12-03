@@ -68,6 +68,7 @@ namespace Shop
             [6] = main => new Night6(main),
             [7] = main => new Night7(main),
             [Game.Epilogue] = main => new Epilogue(main),
+            [Game.PostGame] = main => new PostGame(main),
         };
 
         public static Main Instance { get; private set; }
@@ -309,12 +310,7 @@ namespace Shop
             Look.SetSprite(logo, Art.Sprite(Art.Texture("ui/title")), Zoom); // the title is world art: world-sized pixels
             Look.Move(logo.rectTransform, new Vector2((Size.x - logo.rectTransform.sizeDelta.x) / 2, 24));
             logo.gameObject.SetActive(true);
-            var options = new List<string> { "Begin" };
-            if (saved > 0 && Chapters.ContainsKey(saved)) options.Add("Continue");
-            options.Add("Settings");
-            if (Application.platform != RuntimePlatform.WebGLPlayer) options.Add("Quit");
-            if (Application.isEditor) options.Add(SystemsTest); // the run through every system, for the tests
-            if (Application.isEditor && Chapters.Count > 1) options.Add(ChapterSelect); // any chapter made so far, to try it out
+            var options = TitleOptions(saved, PlayerPrefs.GetInt(EndedKey) == 1, Application.isEditor);
             string pick;
             var menu = new Vector2(Size.x / 2, Size.y - 10 - (options.Count * Look.Line + 10)); // the sign hangs just above the bottom
             while ((pick = options[await Talk.Choose(options.ToArray(), menu, sign: true)]) == "Settings") await Settings.Show();
@@ -330,6 +326,10 @@ namespace Shop
                     Game.Load();
                     await Begin(Game.Chapter, Game.Checkpoint);
                     break;
+                case BackToBellwood:
+                    Game.Load();
+                    await Begin(Game.PostGame);
+                    break;
                 case "Quit": Application.Quit(); break;
                 case SystemsTest:
                     Game.NewGame();
@@ -338,7 +338,7 @@ namespace Shop
                 case ChapterSelect:
                     var made = new List<int>(Chapters.Keys);
                     made.Sort();
-                    var n = made[await Talk.Choose(made.ConvertAll(c => c == 0 ? "Prologue" : c == Game.Epilogue ? "Epilogue" : Lang.F("Night {0}", c)).ToArray(), new Vector2(Size.x / 2, Size.y - 140))];
+                    var n = made[await Talk.Choose(made.ConvertAll(c => c == 0 ? "Prologue" : c == Game.Epilogue ? "Epilogue" : c == Game.PostGame ? BackToBellwood : Lang.F("Night {0}", c)).ToArray(), new Vector2(Size.x / 2, Size.y - 140))];
                     Game.NewGame();
                     await Begin(n);
                     break;
@@ -353,7 +353,7 @@ namespace Shop
         // own night, and once the ending is seen, the village around them. A new game shows Satria alone.
         static List<Person> TitleCast(int saved)
         {
-            var done = saved == Game.Epilogue && PlayerPrefs.GetInt(EndedKey) == 1 ? Game.Epilogue : Mathf.Clamp(saved - 1, 0, 7);
+            var done = saved >= Game.Epilogue && PlayerPrefs.GetInt(EndedKey) == 1 ? Game.Epilogue : Mathf.Clamp(saved - 1, 0, 7);
             var cast = new List<Person>();
             void Stand(int night, string id, float x, float y, int facing, string pose = "idle", string holds = null)
             {
@@ -375,8 +375,21 @@ namespace Shop
             return cast;
         }
 
-        public const string SystemsTest = "Systems test";
+        public const string BackToBellwood = "Back to Bellwood", SystemsTest = "Systems test";
         const string ChapterSelect = "Chapter...";
+
+        /// <summary>The title's menu for a save at chapter <paramref name="saved"/> (-1 for none): Continue where a story is under way, and once it has ended, the way back into Bellwood.</summary>
+        public static List<string> TitleOptions(int saved, bool ended, bool editor)
+        {
+            var options = new List<string> { "Begin" };
+            if (saved > 0 && saved != Game.PostGame && Chapters.ContainsKey(saved)) options.Add("Continue");
+            if (ended) options.Add(BackToBellwood);
+            options.Add("Settings");
+            if (Application.platform != RuntimePlatform.WebGLPlayer) options.Add("Quit");
+            if (editor) options.Add(SystemsTest); // the run through every system, for the tests
+            if (editor && Chapters.Count > 1) options.Add(ChapterSelect); // any chapter made so far, to try it out
+            return options;
+        }
 
         /// <summary>
         /// Starts a chapter's story, or picks it up at a checkpoint (Continue). A new chapter starts the clock at the

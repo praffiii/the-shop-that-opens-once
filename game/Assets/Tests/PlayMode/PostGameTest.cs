@@ -1,0 +1,105 @@
+using System;
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Shop.Tests
+{
+    /// <summary>The door back into Bellwood once the story is over: the title offers it, and the chapter behind it has no story in the way.</summary>
+    public sealed class PostGameTest
+    {
+        const float TimeLimit = 60f;
+
+        [Test]
+        public void TitleOffersBackToBellwoodOnceEnded()
+        {
+            CollectionAssert.Contains(Main.TitleOptions(Game.Epilogue, ended: true, editor: false), Main.BackToBellwood);
+            CollectionAssert.DoesNotContain(Main.TitleOptions(Game.Epilogue, ended: false, editor: false), Main.BackToBellwood);
+            var atPostGame = Main.TitleOptions(Game.PostGame, ended: true, editor: false);
+            CollectionAssert.Contains(atPostGame, Main.BackToBellwood);
+            CollectionAssert.DoesNotContain(atPostGame, "Continue"); // the same place twice would be confusing
+        }
+
+        [Test]
+        public void OldSaveOffersBackToBellwood()
+        {
+            // exactly what the build the friend played writes at the Epilogue
+            var (saved, ended) = (Game.Raw, PlayerPrefs.GetInt(Main.EndedKey));
+            try
+            {
+                Game.Raw = "{\"chapter\":8,\"phase\":\"Morning\",\"checkpoint\":\"\",\"bag\":[],\"notes\":[],\"keptNotes\":[],\"flags\":[],\"kept\":[]}";
+                PlayerPrefs.SetInt(Main.EndedKey, 1);
+                Assert.IsTrue(Game.Load());
+                CollectionAssert.Contains(Main.TitleOptions(Game.SavedChapter(), true, false), Main.BackToBellwood);
+            }
+            finally { Game.Raw = saved; PlayerPrefs.SetInt(Main.EndedKey, ended); Game.NewGame(); }
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator PostGameWakesWithEveryWayOpen() => Run(async main =>
+        {
+            Assert.AreEqual(Game.PostGame, Game.Chapter);
+            Assert.AreEqual(Phase.Morning, Game.Phase);
+            Assert.AreEqual("satria_home", main.Place.Def.Id);
+            Assert.IsNull(main.Story.Closed("to_coast"));
+            Assert.IsNull(main.Story.Closed("shop_door"));
+            main.Talk.Picks.Enqueue("Dusk");
+            await Use(main, "bed");
+            Assert.AreEqual(Phase.Dusk, Game.Phase);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ArloFishesInThePostGame() => Run(async main =>
+        {
+            main.Story.Wrap();
+            Game.Phase = Phase.Dusk;
+            await main.Go("coast", "from_square");
+            Assert.IsNotNull(main.Place.Who("arlo"));
+        });
+
+        static IEnumerator Run(Func<Main, Awaitable> test)
+        {
+            var saved = Game.Raw;
+            Main main = null;
+            try
+            {
+                Main.Auto = true;
+                Time.timeScale = 8f;
+                main = new GameObject("Main").AddComponent<Main>();
+                main.Talk.Picks.Enqueue("Quit"); // leaves the title
+                var playing = Play(main, test);
+                var end = Time.realtimeSinceStartup + TimeLimit;
+                while (!playing.IsCompleted)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, end, "The post-game test timed out");
+                    yield return null;
+                }
+                playing.GetAwaiter().GetResult();
+            }
+            finally
+            {
+                if (main) UnityEngine.Object.Destroy(main.gameObject);
+                Time.timeScale = 1f;
+                Main.Auto = false;
+                Game.Raw = saved;
+            }
+        }
+
+        static async Awaitable Play(Main main, Func<Main, Awaitable> test)
+        {
+            while (main.Talk.Picks.Count > 0) await Awaitable.NextFrameAsync();
+            Game.NewGame();
+            await main.Begin(Game.PostGame);
+            main.Talk.Close();
+            main.Place.Controls = true;
+            await test(main);
+        }
+
+        static async Awaitable Use(Main main, string id)
+        {
+            Assert.IsTrue(await main.Place.WalkAndUse(id), $"Could not reach {id}");
+            while (!(main.Place.Controls && !main.Talk.Open)) await Awaitable.NextFrameAsync();
+        }
+    }
+}
