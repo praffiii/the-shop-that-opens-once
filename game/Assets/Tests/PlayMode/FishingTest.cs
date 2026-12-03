@@ -61,8 +61,8 @@ namespace Shop.Tests
             }
         });
 
-        // At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after.
-        static IEnumerator Run(Func<Main, Awaitable> test)
+        /// <summary>At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
+        internal static IEnumerator Run(Func<Main, Awaitable> test)
         {
             var settings = InputSystem.settings;
             var (editor, background) = (settings.editorInputBehaviorInPlayMode, settings.backgroundBehavior);
@@ -98,7 +98,7 @@ namespace Shop.Tests
             await Until(() => main.Fishing.Open && main.Fishing.State == FishingView.Beat.Ready, "the fishing view");
         }
 
-        static async Awaitable Press(Key key)
+        internal static async Awaitable Press(Key key)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
             await Awaitable.NextFrameAsync();
@@ -107,7 +107,7 @@ namespace Shop.Tests
             await Awaitable.NextFrameAsync();
         }
 
-        static async Awaitable Until(Func<bool> done, string what)
+        internal static async Awaitable Until(Func<bool> done, string what)
         {
             var end = Time.realtimeSinceStartup + Limit;
             while (!done())

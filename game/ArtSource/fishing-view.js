@@ -1,6 +1,7 @@
 'use strict';
 /* Fishing part, the view: the jetty end as a layer (posts, deck, Arlo's tackle box, the bucket, the lantern dark and
-   lit), the three floats, the marks drawn over the scene ("!", heart, "z", sparks) and fish/view.json, the light for
+   lit), the three floats, the marks drawn over the scene ("!", heart, "z", sparks), the tackle box's icons for each
+   bait and rod, and fish/view.json, the light for
    each time of day and for rain (sky and sea bands, glints, the sun's road, clouds, the hill) and each rod's colours.
    The scene itself (water, rings, splashes, the line) is drawn by FishingScene at runtime from these. Follows the
    mockup fishing-anim.html. Writes fish/ under game/Assets/Resources/Art. */
@@ -92,6 +93,35 @@
   // each rod: its cane and its nodes
   const RODS = { bambu: ['#eeb06e', '#a8643a'], kayu: ['#b07a4a', '#6e4326'], merah: ['#e2574c', '#8e2f2a'] };
 
+  // The tackle box's icons, 12 x 12: each bait, and each rod with its line.
+  const BAITS = {
+    cacing: ['............', '........II..', '.......IppI.', '......IpPI..', '.....IpPI...', '..II.IpI....',
+             '.IppIpPI....', '.IpPppI.....', '..IPPI......', '...II.......', '............', '............'],
+    udang: ['............', '....IIII....', '...IooooI...', '..IoOoooOI..', '..IoI..IoI..', '..II...IoI..',
+            '.......IoI..', '......IoOI..', '.IIIIIooI...', 'IoOoooOI....', '.IIIIII.....', '............'],
+    roti: ['............', '..IIIIIIII..', '.IccccccccI.', 'IcbbbbbbbbcI', 'IcbbbbbbbbcI', '.IbbbbbbbbI.',
+           '.IbbbbbbbbI.', '.IbbbbbbbbI.', '.IbbbbbbbbI.', '.IccccccccI.', '..IIIIIIII..', '............'],
+    nasi: ['............', '.....II.....', '....IwwI....', '...IwwwgI...', '..IwwwwwgI..', '..IwwwwwgI..',
+           '.IwwwwwwwgI.', '.InnnnnnnnI.', '.InnnnnnnnI.', '..IIIIIIII..', '............', '............'],
+    lumut: ['............', '............', '....II......', '...IlmI.II..', '..IlmmMIlmI.', '.IlmmmMmmMI.',
+            '.ImmMmmmMmI.', 'IlmmmMmmmmMI', 'IMmmmmmMmmMI', '.IIIIIIIIII.', '............', '............'],
+  };
+  const BC = { I: INK, p: '#f29aa8', P: '#d8707f', o: '#f7a04a', O: '#d86f2e', b: '#f3d29a', c: '#b8743c',
+               w: '#fffaf0', g: '#e6e0cf', n: '#2f4a3a', m: '#6fae4a', M: '#3f7a34', l: '#a6d96a' };
+  function grid(rows) {
+    const [c, g] = canvas(rows[0].length, rows.length);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') R(g, x, y, 1, 1, BC[ch]); }));
+    return c;
+  }
+  function rodIcon([cane, node]) {
+    const [c, g] = canvas(12, 12);
+    for (let i = 0; i <= 9; i++) R(g, 1 + i, 10 - i, 1, 1, i % 3 === 2 ? node : cane);
+    R(g, 1, 10, 1, 1, INK); R(g, 2, 9, 1, 1, INK);
+    for (let y = 2; y <= 7; y++) R(g, 10, y, 1, 1, '#8a95dc');
+    R(g, 9, 8, 3, 1, '#f2545b');
+    return c;
+  }
+
   const prev = PARTS.fishing;
   PARTS.fishing = () => {
     prev();
@@ -99,6 +129,8 @@
     png('fish/jetty_lit.png', jetty(true));
     for (const id in FLOATS) { const [c, g] = canvas(5, 8); FLOATS[id](g); png(`fish/float_${id}.png`, c); }
     for (const id in MARKS) png(`fish/${id}.png`, mark(MARKS[id]));
+    for (const id in BAITS) png(`fish/tackle_${id}.png`, grid(BAITS[id]));
+    for (const id in RODS) png(`fish/tackle_rod_${id}.png`, rodIcon(RODS[id]));
     json('fish/view.json', { light: LIGHT, rods: RODS });
   };
 })();
