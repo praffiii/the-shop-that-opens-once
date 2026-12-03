@@ -177,6 +177,9 @@ namespace Shop
             if (items.TryGetValue(name, out var item)) item.SetActive(visible);
         }
 
+        /// <summary>Whether the item is there and shown (for tests).</summary>
+        public bool Shows(string name) => items.TryGetValue(name, out var item) && item.activeSelf;
+
         /// <summary>Tall items in front of feet at <paramref name="feet"/> (art px) that would hide the body standing there go see-through, as in most top-down games.</summary>
         public void SeeThrough(Vector2 feet)
         {
