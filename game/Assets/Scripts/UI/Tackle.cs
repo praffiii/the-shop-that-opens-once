@@ -12,8 +12,8 @@ namespace Shop
     /// </summary>
     public sealed class Tackle : MonoBehaviour
     {
-        static readonly Vector2 Size = new(300, 150);
-        const float RowTop = 30, RowGap = 34, SlotX = 64, Slot = 26, Box = 22;
+        static readonly Vector2 Size = new(330, 162);
+        const float RowTop = 30, RowGap = 34, SlotX = 78, Slot = 26, Box = 22;
         const int Rods = 0, Baits = 1, Floats = 2;
         static readonly string[] RowNames = { "Rod", "Bait", "Float" };
         static readonly string[] BaitIds = Array.ConvertAll((Bait[])Enum.GetValues(typeof(Bait)), b => b.ToString().ToLowerInvariant());
@@ -38,10 +38,10 @@ namespace Shop
             for (var r = 0; r < 3; r++)
             {
                 var y = RowTop + r * RowGap + 5;
-                t.labels[r] = Look.Label(RowNames[r], t.panel, new Rect(12, y, 50, 12));
+                t.labels[r] = Look.Label(RowNames[r], t.panel, new Rect(12, y, SlotX - 16, 12)); // wide enough for "Pelampung"
                 t.picked[r] = Look.Label("", t.panel, new Rect(SlotX + Choices(r).Length * Slot + 6, y, 110, 12));
             }
-            Look.Label("W / S for a row, A / D to choose, E or Esc to close", t.panel, new Rect(12, Size.y - 20, Size.x - 24, 12), Look.Soft);
+            Look.Label("W / S for a row, A / D to choose, E or Esc to close", t.panel, new Rect(12, Size.y - 32, Size.x - 24, 24), Look.Soft); // two lines in Indonesian
             t.gameObject.SetActive(false);
             return t;
         }
