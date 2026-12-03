@@ -1103,6 +1103,7 @@ namespace Shop
                     new Hotspot { Id = "vent", At = V(282, 204), Label = "Vent", Area = R(-6, -26, 12, 14), Spot = V(4, 14), Chapters = NightThree, Text = "A louvred vent beside the studio door, a narrow sill under it. It smells faintly of vinegar: the darkroom's breath." },
                     new Hotspot { Id = "mint_cliff", At = V(150, 286), Label = "Rock face", Area = R(-40, -54, 80, 56), Spot = V(0, 10), Chapters = NightThree, Text = "The bluff's rock face, black and slick with green moss from the spray. Up on its edge, wild mint is flowering." },
                     new Hotspot { Id = "coffee_stall", At = V(720, 528), Label = "Coffee stall", Area = R(-36, -60, 72, 62), Spot = V(0, 16), Chapters = FromNightThree, Text = "The harbour coffee stall. A brass pot muttering on the brazier, and the smell of strong coffee and salt fish." },
+                    new Hotspot { Id = "fish_spot", At = V(492, 742), Label = "Fish", Area = R(-12, -14, 22, 16), Spot = V(0, 8), Chapters = new[] { 1, 2, 3, 4, 5, 6, 7, Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef
