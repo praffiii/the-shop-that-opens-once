@@ -209,7 +209,7 @@ namespace Shop
             Sound.Play("bite");
             scene.Splash(shot.Land, 6, .7f, .2f);
             var answered = false;
-            for (var left = BiteSeconds; left > 0 && !answered; left -= Time.deltaTime)
+            for (var left = BiteSeconds; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep)) // a hitch eats no window
             {
                 await Step();
                 answered = dozing ? tau >= AfkAnswer : Pressed;
