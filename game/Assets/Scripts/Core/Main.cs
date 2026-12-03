@@ -98,6 +98,8 @@ namespace Shop
         public Board Board { get; private set; }
         /// <summary>The screen Satria fishes on at the end of Arlo's jetty (<see cref="FishingView"/>).</summary>
         public FishingView Fishing { get; private set; }
+        /// <summary>Arlo's tackle box on the jetty: rod, bait and float (<see cref="Shop.Tackle"/>).</summary>
+        public Tackle Tackle { get; private set; }
         public Reveal Reveal { get; private set; }
 
         RawImage screen;
@@ -224,6 +226,7 @@ namespace Shop
             Talk = Talk.Create(t);
             Hud = Hud.Create(t);
             Bag = Bag.Create(t);
+            Tackle = Tackle.Create(t);
             Cards = Card.Create(t);
             Credits = Credits.Create(t);
             Journal = Journal.Create(t);
@@ -589,6 +592,7 @@ namespace Shop
                 await Go(to[0], to[1]);
             }
             else if (h.Id == "fish_spot") await GoFishing();
+            else if (h.Id == "tackle") await OpenTackle();
             else if (Story != null && h.Step) await Story.Stepped(h.Id);
             else if (Story != null)
             {
@@ -701,6 +705,17 @@ namespace Shop
             }
         }
 
+        // Arlo's tackle box; with him away, his note on the lid first.
+        async Awaitable OpenTackle()
+        {
+            if (Place.Who("arlo") == null)
+            {
+                await Talk.Say("", "", "A note tucked under the lid: \"Gone to mend nets. Help yourself. — A.\"");
+                Talk.Close();
+            }
+            await Tackle.Show();
+        }
+
         void Hold()
         {
             held++;
@@ -725,7 +740,7 @@ namespace Shop
             Controls.MouseCanvas = new Vector2(Mathf.Floor(p.x), Mathf.Floor(Size.y - p.y));
             if (Place) Controls.MouseWorld = Pick(Controls.PointerScreen);
 
-            var input = !(Fishing.Handle() || Cards.Handle() || Credits.Handle() || Journal.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Talk.Handle() || Board.Handle());
+            var input = !(Fishing.Handle() || Cards.Handle() || Credits.Handle() || Journal.Handle() || Reveal.Handle() || Settings.Handle() || Bag.Handle() || Tackle.Handle() || Talk.Handle() || Board.Handle());
             if (input && Hud.Handle())
             {
                 Run(OpenBag());
