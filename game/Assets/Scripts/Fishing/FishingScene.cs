@@ -31,6 +31,9 @@ namespace Shop
         /// <summary>The catch bar while a fish fights on it, and how far it has slid in (0 hidden, 1 in place).</summary>
         public ReelBar Bar;
         public float BarIn;
+        /// <summary>Satria's comic face panel (null for none), and its age and life in seconds.</summary>
+        public string Panel;
+        public float PanelAge, PanelLife;
         public string Fish;
         public FishSize Size;
         public Morph Morph;
@@ -41,7 +44,7 @@ namespace Shop
         {
             (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
             (Dip, Flight, Sag, Under, Lift, Held, Drop) = (null, null, 6, null, null, false, null);
-            (Excl, Doze, Sparks, Bar, BarIn) = (false, false, false, null, 0);
+            (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
         }
     }
 
@@ -205,6 +208,7 @@ namespace Shop
                     if (ph < .85f) Mark("z", CourierX + 6 + Pix.Round(ph * 8), Feet - 30 - Pix.Round(ph * 16));
                 }
             Bloom(light);
+            if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
 
             Texture.SetPixels32(screen.P);
@@ -634,6 +638,40 @@ namespace Shop
                 screen.Put(Pix.Round(x), Pix.Round(y), Drop);
                 screen.Fill(Pix.Round(x + 1), Pix.Round(y - 2), 1, 2, DropStreak);
             }
+        }
+
+        // Satria's face in its comic burst, the tail's tip on his cap: it pops in and shrinks out, startled with a shake and
+        // two "!", glad or amazed with a bob, as the mock draws it.
+        void Panel(Shot s)
+        {
+            var (age, left) = (s.PanelAge, s.PanelLife - s.PanelAge);
+            var k = age < .05f ? .5f : age < .1f ? 1.15f : left < .06f ? .55f : left < .12f ? .85f : 1;
+            var startled = s.Panel == "kaget";
+            var shake = startled && age < .4f ? ((int)(age * 16) % 2 == 1 ? 1 : -1) : 0;
+            var bob = s.Panel is "senang" or "takjub" ? new[] { 0, -1, 0, 1 }[(int)(age * 6) % 4] : 0;
+            const int Tip = 86, TailX = 52, TailY = 72;
+            var tex = Art.Texture("fish/panel_" + s.Panel);
+            var (w, h) = (Pix.Round(tex.width * k), Pix.Round(tex.height * k));
+            Blit(screen, tex, new RectInt(Pix.Round(CourierX - TailX * k) + shake, Pix.Round(Tip - TailY * k) + bob, w, h));
+            if (startled && k == 1)
+            {
+                Mark("excl", CourierX + 30, Tip - 66 + new[] { 0, -3, -1, 0 }[Mathf.Min(3, (int)(age * 12))]);
+                Mark("excl", CourierX + 39, Tip - 60 + new[] { 0, -2, -1, 0 }[Mathf.Min(3, (int)(age * 10))]);
+            }
+        }
+
+        // A texture stretched to fill a rectangle, nearest pixel: the comic panel as it pops.
+        void Blit(Pixmap to, Texture2D tex, RectInt dest)
+        {
+            var src = Pixels(tex);
+            for (var oy = 0; oy < dest.height; oy++)
+                for (var ox = 0; ox < dest.width; ox++)
+                {
+                    var (sx, sy) = (ox * tex.width / dest.width, oy * tex.height / dest.height);
+                    var c = src[(tex.height - 1 - sy) * tex.width + sx];
+                    if (c.a == 255) to.Put(dest.x + ox, dest.y + oy, c);
+                    else if (c.a > 0) to.Mix(dest.x + ox, dest.y + oy, c, c.a / 255f);
+                }
         }
 
         // The catch bar on the right, as the mock draws it: a cream frame, a column of water with the zone and the fish in

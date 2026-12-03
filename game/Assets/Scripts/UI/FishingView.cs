@@ -45,6 +45,8 @@ namespace Shop
         public bool Hooked => State is Beat.Bite or Beat.Landing or Beat.Fighting;
         /// <summary>The catch bar while a fish fights on it, else null.</summary>
         public ReelBar Bar { get; private set; }
+        /// <summary>Satria's face in a comic panel: "kaget", "senang", "takjub" or "kecewa", else null.</summary>
+        public string Panel { get; private set; }
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -59,7 +61,7 @@ namespace Shop
         FishLight light;
         System.Random rng;
         bool arlo, dozing, woke;
-        float tau, idle, sinceTalk, talkLeft, held, barIn;
+        float tau, idle, sinceTalk, talkLeft, held, barIn, panelAge, panelLife;
         string spoken;
         float typed;
         int lines;
@@ -113,7 +115,7 @@ namespace Shop
         public async Awaitable Show(bool arloHere, System.Random random)
         {
             (arlo, rng) = (arloHere, random);
-            (idle, dozing, woke, sinceTalk, lines) = (0, false, false, TalkGap, 0);
+            (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
             light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
             scene.Clear();
             shot.Land = Lands[1];
@@ -194,6 +196,7 @@ namespace Shop
             var (size, cm, morph) = FishTable.Roll(fish, rng);
             (shot.Fish, shot.Size, shot.Morph) = (fish.Id, size, morph);
             Enter(Beat.Bite);
+            ShowPanel("kaget", 1.4f);
             Sound.Play("bite");
             scene.Splash(shot.Land, 6, .7f, .2f);
             var answered = false;
@@ -213,6 +216,7 @@ namespace Shop
                 Enter(Beat.Ready);
                 if (fish.Star > 0) // a common slips away quietly
                 {
+                    ShowPanel("kecewa", 1.8f);
                     Sound.Play("snap");
                     Say(JettyMoment.LostRare);
                 }
@@ -229,6 +233,8 @@ namespace Shop
             isNew = Catches.Add(fish, size, cm, morph, Catches.Bait, arlo ? "arlo" : "satria", afk);
             moment = !afk && (isNew || fish.Star > 0); // a new or ★ fish has its moment; the rest only rise as a line
             Enter(Beat.Card);
+            if (fish.Star > 0) ShowPanel("takjub", 1.8f);
+            else if (isNew) ShowPanel("senang", 1.8f);
             ShowCatch(fish, size, cm, morph);
             var keeping = false;
             while (tau < (moment ? TagSeconds : RiseSeconds) && !Pressed)
@@ -307,9 +313,16 @@ namespace Shop
 
         void Enter(Beat beat) => (State, tau) = (beat, 0);
 
+        // One panel at a time, the new one replacing the old; none while Satria dozes.
+        void ShowPanel(string mood, float life)
+        {
+            if (!dozing) (Panel, panelAge, panelLife) = (mood, 0, life);
+        }
+
         void Update()
         {
             if (!Open) return;
+            if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
             Pose();
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
             var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
@@ -334,6 +347,7 @@ namespace Shop
             var s = shot;
             s.Clear();
             s.Tau = tau;
+            (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State is Beat.Card ? "cheer" : "fish";
             var q = Mathf.Floor(Time.time * 8) / 8;
             switch (State)
@@ -366,7 +380,7 @@ namespace Shop
                 case Beat.Bite:
                     s.Courier = tau < .28f ? "jump" : "idle";
                     s.Bend = 1;
-                    s.Excl = true;
+                    s.Excl = dozing; // awake, his startled face says it
                     if (tau < .25f) (s.Dip, s.Sag) = (3, 0);
                     else s.Under = Under(0);
                     break;

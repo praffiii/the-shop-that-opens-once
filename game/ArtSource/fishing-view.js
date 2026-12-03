@@ -1,5 +1,6 @@
 'use strict';
-/* Fishing part, the view: the three floats, the marks drawn over the scene ("!", heart, "z", sparks), the tackle
+/* Fishing part, the view: the three floats, the marks drawn over the scene ("!", heart, "z", sparks), Satria's comic
+   face panels, the tackle
    box's icons for each bait and rod, the journal, and fish/view.json: the light for each time of day and for rain,
    and each rod's colours. The scene itself (sky, coast, sea, the jetty, its reflections and everything on the water)
    is drawn by FishingScene at runtime from that light, as the mockup fishing-water.html draws it. Writes fish/ under
@@ -123,6 +124,98 @@
     return c;
   }
 
+  // Satria's face up close in a comic burst, 104 x 76, its tail's tip at (52, 72) on his cap: startled at a bite, glad at a
+  // new fish, amazed at a ★ catch, let down when one gets away. As the mockup fishing-reel draws it; no words.
+  const panel = (() => {
+    const WHITE = '#ffffff', lerp = (a, b, t) => a + (b - a) * t;
+    const R = (x, px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px | 0, py | 0, w, h); };
+    const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    function bres(x, x0, y0, x1, y1, col, thick = 1) {
+      let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, i = 0;
+      while (true) { R(x, x0, y0, thick, thick, typeof col === 'function' ? col(i++) : col); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    }
+    function disc(x, cx, cy, r, col) { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); R(x, cx - w, cy + dy, w * 2 + 1, 1, col); } }
+    function ell(x, cx, cy, rx, ry, col, maxY = 1e9) {
+      for (let dy = -ry; dy <= ry; dy++) { if (cy + dy > maxY) break; const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry)))); R(x, cx - w, cy + dy, w * 2 + 1, 1, col); }
+    }
+    function poly(x, pts, col) {
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+        const cuts = [];
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const [xi, yi] = pts[i], [xj, yj] = pts[j];
+          if ((yi > y + .5) !== (yj > y + .5)) cuts.push((xj - xi) * (y + .5 - yi) / (yj - yi) + xi);
+        }
+        cuts.sort((a, b) => a - b);
+        for (let k = 0; k + 1 < cuts.length; k += 2) { const a = Math.round(cuts[k]), b = Math.round(cuts[k + 1]); if (b > a) R(x, a, y, b - a, 1, col); }
+      }
+    }
+    const SPARK = [null, ['.w.', 'www', '.w.'], ['..w..', '..y..', 'wyWyw', '..y..', '..w..'], ['...w...', '...y...', '.......', 'wy.W.yw', '.......', '...y...', '...w...']];
+    function spark(x, cx, cy, f) { const s = SPARK[f]; if (!s) return; const o = (s.length - 1) / 2; s.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') R(x, cx - o + i, cy - o + j, 1, 1, ch === 'y' ? '#fff0a8' : WHITE); })); }
+    const STAR = ['...I...', '..IyI..', 'IIIyIII', 'IyyyyyI', '.IyyyI.', '.IyIyI.', 'II...II'];
+    const stamp = (x, rows, dx, dy, key) => rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') R(x, dx + i, dy + j, 1, 1, key[ch]); }));
+    const PW = 104, PH = 76, PCX = 52, PCY = 32;
+    const MOODS = {
+      kaget: { tone: ['#fff4c2', '#ffd86a'], spikes: 13, out: [34, 24], inn: [25, 19] },
+      senang: { tone: ['#fff1f4', '#ffc2d6'], spikes: 11, out: [33, 24], inn: [27, 20] },
+      takjub: { tone: ['#fff8d6', '#f7cf6a'], spikes: 15, out: [35, 25], inn: [25, 19] },
+      kecewa: { tone: ['#eef3fb', '#c3d2ee'], spikes: 8, out: [31, 23], inn: [29, 21] },
+    };
+    function burstPts(m, grow, seed) {
+      const n = m.spikes * 2;
+      return Array.from({ length: n }, (_, i) => {
+        const a = i / n * Math.PI * 2 - Math.PI / 2, out = i % 2 === 0, j = out ? .86 + hash(i * 3.1 + seed) * .26 : 1;
+        let [rx, ry] = out ? m.out : m.inn; rx *= j; ry *= j;
+        if (out && Math.abs(a - Math.PI / 2) < .3) ry += 7;   // the tail: one spike reaching down to his head
+        return [Math.round(PCX + Math.cos(a) * (rx + grow)), Math.round(PCY + Math.sin(a) * (ry + grow))];
+      });
+    }
+    function makePanel(mood) {
+      const m = MOODS[mood], [c, x] = canvas(PW, PH);
+      const seed = mood.length * 7;
+      poly(x, burstPts(m, 2, seed), INK);
+      const body = burstPts(m, 0, seed); poly(x, body, m.tone[0]);
+      body.forEach((p, i) => { if (i % 2 === 0 && i % 4 === 0) bres(x, PCX, PCY + 4, Math.round(lerp(PCX, p[0], .9)), Math.round(lerp(PCY + 4, p[1], .9)), m.tone[1]); });   // action lines
+      ell(x, PCX, PCY + 5, 19, 16, m.tone[1]);
+      const hx = PCX, hy = PCY + 6, A = ['#ffb08a', '#f27a4a', '#d9542e', '#a93a24', '#72261c'], CAPC = ['#c9f28c', '#86d964', '#4fb34f', '#34884a'];
+      // antennae, up in surprise, drooping when the fish got away
+      const droop = mood === 'kecewa';
+      for (const s of [-1, 1]) {
+        const bx = hx + s * 6, tx = hx + s * (droop ? 17 : 11), ty = droop ? hy - 13 : hy - 24;
+        bres(x, bx, hy - 14, tx, ty, INK); bres(x, bx + s, hy - 14, tx + s, ty, INK);
+        disc(x, tx, ty, 2, INK); disc(x, tx, ty, 1, A[2]); R(x, tx - (s > 0 ? 0 : 1), ty - 1, 1, 1, A[0]);
+      }
+      // the head
+      ell(x, hx, hy, 16, 14, INK); ell(x, hx, hy, 15, 13, A[2]); ell(x, hx - 1, hy - 1, 14, 12, A[1]); ell(x, hx - 6, hy - 6, 5, 3, A[0]);
+      // the green cap, its brim toward the sea
+      ell(x, hx, hy - 9, 16, 10, INK, hy - 7); ell(x, hx, hy - 9, 15, 9, CAPC[2], hy - 8); ell(x, hx - 4, hy - 12, 8, 4, CAPC[1], hy - 10); R(x, hx - 6, hy - 15, 3, 1, CAPC[0]);
+      R(x, hx - 2, hy - 16, 4, 3, '#fff1d2'); R(x, hx - 1, hy - 15, 2, 1, '#e6cfa0');
+      R(x, hx - 14, hy - 8, 34, 4, INK); R(x, hx - 13, hy - 7, 32, 2, CAPC[3]); R(x, hx - 13, hy - 7, 32, 1, CAPC[2]);
+      // the eyes
+      const E = [hx - 7, hx + 7], ey = hy + 1;
+      for (const e of E) {
+        if (mood === 'kaget') { ell(x, e, ey, 4, 5, INK); ell(x, e, ey, 3, 4, '#ffffff'); R(x, e, ey, 1, 2, INK); bres(x, e - 3, ey - 8, e + 2, ey - 9, INK); }
+        if (mood === 'senang') { bres(x, e - 3, ey + 2, e, ey - 1, INK); bres(x, e, ey - 1, e + 3, ey + 2, INK); bres(x, e - 3, ey + 3, e, ey, INK); bres(x, e, ey, e + 3, ey + 3, INK); }
+        if (mood === 'takjub') stamp(x, STAR, e - 3, ey - 3, { I: INK, y: '#ffd86a' });
+        if (mood === 'kecewa') { R(x, e - 3, ey, 7, 1, INK); R(x, e - 2, ey + 1, 5, 2, INK); R(x, e - 1, ey + 1, 1, 1, '#ffffff'); bres(x, e - 3, ey - 4 + (e < hx ? 2 : 0), e + 3, ey - 4 + (e < hx ? 0 : 2), INK); }
+      }
+      if (mood !== 'kaget' && mood !== 'kecewa') { R(x, hx - 13, ey + 4, 4, 2, '#ff8fa8'); R(x, hx + 10, ey + 4, 4, 2, '#ff8fa8'); }
+      // the mouth
+      const my = hy + 8;
+      if (mood === 'kaget') { ell(x, hx, my, 4, 4, INK); ell(x, hx, my, 3, 3, A[4]); R(x, hx - 1, my + 2, 3, 1, '#f2545b'); }
+      if (mood === 'senang') { for (let dy = 0; dy <= 4; dy++) { const w = Math.round(6 * Math.sqrt(1 - (dy / 5) ** 2)); R(x, hx - w, my - 2 + dy, w * 2 + 1, 1, INK); if (dy < 4 && w > 1) R(x, hx - w + 1, my - 2 + dy, w * 2 - 1, 1, dy < 1 ? '#ffffff' : dy > 2 ? '#f2545b' : A[4]); } }
+      if (mood === 'takjub') { ell(x, hx, my, 2, 3, INK); ell(x, hx, my, 1, 2, A[4]); }
+      if (mood === 'kecewa') { bres(x, hx - 4, my + 1, hx - 2, my, INK); bres(x, hx - 2, my, hx, my + 1, INK); bres(x, hx, my + 1, hx + 2, my, INK); bres(x, hx + 2, my, hx + 4, my + 1, INK); }
+      // what flies off him
+      if (mood === 'kaget') for (const [dx, dy] of [[-22, -4], [21, -7]]) { R(x, hx + dx, hy + dy, 2, 3, '#b3e6ff'); R(x, hx + dx, hy + dy - 1, 1, 1, '#b3e6ff'); R(x, hx + dx + 1, hy + dy + 3, 1, 1, '#5d8fd6'); }
+      if (mood === 'kecewa') { R(x, hx + 17, hy - 6, 3, 4, '#b3e6ff'); R(x, hx + 18, hy - 8, 1, 2, '#b3e6ff'); R(x, hx + 19, hy - 3, 1, 1, '#5d8fd6'); for (let i = 0; i < 3; i++) R(x, hx + 22 + i * 3, hy + 10, 2, 2, '#8f7a58'); }
+      if (mood === 'takjub') for (const [dx, dy] of [[-27, -10], [25, -12], [-28, 8], [27, 6]]) stamp(x, STAR, hx + dx - 3, hy + dy - 3, { I: INK, y: '#fff0b3' });
+      if (mood === 'senang') for (const [dx, dy, f] of [[-25, -8, 2], [24, -10, 1], [26, 8, 2]]) spark(x, hx + dx, hy + dy, f);
+      return c;
+    }
+    return makePanel;
+  })();
+
   const prev = PARTS.fishing;
   PARTS.fishing = () => {
     prev();
@@ -131,6 +224,7 @@
     for (const id in BAITS) png(`fish/tackle_${id}.png`, grid(BAITS[id]));
     for (const id in RODS) png(`fish/tackle_rod_${id}.png`, rodIcon(RODS[id]));
     png('fish/book.png', grid(BOOK));
+    for (const mood of ['kaget', 'senang', 'takjub', 'kecewa']) png(`fish/panel_${mood}.png`, panel(mood));
     json('fish/view.json', { light: LIGHT, rods: RODS });
   };
 })();
