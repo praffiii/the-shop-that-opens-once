@@ -63,5 +63,53 @@ namespace Shop.Tests
             }
             Assert.Less(Mathf.Abs(swing.Angle), .05f);
         }
+
+        [Test]
+        public void ASpringSettlesOnItsTarget()
+        {
+            var spring = new Spring();
+            spring.Step(6, 130, 11, .02f);
+            Assert.IsFalse(float.IsNaN(spring.Value));
+            for (var t = .02f; t < 3; t += .02f) spring.Step(6, 130, 11, .02f);
+            Assert.AreEqual(6, spring.Value, .05f);
+        }
+
+        [Test]
+        public void ArloCanLookShocked()
+        {
+            var shot = new Shot();
+            shot.Clear();
+            shot.Arlo = "shocked";
+            Assert.DoesNotThrow(() => new FishingScene().Draw(shot, FishLight.All["midday"], "bambu", "merahputih", .1f));
+        }
+
+        [Test]
+        public void ALeaningAntKeepsItsFeetAndTipsItsHead()
+        {
+            // the same frame three times: upright, leaning forward, and with Satria stepped well away (what is behind him)
+            Color32[] Draw(float lean, float step)
+            {
+                var shot = new Shot();
+                shot.Clear();
+                (shot.CourierLean, shot.CourierStep) = (lean, step);
+                var scene = new FishingScene();
+                scene.Draw(shot, FishLight.All["midday"], "bambu", "merahputih", .1f);
+                return scene.Texture.GetPixels32(); // top row first, as the scene paints it
+            }
+            var (upright, leaning, behind) = (Draw(0, 0), Draw(8, 0), Draw(0, 60));
+            const int W = FishingScene.W, X0 = FishingScene.CourierX - 24, X1 = FishingScene.CourierX + 24;
+            int? Left(Color32[] ant, int y)
+            {
+                for (var x = X0; x < X1; x++)
+                    if (!ant[y * W + x].Equals(behind[y * W + x])) return x;
+                return null;
+            }
+            var top = FishingScene.Feet - 40;
+            while (top < FishingScene.Feet && Left(upright, top) == null) top++;
+            Assert.Less(top, FishingScene.Feet, "Satria stepped away from where he stood");
+            Assert.That(Left(leaning, top) - Left(upright, top), Is.InRange(6, 8), "the head tips forward");
+            for (var x = X0; x < X1; x++)
+                Assert.AreEqual(upright[(FishingScene.Feet - 1) * W + x], leaning[(FishingScene.Feet - 1) * W + x], $"the feet stay at x {x}");
+        }
     }
 }

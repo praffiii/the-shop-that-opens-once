@@ -67,6 +67,9 @@ namespace Shop
         float leapLength, nextLeap, flopAt, nextFlop, flopWay;
         Vector2Int leapFrom;
         Vector2 leapBy;
+        // Satria's and Arlo's bodies on springs; whether the fish on the line is a ★ one, and whether the last got away
+        Spring lean, squash, step, arloLean;
+        bool rare, lost;
         string spoken;
         float typed;
         int lines;
@@ -121,6 +124,7 @@ namespace Shop
         {
             (arlo, rng) = (arloHere, random);
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
+            (lean, squash, step, arloLean, lost) = (default, new Spring { Value = 1 }, default, default, false);
             light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
             scene.Clear();
             shot.Land = Lands[1];
@@ -199,7 +203,7 @@ namespace Shop
             var fish = NextBite != null ? FishData.Get(NextBite) : FishTable.Bite(Catches.Bait, Game.Phase, Main.Raining, dozing, rng);
             NextBite = null;
             var (size, cm, morph) = FishTable.Roll(fish, rng);
-            (shot.Fish, shot.Size, shot.Morph) = (fish.Id, size, morph);
+            (shot.Fish, shot.Size, shot.Morph, rare, lost) = (fish.Id, size, morph, fish.Star > 0, false);
             Enter(Beat.Bite);
             ShowPanel("kaget", 1.4f);
             Sound.Play("bite");
@@ -219,6 +223,7 @@ namespace Shop
             {
                 scene.Ring(shot.Land);
                 Enter(Beat.Ready);
+                lost = true;
                 if (fish.Star > 0) // a common slips away quietly
                 {
                     ShowPanel("kecewa", 1.8f);
@@ -331,7 +336,14 @@ namespace Shop
             while (tau < seconds) await Step();
         }
 
-        void Enter(Beat beat) => (State, tau) = (beat, 0);
+        void Enter(Beat beat)
+        {
+            (State, tau) = (beat, 0);
+            if (dozing) return;
+            // jolts: stretched and thrown forward by the bite, and back by the heave out of the water
+            if (beat == Beat.Bite) (squash.Velocity, lean.Velocity) = (3, 70);
+            if (beat == Beat.Landing) (squash.Velocity, lean.Velocity) = (2.6f, -70);
+        }
 
         // One panel at a time, the new one replacing the old; none while Satria dozes.
         void ShowPanel(string mood, float life)
@@ -426,6 +438,49 @@ namespace Shop
                     break;
             }
             if (s.Held) s.Flop = Flop();
+            React(s);
+        }
+
+        // How Satria and Arlo carry themselves through each beat, as the mock's frame: Satria pitched forward and dragged
+        // toward the sea while the fish is free, digging in and leaning back while it is in the zone, heaving it out; Arlo
+        // startled by a ★ bite, egging him on through its fight and cheering it out. Every move overshoots a little on a spring.
+        void React(Shot s)
+        {
+            float t = Time.time, cl = 0, ct = 0, al = 0;
+            switch (State)
+            {
+                case Beat.Waiting when !dozing:
+                    cl = Mathf.Sin(t * 1.3f) * .6f;
+                    break;
+                case Beat.Bite when !dozing:
+                    (cl, ct) = (3, 2);
+                    if (rare && arlo) (s.Arlo, al) = ("shocked", -3);
+                    break;
+                case Beat.Fighting:
+                    var calm = Bar is not { InZone: false };
+                    ct = calm ? -2 : rare ? 5 : 3;
+                    cl = calm ? -3 - 1.6f * Mathf.Abs(Mathf.Sin(t * 9)) : 4 + Mathf.Sin(t * 31) * .9f;
+                    if (leapT != null) cl += 2;
+                    s.Strain = !calm;
+                    if (rare && arlo) (s.Arlo, al) = ("talk", Mathf.Sin(t * 7) * 1.5f);
+                    break;
+                case Beat.Landing when !dozing:
+                    (ct, cl) = (tau < .35f ? -6 : -1, tau < .4f ? -7 : -1);
+                    if (rare && arlo) s.Arlo = "cheer";
+                    break;
+                case Beat.Card:
+                    (cl, al) = (-1 + Mathf.Sin(t * 5) * .8f, Mathf.Sin(t * 8) * 1.3f);
+                    break;
+                case Beat.Ready when lost && tau < 1.2f: // it got away
+                    (s.Courier, cl) = ("tired", 3);
+                    break;
+            }
+            var dt = Time.deltaTime;
+            lean.Step(cl, 130, 11, dt);
+            squash.Step(1, 240, 12, dt);
+            step.Step(ct, 90, 12, dt);
+            arloLean.Step(al, 130, 11, dt);
+            (s.CourierLean, s.CourierSquash, s.CourierStep, s.ArloLean) = (lean.Value, squash.Value, step.Value, arlo ? arloLean.Value : 0);
         }
 
         // the fish under the water where it is on the bar: up the bar is toward the jetty

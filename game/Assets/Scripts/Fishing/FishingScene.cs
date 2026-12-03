@@ -8,6 +8,11 @@ namespace Shop
     {
         /// <summary>The courier's pose, and Arlo's (null when he is not on the jetty).</summary>
         public string Courier, Arlo;
+        /// <summary>How far each leans forward (px at the head; back is negative) and is squashed (1 none, under 1 flatter),
+        /// and how far Satria has staggered toward the sea (px).</summary>
+        public float CourierLean, CourierSquash, CourierStep, ArloLean;
+        /// <summary>Satria straining against a fish that is getting away: effort ticks at his head, sweat flicked off.</summary>
+        public bool Strain;
         /// <summary>The courier's frame when the beat picks it (the cast's wind-up and throw), else by the clock.</summary>
         public int? Frame;
         /// <summary>The rod's angle (radians, y down) when it is straight, or how far a fish bends it (0-1).</summary>
@@ -50,6 +55,7 @@ namespace Shop
         public void Clear()
         {
             (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
+            (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
         }
@@ -75,6 +81,7 @@ namespace Shop
         /// <summary>Where the held fish was last drawn, in scene px (top row first); the catch's tag hangs from it.</summary>
         public RectInt HeldAt { get; private set; }
 
+        static readonly Color32 Dust = Hex("#ece4d4");
         static readonly Color32 Ink = Hex("#2a1b22"), Pupil = Hex("#1b1016"), White = Hex("#ffffff"), LineColour = Hex("#fffaf0");
         static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#c9d6ff"), Smear = Hex("#ffd9a0");
         static readonly Color32 Pull = Hex("#ff8a7a"), Lamp = Hex("#ffd86a"), AntShadow = new(60, 50, 110, 255);
@@ -111,6 +118,9 @@ namespace Shop
         float flyNext, clock, lastPull;
         Vector2Int mouth; // where the line meets the fighting fish
         Swing swing; // the fish hanging from the line as it is lifted
+        // dust kicked off the boards and sweat flicked off Satria: where, how fast, how old, how long it lasts
+        readonly List<(Vector2 p, Vector2 v, float age, float life, bool sweat)> bits = new();
+        float lastStep, lastDust, lastSweat;
         readonly Dictionary<(Texture2D, RectInt), (Color32[] p, bool left)> sprites = new();
         readonly Vector3[] bloom = new Vector3[W / 4 * (H / 4)], bloomBlur = new Vector3[W / 4 * (H / 4)];
 
@@ -181,6 +191,7 @@ namespace Shop
 
             screen.Over(props);
             Dragonfly(t, dt);
+            Bits(s, t, dt);
 
             // over everything: the line, the float in flight, the fish in the air, the marks
             if (s.Flight is { } k1 && tip is { } t0)
@@ -259,8 +270,8 @@ namespace Shop
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
             if (s.RodDown) props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
-            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, ArloX, Feet);
-            var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX, Feet);
+            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, ArloX, Feet, s.ArloLean);
+            var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX + Pix.Round(s.CourierStep), Feet, s.CourierLean, s.CourierSquash);
             Vector2Int? tip = null;
             if (s.Smear != null)
                 foreach (var th in s.Smear) RodLine(hand, th, Smear, Smear);
@@ -282,8 +293,9 @@ namespace Shop
             return (hand, tip, held);
         }
 
-        // Draws an ant with its feet at (x, y) and returns where its hand is.
-        Vector2Int Ant(Pixmap to, string id, string pose, int? frame, float q, int x, int y)
+        // Draws an ant with its feet at (x, y) and returns where its hand is. Row by row, as the mock's charDraw: the body
+        // leans from the feet up (lean px at 34 rows up) and squashes or stretches over its feet.
+        Vector2Int Ant(Pixmap to, string id, string pose, int? frame, float q, int x, int y, float lean = 0, float squash = 1)
         {
             var info = Shop.Ant.Cast["chars"][id]["poses"][pose];
             var frames = (int)info["frames"];
@@ -294,9 +306,16 @@ namespace Shop
                 for (var dx = -w; dx <= w; dx++) to.Mix(x - 2 + dx, y + dy, AntShadow, .28f);
             }
             var sheet = Art.Texture("chars/" + id);
-            Blit(to, sheet, new RectInt(f * Cell, sheet.height - ((int)info["row"] + 1) * Cell, Cell, Cell), x - FeetX, y - FeetY);
-            var hand = info["hand"][f];
-            return new Vector2Int(x + (int)hand[0], y + (int)hand[1]);
+            var cellTop = sheet.height - (int)info["row"] * Cell - 1; // the cell's top row in the texture, which counts up
+            squash = Mathf.Clamp(squash, .78f, 1.22f);
+            for (var d = -Mathf.CeilToInt(FeetY * 1.22f); d < Cell - FeetY; d++)
+            {
+                var src = d >= 0 ? d : Pix.Round(d / squash);
+                if (FeetY + src < 0) continue;
+                Blit(to, sheet, new RectInt(f * Cell, cellTop - (FeetY + src), Cell, 1), x - FeetX + (d < 0 ? Pix.Round(lean * -src / 34f) : 0), y + d);
+            }
+            var (hx, hy) = ((int)info["hand"][f][0], (int)info["hand"][f][1]);
+            return new Vector2Int(x + hx + Pix.Round(lean * -hy / 34f), y + Pix.Round(hy * squash));
         }
 
         Vector2Int RodLine(Vector2Int hand, float theta, Color32 cane, Color32 node)
@@ -545,6 +564,50 @@ namespace Shop
                 var (x, y) = (Pix.Round(Mathf.Min(at.x, tail.x)), Pix.Round(Mathf.Min(at.y, tail.y)));
                 var spots = new[] { (x - 6, y + 3), (x + w / 2 + 4, y + 6), (x + 8, y - 6), (x + 4, y + w + 3) };
                 for (var i = 0; i < spots.Length; i++) Spark(spots[i].Item1, spots[i].Item2, new[] { 1, 2, 3, 2 }[((int)(q * 8) + i) % 4]);
+            }
+        }
+
+        // Dust where Satria's feet are dragged toward the sea, and while he strains, effort ticks and sweat flicked off.
+        void Bits(Shot s, float t, float dt)
+        {
+            var x = CourierX + Pix.Round(s.CourierStep);
+            if ((s.CourierStep - lastStep) / Mathf.Max(dt, 1e-3f) > 10 && Mathf.Floor(t * 14) != lastDust)
+            {
+                lastDust = Mathf.Floor(t * 14);
+                for (var i = 0; i < 2; i++)
+                    bits.Add((new Vector2(x - 2 + (Pix.Hash(t + i) - .5f) * 4, Feet - 1 - Pix.Hash(t * 2 + i) * 2), new Vector2(-10 - Pix.Hash(t * 3 + i) * 25, -6 - Pix.Hash(t * 5 + i) * 10), 0, .4f, false));
+            }
+            lastStep = s.CourierStep;
+            if (s.Strain)
+            {
+                if ((int)(t * 10) % 3 != 0)
+                {
+                    var (hx, hy) = (x + 10, Feet - 33);
+                    screen.Fill(hx, hy - 2, 1, 2, Ink);
+                    screen.Fill(hx + 2, hy + 1, 2, 1, Ink);
+                    screen.Put(hx + 1, hy - 4, Ink);
+                }
+                if (Mathf.Floor(t * 3) != lastSweat)
+                {
+                    lastSweat = Mathf.Floor(t * 3);
+                    bits.Add((new Vector2(x + 2, Feet - 32), new Vector2(-20 - Pix.Hash(t) * 30, -60), 0, 2, true));
+                }
+            }
+            for (var i = bits.Count - 1; i >= 0; i--)
+            {
+                var (p, v, age, life, sweat) = bits[i];
+                age += dt;
+                if (sweat) v.y += 300 * dt;
+                else v.x *= .92f;
+                p += v * dt;
+                if (age > life || sweat && p.y > Feet)
+                {
+                    bits.RemoveAt(i);
+                    continue;
+                }
+                bits[i] = (p, v, age, life, sweat);
+                if (sweat) screen.Put(Pix.Round(p.x), Pix.Round(p.y), Spray);
+                else screen.FillMix(Pix.Round(p.x), Pix.Round(p.y), age < .15f ? 2 : 1, 1, Dust, 1 - age / life);
             }
         }
 
