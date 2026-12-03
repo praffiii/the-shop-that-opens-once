@@ -674,8 +674,8 @@ namespace Shop
         }
 
         /// <summary>
-        /// Satria fishes at the end of the jetty till the player leaves: the camera eases toward the sea, a fade, the
-        /// fishing view to the fishing theme over the coast's sea, and a fade back. Arlo keeps him company when he is on
+        /// Satria fishes at the end of the jetty till the player leaves: the camera eases toward the sea as the jetty
+        /// dissolves into the fishing view, to the fishing theme over the coast's sea, and dissolves back. Arlo keeps him company when he is on
         /// the jetty (fishing, or sitting there at dusk). Nothing in it moves the story.
         /// </summary>
         public async Awaitable GoFishing()
@@ -684,13 +684,14 @@ namespace Shop
             try
             {
                 var arlo = Place.Who("arlo") is { Pose: "fish" or "sit" };
-                await LookAt(courier.Feet + new Vector2(0, SeaLook));
-                await Fade(true);
+                var glide = LookAt(courier.Feet + new Vector2(0, SeaLook));
                 Sound.Mood("fishing", false, "coast");
                 var session = Fishing.Show(arlo, new System.Random());
-                await Fade(false);
+                await Fishing.Dissolve(true); // the jetty dissolves into the close view of its end as the camera turns to the sea
+                await glide;
                 await session;
-                await Fade(true);
+                Sound.Mood(Place.Def.Music, Place.Def.Indoors);
+                await Fishing.Dissolve(false);
             }
             finally
             {
@@ -698,7 +699,6 @@ namespace Shop
                 if (!destroyCancellationToken.IsCancellationRequested) // not when the game itself is closing
                 {
                     Sound.Mood(Place.Def.Music, Place.Def.Indoors);
-                    await Fade(false);
                     await LookAt(null);
                     Release();
                 }

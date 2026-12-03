@@ -29,6 +29,7 @@ namespace Shop
         static readonly Vector2 WaitRange = new(4, 14), PullRange = new(1.2f, 2.4f);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         static readonly Vector2Int[] Lands = { new(122, 89), new(132, 88), new(142, 87) };
+        const float DissolveSeconds = .8f;
         const float CardWidth = 176, BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
         static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
@@ -48,6 +49,7 @@ namespace Shop
         FishingScene scene;
         readonly Shot shot = new();
         Image shade, card, cardFish, bubble;
+        CanvasGroup group;
         RawImage picture;
         Text cardName, cardSize, cardNew, words;
         RectTransform keys, cast, leave;
@@ -68,6 +70,7 @@ namespace Shop
         public static FishingView Create(Transform parent)
         {
             var v = Look.Node("Fishing", parent).gameObject.AddComponent<FishingView>();
+            v.group = v.gameObject.AddComponent<CanvasGroup>();
             v.scene = new FishingScene();
             v.shade = Look.Block("shade", v.transform, default, Look.Ink);
             v.picture = Look.Node("scene", v.transform).gameObject.AddComponent<RawImage>();
@@ -104,8 +107,20 @@ namespace Shop
             card.gameObject.SetActive(false);
             bubble.gameObject.SetActive(false);
             Enter(Beat.Ready);
+            group.alpha = 0;
             gameObject.SetActive(true);
             while (await Cast()) { }
+        }
+
+        /// <summary>Fades the view in over the jetty it looks out from (or back out to it), easing at both ends.</summary>
+        public async Awaitable Dissolve(bool into)
+        {
+            for (var t = 0f; t < DissolveSeconds; t += Time.deltaTime)
+            {
+                group.alpha = Mathf.SmoothStep(0f, 1f, into ? t / DissolveSeconds : 1 - t / DissolveSeconds);
+                await Main.Frame();
+            }
+            group.alpha = into ? 1 : 0;
         }
 
         public void Close() => gameObject.SetActive(false);

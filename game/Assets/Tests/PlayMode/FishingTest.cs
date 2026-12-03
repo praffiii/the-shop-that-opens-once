@@ -61,6 +61,36 @@ namespace Shop.Tests
             }
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheJettyDissolvesIntoTheView() => Run(async main =>
+        {
+            var curtain = main.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Curtain");
+            var view = main.Fishing.GetComponent<CanvasGroup>();
+            var (covered, rising, falling, watching, last) = (false, 0, 0, true, 0f);
+            async Awaitable Watch()
+            {
+                while (watching)
+                {
+                    covered |= curtain.gameObject.activeSelf;
+                    var alpha = view ? view.alpha : 0f;
+                    if (main.Fishing.Open && alpha is > 0f and < 1f)
+                        if (alpha > last) rising++;
+                        else if (alpha < last) falling++;
+                    last = alpha;
+                    await Awaitable.NextFrameAsync();
+                }
+            }
+            _ = Watch();
+            await Open(main);
+            await Press(Key.Escape);
+            await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+            watching = false;
+
+            Assert.IsFalse(covered, "No cream curtain between the jetty and the view");
+            Assert.Greater(rising, 1, "The view fades in over the jetty");
+            Assert.Greater(falling, 1, "The view fades out over the jetty");
+        });
+
         /// <summary>At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
         internal static IEnumerator Run(Func<Main, Awaitable> test)
         {
