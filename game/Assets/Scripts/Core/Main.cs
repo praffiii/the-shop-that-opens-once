@@ -383,7 +383,7 @@ namespace Shop
         {
             var options = new List<string> { "Begin" };
             if (saved > 0 && saved != Game.PostGame && Chapters.ContainsKey(saved)) options.Add("Continue");
-            if (ended) options.Add(BackToBellwood);
+            if (ended && saved >= Game.Epilogue) options.Add(BackToBellwood); // not over a newer playthrough
             options.Add("Settings");
             if (Application.platform != RuntimePlatform.WebGLPlayer) options.Add("Quit");
             if (editor) options.Add(SystemsTest); // the run through every system, for the tests

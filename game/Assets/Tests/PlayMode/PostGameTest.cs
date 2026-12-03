@@ -19,6 +19,11 @@ namespace Shop.Tests
             var atPostGame = Main.TitleOptions(Game.PostGame, ended: true, editor: false);
             CollectionAssert.Contains(atPostGame, Main.BackToBellwood);
             CollectionAssert.DoesNotContain(atPostGame, "Continue"); // the same place twice would be confusing
+
+            // a finished player who began again: Back to Bellwood would save over that playthrough
+            var again = Main.TitleOptions(3, ended: true, editor: false);
+            CollectionAssert.DoesNotContain(again, Main.BackToBellwood);
+            CollectionAssert.Contains(again, "Continue");
         }
 
         [Test]
@@ -56,6 +61,11 @@ namespace Shop.Tests
             Game.Phase = Phase.Dusk;
             await main.Go("coast", "from_square");
             Assert.IsNotNull(main.Place.Who("arlo"));
+            await main.Go("grove", "from_station");
+            Assert.IsFalse(main.Place.World.Shows("shop"), "The shop stays gone");
+            Assert.IsTrue(main.Place.World.Shows("shop_gone"));
+            await main.Go("east", "from_square");
+            Assert.IsTrue(main.Place.World.Shows("post_board"), "Satria's board stays up");
         });
 
         static IEnumerator Run(Func<Main, Awaitable> test)
