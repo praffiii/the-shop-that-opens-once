@@ -17,6 +17,8 @@ namespace Shop
         static readonly Color32 HookSteel = Hex("#e8f2ff"), HookShade = Hex("#c9d6ff"), Worm = Hex("#ff9fd0"), WormDark = Hex("#e07aa8");
         static readonly Color32 PoolLit = Hex("#ffe6a8"), PoolMid = Hex("#f2c98a"), PoolEdge = Hex("#c9a27a"), Star = Hex("#fffbe6"), StarBlue = Hex("#c2cdf5");
         readonly Dictionary<Color32[], Color32[]> mirrored = new();
+        /// <summary>The two streams of bubbles off the bed: where (x) and their phase (s).</summary>
+        static readonly (int x, float phase)[] BubbleStreams = { (70, 0f), (262, 1.1f) };
 
         /// <summary>The biting fish's mouth from its sprite's centre when it faces right: the head end, at half height.</summary>
         public Vector2 Mouth(Shot s)
@@ -112,7 +114,7 @@ namespace Shop
                 var y = H - (t * (3 + Pix.Hash(i) * 3) + Pix.Hash(i + 3) * 140) % 130 - 12;
                 if (y > S + 4) screen.Put(Pix.Round(Pix.Hash(i + 7) * W + Mathf.Sin(t * .8f + i) * 3), Pix.Round(y), light.Hi);
             }
-            foreach (var (bx, ph) in new[] { (70, 0f), (262, 1.1f) })
+            foreach (var (bx, ph) in BubbleStreams)
             {
                 var k = (t + ph) % 2.6f / 2.6f;
                 int y = Pix.Round(Bed(bx) - 4 - k * 104), x = bx + Pix.Round(Mathf.Sin(k * 9) * 1.5f);

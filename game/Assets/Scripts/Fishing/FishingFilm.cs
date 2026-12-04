@@ -182,12 +182,20 @@ namespace Shop
             return new Take(new Vector2(p.x, p.y) + Drift(), Mathf.Min(p.z, MaxZoom), focus, false);
         }
 
+        // a tilt up of 18 px to the sun or moon; a body high in the sky ends at the picture's top edge instead, so the
+        // tilt (and the handheld drift) is never clamped away
         static (Vector3, Vector3, float) Sky(in Cue cue)
         {
-            if (cue.Light == "dusk") return (new(250, 74, 2), new(250, 56, 2), 62);
-            if (cue.Light == "night") return (new(246, 52, 2), new(246, 34, 2), 22);
+            const float Top = FishingScene.H / (2 * MaxZoom) + 1;
             var body = cue.Sun ?? cue.Moon ?? new Vector2Int(160, 40);
-            return (new(body.x - 10, body.y + 18, 2), new(body.x - 10, body.y, 2), body.y);
+            var (end, focus) = cue.Light switch
+            {
+                "dusk" => (new Vector2(250, 56), 62f),
+                "night" => (new Vector2(246, 34), 22f),
+                _ => (new Vector2(body.x - 10, body.y), (float)body.y),
+            };
+            end.y = Mathf.Max(end.y, Top);
+            return (new(end.x, end.y + 18, 2), new(end.x, end.y, 2), focus);
         }
 
         // under the water: wide while the fish comes in, then close on the bait, leaning toward the fish once it strikes
