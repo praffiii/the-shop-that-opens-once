@@ -123,6 +123,8 @@ namespace Shop
         static readonly float[][] Waves = { new[] { 4.6f, 0, -1.4f, .5f, .9f }, new[] { 7.5f, 1.6f, -2.1f, .3f, 0 }, new[] { 11, -2.3f, 2.8f, .14f, 0 } };
 
         public readonly Texture2D Texture;
+        /// <summary>The AFK film's blurred copy of the finished frame, under its focus band (filled only when asked for).</summary>
+        public readonly Texture2D Soft;
         readonly Pixmap screen = new(W, H), props = new(W, H);
         readonly Color32[] skyRows = new Color32[W * Horizon];
         readonly Dictionary<Texture2D, Color32[]> pixels = new();
@@ -141,15 +143,28 @@ namespace Shop
         float lastStep, lastDust, lastSweat;
         readonly Dictionary<(Texture2D, RectInt), (Color32[] p, bool left)> sprites = new();
         readonly Vector3[] bloom = new Vector3[W / 4 * (H / 4)], bloomBlur = new Vector3[W / 4 * (H / 4)];
+        readonly Color32[] blurred = new Color32[W * H], softAcross = new Color32[W * H];
+        readonly float[] glowR = new float[W / 4 * (H / 4)], glowG = new float[W / 4 * (H / 4)], glowB = new float[W / 4 * (H / 4)], contrast = new float[256];
+        readonly float[] rowR = new float[W / 4], rowG = new float[W / 4], rowB = new float[W / 4];
+        float contrastFor = -1;
+        // each screen column's two quarter-size neighbours and the weight between them, for the film's glow
+        static readonly int[] QuarterX0 = new int[W], QuarterX1 = new int[W];
+        static readonly float[] QuarterKx = new float[W];
 
         static FishingScene()
         {
             for (var x = JettyEnd - 6; x > -10; x -= 22) Posts.Add(x);
+            for (var x = 0; x < W; x++)
+            {
+                var fx = Mathf.Clamp((x + .5f) / 4 - .5f, 0, W / 4 - 1);
+                (QuarterX0[x], QuarterX1[x], QuarterKx[x]) = ((int)fx, Mathf.Min(W / 4 - 1, (int)fx + 1), fx - (int)fx);
+            }
         }
 
         public FishingScene()
         {
             Texture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            Soft = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             for (var i = 0; i < drops.Length; i++) drops[i] = (Pix.Hash(i) * W, Pix.Hash(i + 9) * H, 150 + Pix.Hash(i + 4) * 60, LandAt(i + 2));
             for (var i = 0; i < striders.Length; i++) striders[i] = (40 + i * 90, 0, i * .7f, 160 + i * 6);
         }
@@ -167,8 +182,12 @@ namespace Shop
             glows.Clear();
         }
 
-        /// <summary>Draws a frame; <paramref name="dt"/> moves the scene's own clock on (sped up with the view's).</summary>
-        public void Draw(Shot s, FishLight light, string rod, string floatId, float dt)
+        /// <summary>
+        /// Draws a frame; <paramref name="dt"/> moves the scene's own clock on (sped up with the view's).
+        /// <paramref name="film"/> (0-1) is how far the AFK film has come in, which grades the frame, and
+        /// <paramref name="soft"/> the blur radius of <see cref="Soft"/> in px (0 leaves it as it was).
+        /// </summary>
+        public void Draw(Shot s, FishLight light, string rod, string floatId, float dt, float film = 0, float soft = 0)
         {
             clock += dt;
             var t = clock;
@@ -178,12 +197,14 @@ namespace Shop
             if (s.Below is { } below) DrawUnder(s, light, floatId, below, t);
             else Surface(s, light, rod, floatId, dt, t, q, fr);
             Bloom(light);
+            Grade(film);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
             if (s.Wave is { } wave) Wave(wave, s.WaveBack);
 
             Texture.SetPixels32(screen.P);
             Texture.Apply(false);
+            if (soft > 0) Blur(Mathf.Max(1, Mathf.CeilToInt(soft)));
         }
 
         // the jetty above the water: sky, sea, the props, the float and the fish, the line and the marks
@@ -1037,30 +1058,143 @@ namespace Shop
                         }
                     bloom[by * BW + bx] = sum / (Q * Q * 255f);
                 }
-            for (var by = 0; by < BH; by++) // a small blur across, then down
-                for (var bx = 0; bx < BW; bx++)
-                    bloomBlur[by * BW + bx] = (bloom[by * BW + Mathf.Max(0, bx - 1)] + 2 * bloom[by * BW + bx] + bloom[by * BW + Mathf.Min(BW - 1, bx + 1)]) / 4;
-            for (var by = 0; by < BH; by++)
-                for (var bx = 0; bx < BW; bx++)
-                    bloom[by * BW + bx] = (bloomBlur[Mathf.Max(0, by - 1) * BW + bx] + 2 * bloomBlur[by * BW + bx] + bloomBlur[Mathf.Min(BH - 1, by + 1) * BW + bx]) / 4;
+            BlurQuarter();
             var strength = L.Glow ? .5f : .3f;
             for (var y = 0; y < H; y++)
             {
-                var fy = Mathf.Clamp((y + .5f) / Q - .5f, 0, BH - 1);
-                int y0 = (int)fy, y1 = Mathf.Min(BH - 1, y0 + 1);
-                var ky = fy - y0;
                 for (var x = 0; x < W; x++)
                 {
-                    var fx = Mathf.Clamp((x + .5f) / Q - .5f, 0, BW - 1);
-                    int x0 = (int)fx, x1 = Mathf.Min(BW - 1, x0 + 1);
-                    var kx = fx - x0;
-                    var b = Vector3.Lerp(Vector3.Lerp(bloom[y0 * BW + x0], bloom[y0 * BW + x1], kx), Vector3.Lerp(bloom[y1 * BW + x0], bloom[y1 * BW + x1], kx), ky) * strength;
+                    var b = Quarter(x, y) * strength;
                     if (b.x + b.y + b.z < .004f) continue;
                     var i = y * W + x;
                     var p = screen.P[i];
                     screen.P[i] = new Color32((byte)(255 - (255 - p.r) * (1 - b.x)), (byte)(255 - (255 - p.g) * (1 - b.y)), (byte)(255 - (255 - p.b) * (1 - b.z)), 255); // screen blending
                 }
             }
+        }
+
+        // the quarter-size buffer blurred a little across, then down
+        void BlurQuarter()
+        {
+            const int BW = W / 4, BH = H / 4;
+            for (var by = 0; by < BH; by++)
+                for (var bx = 0; bx < BW; bx++)
+                    bloomBlur[by * BW + bx] = (bloom[by * BW + Mathf.Max(0, bx - 1)] + 2 * bloom[by * BW + bx] + bloom[by * BW + Mathf.Min(BW - 1, bx + 1)]) / 4;
+            for (var by = 0; by < BH; by++)
+                for (var bx = 0; bx < BW; bx++)
+                    bloom[by * BW + bx] = (bloomBlur[Mathf.Max(0, by - 1) * BW + bx] + 2 * bloomBlur[by * BW + bx] + bloomBlur[Mathf.Min(BH - 1, by + 1) * BW + bx]) / 4;
+        }
+
+        // the quarter-size buffer at a screen pixel, bilinear
+        Vector3 Quarter(int x, int y)
+        {
+            const int Q = 4, BW = W / Q, BH = H / Q;
+            var fy = Mathf.Clamp((y + .5f) / Q - .5f, 0, BH - 1);
+            int y0 = (int)fy, y1 = Mathf.Min(BH - 1, y0 + 1);
+            var fx = Mathf.Clamp((x + .5f) / Q - .5f, 0, BW - 1);
+            int x0 = (int)fx, x1 = Mathf.Min(BW - 1, x0 + 1);
+            float kx = fx - x0, ky = fy - y0;
+            return Vector3.Lerp(Vector3.Lerp(bloom[y0 * BW + x0], bloom[y0 * BW + x1], kx), Vector3.Lerp(bloom[y1 * BW + x0], bloom[y1 * BW + x1], kx), ky);
+        }
+
+        // The AFK film's look, as the round 2 mock grades it: a little more contrast and colour, and a soft glow of the
+        // whole frame screened over it. Only inside the film (ART.md's exception for it in GAME-CONTEXT.md). Plain
+        // floats and tables, as this runs on every pixel of every frame of the film.
+        void Grade(float film)
+        {
+            if (film <= 0) return;
+            const int Q = 4, BW = W / Q, BH = H / Q;
+            for (var by = 0; by < BH; by++) // the glow: the whole frame, averaged and blurred
+                for (var bx = 0; bx < BW; bx++)
+                {
+                    int r = 0, g = 0, b = 0;
+                    for (var j = 0; j < Q; j++)
+                        for (var i = 0; i < Q; i++)
+                        {
+                            var p = screen.P[(by * Q + j) * W + bx * Q + i];
+                            (r, g, b) = (r + p.r, g + p.g, b + p.b);
+                        }
+                    bloom[by * BW + bx] = new Vector3(r, g, b) / (Q * Q * 255f);
+                }
+            BlurQuarter();
+            float glow = .22f * film, saturate = 1 + .12f * film;
+            for (var i = 0; i < bloom.Length; i++)
+            {
+                var v = bloom[i] * 1.1f;
+                (glowR[i], glowG[i], glowB[i]) = (Mathf.Min(v.x, 1) * glow, Mathf.Min(v.y, 1) * glow, Mathf.Min(v.z, 1) * glow);
+            }
+            if (film != contrastFor)
+            {
+                contrastFor = film;
+                for (var i = 0; i < 256; i++) contrast[i] = (i / 255f - .5f) * (1 + .08f * film) + .5f;
+            }
+            for (var y = 0; y < H; y++)
+            {
+                var fy = Mathf.Clamp((y + .5f) / Q - .5f, 0, BH - 1);
+                int r0 = (int)fy * BW, r1 = Mathf.Min(BH - 1, (int)fy + 1) * BW;
+                float ky = fy - (int)fy, jy = 1 - ky;
+                for (var bx = 0; bx < BW; bx++) // the glow's row, between its two quarter rows
+                    (rowR[bx], rowG[bx], rowB[bx]) = (glowR[r0 + bx] * jy + glowR[r1 + bx] * ky, glowG[r0 + bx] * jy + glowG[r1 + bx] * ky, glowB[r0 + bx] * jy + glowB[r1 + bx] * ky);
+                for (var x = 0; x < W; x++)
+                {
+                    int x0 = QuarterX0[x], x1 = QuarterX1[x];
+                    float kx = QuarterKx[x], jx = 1 - kx;
+                    float gr = rowR[x0] * jx + rowR[x1] * kx, gg = rowG[x0] * jx + rowG[x1] * kx, gb = rowB[x0] * jx + rowB[x1] * kx;
+                    var at = y * W + x;
+                    var p = screen.P[at];
+                    float r = contrast[p.r], g = contrast[p.g], b = contrast[p.b];
+                    var l = .2126f * r + .7152f * g + .0722f * b;
+                    r = l + (r - l) * saturate;
+                    g = l + (g - l) * saturate;
+                    b = l + (b - l) * saturate;
+                    r = r < 0 ? 0 : r > 1 ? 1 : r;
+                    g = g < 0 ? 0 : g > 1 ? 1 : g;
+                    b = b < 0 ? 0 : b > 1 ? 1 : b;
+                    screen.P[at] = new Color32((byte)((r + gr * (1 - r)) * 255 + .5f), (byte)((g + gg * (1 - g)) * 255 + .5f), (byte)((b + gb * (1 - b)) * 255 + .5f), 255);
+                }
+            }
+        }
+
+        // Soft: the finished frame through a box blur of radius r, across then down, with running sums
+        void Blur(int r)
+        {
+            var src = screen.P;
+            var n = 2 * r + 1;
+            var inv = (1 << 16) / n + 1; // divides a sum by n, as a multiply and a shift
+            for (var y = 0; y < H; y++)
+            {
+                int sr = 0, sg = 0, sb = 0, row = y * W;
+                for (var k = -r; k <= r; k++)
+                {
+                    var p = src[row + (k < 0 ? 0 : k)];
+                    (sr, sg, sb) = (sr + p.r, sg + p.g, sb + p.b);
+                }
+                for (var x = 0; x < W; x++)
+                {
+                    softAcross[row + x] = new Color32((byte)(sr * inv >> 16), (byte)(sg * inv >> 16), (byte)(sb * inv >> 16), 255);
+                    int ai = x + r + 1, di = x - r;
+                    Color32 add = src[row + (ai < W ? ai : W - 1)], drop = src[row + (di > 0 ? di : 0)];
+                    (sr, sg, sb) = (sr + add.r - drop.r, sg + add.g - drop.g, sb + add.b - drop.b);
+                }
+            }
+            for (var x = 0; x < W; x++)
+            {
+                int sr = 0, sg = 0, sb = 0;
+                for (var k = -r; k <= r; k++)
+                {
+                    var p = softAcross[(k < 0 ? 0 : k) * W + x];
+                    (sr, sg, sb) = (sr + p.r, sg + p.g, sb + p.b);
+                }
+                for (var y = 0; y < H; y++)
+                {
+                    blurred[y * W + x] = new Color32((byte)(sr * inv >> 16), (byte)(sg * inv >> 16), (byte)(sb * inv >> 16), 255);
+                    int ai = y + r + 1, di = y - r;
+                    Color32 add = softAcross[(ai < H ? ai : H - 1) * W + x], drop = softAcross[(di > 0 ? di : 0) * W + x];
+                    (sr, sg, sb) = (sr + add.r - drop.r, sg + add.g - drop.g, sb + add.b - drop.b);
+                }
+            }
+            Soft.SetPixels32(blurred);
+            Soft.Apply(false);
         }
 
         void Mark(string name, int x, int y) => Blit(screen, Art.Texture("fish/" + name), x, y);
