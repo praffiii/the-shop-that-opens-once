@@ -324,6 +324,20 @@ namespace Shop.Tests
             Assert.Less(tops["rain_night"], tops["rain"], "A wet night is darker than a wet day");
         }
 
+        [Test]
+        public void EachLightHasItsUnderwater()
+        {
+            foreach (var (id, l) in FishLight.All)
+            {
+                Assert.IsNotNull(l.Under, id);
+                Assert.AreEqual((5, 4, 3, 3, 3), (l.Under.Deep.Length, l.Under.Sand.Length, l.Under.Weed.Length, l.Under.Wood.Length, l.Under.Wet.Length), id);
+                Assert.GreaterOrEqual(l.Under.Rays.Length, 1, id);
+                Assert.IsTrue(l.Under.Rays.All(r => r.Length == 3), id);
+            }
+            Assert.AreEqual((Color32)Art.Color("#8aa2f0"), FishLight.All["dusk"].Under.Deep[0]);
+            Assert.AreEqual((Color32)Art.Color("#262f66"), FishLight.All["night"].Under.Deep[4]);
+        }
+
         /// <summary>At dusk on the coast in the post-game, with an empty journal, seeded dice and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
         internal static IEnumerator Run(Func<Main, Awaitable> test)
         {

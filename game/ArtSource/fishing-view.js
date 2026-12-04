@@ -40,7 +40,9 @@
   // window: Theo's studio lit. land: the coast (rock, its dark, the grass, the trees, the edge the light catches, Theo's
   // wall), side: 1 when the light comes from the right. cloud: lit, middle, shade. cumulus: [seed, w, h, y, speed];
   // streaks: [y, x, length]; deck: the overcast's layers, highest last, [edge row, colour]; curtains: rain far out at
-  // sea, [x, width].
+  // sea, [x, width]. under: the underwater shot of the AFK film: deep, the water's depth steps from the surface down
+  // (the sea's own steps, then lo); sand, lit edge first; weed, tip first; wood, the posts above the water; wet, below
+  // it; shell, the mussels; glint, the light caught under the surface; rays, the light's shafts [x, width, length].
   const LIGHT = {
     morning: {
       sky: ['#9fc4ec', '#b4d2f0', '#c9def2', '#dfe6ef', '#f6e6d8', '#ffeccf'], sea: ['#d6e6f4', '#a9c8ee', '#93b6e6', '#7fa3dc', '#6d8fcc'],
@@ -48,6 +50,9 @@
       stars: false, glow: false, lamp: false, beam: false, window: false, rain: false,
       land: { rock: '#9aaec8', dark: '#7c90ae', top: '#a4c89a', tree: '#64967e', rim: '#fff0dc', wall: '#e8d8c0', side: 1 },
       cloud: ['#fff8ee', '#eef4fc', '#c4d4ea'], cumulus: [[5, 54, 16, 10, 1.6], [8, 34, 12, 40, 2.6], [9, 40, 13, 22, 2.0]], streaks: [[60, 60, 50], [64, 250, 40]], cirrus: true,
+      under: { deep: ['#a9c8ee', '#93b6e6', '#7fa3dc', '#6d8fcc', '#56709e'], sand: ['#e6d2c0', '#c8b8b4', '#a8a0aa', '#8a8aa0'],
+        weed: ['#9adcb0', '#5fb494', '#3f8a80'], wood: ['#f2e4cc', '#d4c0a0', '#a89278'], wet: ['#a8a8c4', '#8a8aac', '#6c7094'],
+        shell: '#3e3a5e', glint: '#fffdf2', rays: [[150, 9, 96], [196, 8, 108], [244, 10, 100], [96, 5, 56]] },
     },
     midday: {
       sky: ['#7fb6ea', '#8fc0ee', '#a1caf0', '#b5d5f2', '#cae1f4', '#def0f6'], sea: ['#cfeef4', '#8ccbe6', '#6fb6dc', '#5aa2d2', '#4a8ec4'],
@@ -56,6 +61,9 @@
       land: { rock: '#97aab2', dark: '#748a93', top: '#8cc47e', tree: '#4e9670', rim: '#f2faff', wall: '#e8d8c0', side: 1 },
       cloud: ['#ffffff', '#eef6fc', '#c2d6ea'], cumulus: [[5, 58, 18, 8, 2.0], [6, 46, 15, 30, 2.8], [7, 66, 20, 0, 1.4], [8, 34, 12, 44, 3.4], [9, 40, 13, 18, 2.2]],
       streaks: [[62, 40, 50], [66, 200, 40]], cirrus: true,
+      under: { deep: ['#8ccbe6', '#6fb6dc', '#5aa2d2', '#4a8ec4', '#3f78b0'], sand: ['#f0e2b8', '#cfcfb0', '#a8bcae', '#88a6aa'],
+        weed: ['#a6e6a0', '#62bc88', '#3a907a'], wood: ['#fff0d4', '#dcc8a4', '#b09a7a'], wet: ['#9ab8c8', '#7898b0', '#5a7a98'],
+        shell: '#2e4a66', glint: '#ffffff', rays: [[170, 10, 110], [214, 9, 120], [262, 11, 112], [118, 6, 64]] },
     },
     dusk: {
       sky: ['#8f8ad6', '#b893d6', '#e79ab5', '#ffb3a0', '#ffd3a8', '#fff0cf'], sea: ['#c3a9e0', '#8aa2f0', '#7590e4', '#6a7fd6', '#5a6cc4'],
@@ -64,6 +72,9 @@
       land: { rock: '#a088bf', dark: '#826ca6', top: '#c7a0d2', tree: '#705c9c', rim: '#ffcdb4', wall: '#e8d8c0', side: 1 },
       cloud: ['#fff2dc', '#ffd3e0', '#d996bc'], cumulus: [[1, 62, 16, 10, 1.6], [2, 44, 13, 26, 2.4], [3, 70, 18, 2, 1.1], [4, 38, 11, 40, 3.0]],
       streaks: [[60, 210, 80], [64, 240, 60], [52, 20, 70], [57, 120, 50], [66, 160, 40]], cirrus: true,
+      under: { deep: ['#8aa2f0', '#7590e4', '#6a7fd6', '#5a6cc4', '#4b57a6'], sand: ['#d9b3c8', '#b996b8', '#9a7fa8', '#7e6a96'],
+        weed: ['#7fd1b0', '#4fae94', '#2f8277'], wood: ['#e8dcc8', '#cbb99c', '#a08a70'], wet: ['#b49ac0', '#8f7aa8', '#6f5f8c'],
+        shell: '#3d2a4e', glint: '#fff6c8', rays: [[196, 9, 90], [236, 7, 104], [282, 10, 96], [120, 5, 50]] },
     },
     night: {
       sky: ['#2f3a78', '#3a4585', '#46519a', '#5060b0', '#6a7fd6', '#8a95dc'], sea: ['#7884d0', '#5060b0', '#45539e', '#3a4585', '#2f3a78'],
@@ -71,6 +82,9 @@
       stars: true, glow: true, lamp: true, beam: true, window: true, rain: false,
       land: { rock: '#34407a', dark: '#2a346c', top: '#3e4c86', tree: '#262f64', rim: '#6070c0', wall: '#8a86b0', side: 1 },
       cloud: ['#a8b2ec', '#5868b4', '#3e4a8e'], cumulus: [[10, 56, 14, 34, .9], [11, 40, 11, 46, 1.5]], streaks: [[60, 140, 70], [65, 30, 50]], cirrus: false,
+      under: { deep: ['#5060b0', '#45539e', '#3a4585', '#2f3a78', '#262f66'], sand: ['#8a95dc', '#6f7bc4', '#5a64aa', '#4a5292'],
+        weed: ['#5fa8a8', '#3f8590', '#2b6274'], wood: ['#b8b8d8', '#9a9ac4', '#7a7aa8'], wet: ['#7884c0', '#5d679f', '#47507f'],
+        shell: '#1f2350', glint: '#fffbe6', rays: [[230, 7, 96], [286, 5, 76]] },
     },
     rain: {
       sky: ['#7d86a8', '#8790b0', '#939bb8', '#a0a7c0', '#adb3c8', '#bbc0d0'], sea: ['#aab1c6', '#8a94b4', '#7a84a6', '#6c7698', '#5e688a'],
@@ -79,6 +93,9 @@
       land: { rock: '#78829c', dark: '#666f8a', top: '#829092', tree: '#5e6e7c', rim: '#949eb6', wall: '#e8d8c0', side: 0 },
       cloud: ['#aab0c6', '#8e95b0', '#6e7592'], cumulus: [], streaks: [[58, 60, 90], [63, 200, 80], [67, 120, 60]], cirrus: false,
       deck: [[38, '#b4bace'], [28, '#9aa1ba'], [18, '#838aa6'], [9, '#6e7592']], curtains: [[30, 46], [168, 38], [262, 52]],
+      under: { deep: ['#8a94b4', '#7a84a6', '#6c7698', '#5e688a', '#4a5376'], sand: ['#b4b6c4', '#9a9eb2', '#848aa0', '#70778e'],
+        weed: ['#8ab8a4', '#68968a', '#4e7676'], wood: ['#c8c6cc', '#a8a6b0', '#88889a'], wet: ['#9a9cb4', '#7e819c', '#646a86'],
+        shell: '#3a3e58', glint: '#e6eaf4', rays: [[200, 8, 70]] },
     },
     rain_night: {
       sky: ['#2e3458', '#353c62', '#3d446c', '#464e76', '#505880', '#5a628a'], sea: ['#5a628a', '#454d78', '#3b4370', '#333a66', '#2b325c'],
@@ -87,6 +104,9 @@
       land: { rock: '#3a4068', dark: '#30365c', top: '#40486e', tree: '#2c3256', rim: '#4a5280', wall: '#7a7898', side: 0 },
       cloud: ['#4a5278', '#3d446c', '#2e3458'], cumulus: [], streaks: [[58, 60, 90], [63, 200, 80]], cirrus: false,
       deck: [[38, '#4a5278'], [28, '#40476e'], [18, '#363d62'], [9, '#2e3458']], curtains: [[30, 46], [168, 38], [262, 52]],
+      under: { deep: ['#454d78', '#3b4370', '#333a66', '#2b325c', '#232a50'], sand: ['#5e668e', '#4f5780', '#434a72', '#383f66'],
+        weed: ['#4f8a8e', '#3a6c78', '#2c5466'], wood: ['#8a8cae', '#72769a', '#5c6086'], wet: ['#5a6290', '#4a5180', '#3c426e'],
+        shell: '#1f2446', glint: '#c4cbe0', rays: [[226, 5, 60]] },
     },
   };
   // each rod: its cane and its nodes

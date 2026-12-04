@@ -18,6 +18,15 @@ namespace Shop
             public int Side;
         }
 
+        /// <summary>The AFK film's underwater shot: the water's depth steps, the seabed, the posts and the light's shafts.</summary>
+        public sealed class UnderLight
+        {
+            public Color32[] Deep, Sand, Weed, Wood, Wet;
+            public Color32 Shell, Glint;
+            /// <summary>[x, width, length] per shaft of light.</summary>
+            public int[][] Rays;
+        }
+
         public string Id;
         public Color32[] Sky, Sea, Road, Cloud;
         public Color32 Hi, Lo;
@@ -26,6 +35,7 @@ namespace Shop
         public Color32[] SunRings;
         public bool Stars, Glow, Lamp, Beam, Window, Rain, Cirrus;
         public Land Coast;
+        public UnderLight Under;
         /// <summary>[seed, w, h, y, speed] per cumulus.</summary>
         public float[][] Cumulus;
         /// <summary>[y, x, length] per streak.</summary>
@@ -45,6 +55,7 @@ namespace Shop
             var land = (JObject)j["land"];
             var sun = j["sun"] as JObject;
             var moon = j["moon"] as JArray;
+            var under = (JObject)j["under"];
             return new FishLight
             {
                 Id = id,
@@ -62,6 +73,12 @@ namespace Shop
                 Streaks = j["streaks"].Select(c => c.Select(v => (int)v).ToArray()).ToArray(),
                 Deck = j["deck"] is JArray deck ? deck.Select(d => ((int)d[0], C(d[1]))).ToArray() : null,
                 Curtains = j["curtains"] is JArray cur ? cur.Select(d => ((int)d[0], (int)d[1])).ToArray() : null,
+                Under = new UnderLight
+                {
+                    Deep = Cs(under["deep"]), Sand = Cs(under["sand"]), Weed = Cs(under["weed"]), Wood = Cs(under["wood"]), Wet = Cs(under["wet"]),
+                    Shell = C(under["shell"]), Glint = C(under["glint"]),
+                    Rays = under["rays"].Select(r => r.Select(v => (int)v).ToArray()).ToArray(),
+                },
             };
         }
     }
