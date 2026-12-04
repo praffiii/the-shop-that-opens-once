@@ -271,6 +271,136 @@ namespace Shop.Tests
             Assert.LessOrEqual(hints.sizeDelta.x, picture.sizeDelta.x, "The keys sit on the scene");
         });
 
+        // ---- the AFK film
+        static readonly Rect Whole = new(0, 1, 1, -1); // the scene's uvRect with the film off: all of it, top row first
+
+        static RectTransform Node(Main main, string name) => main.Fishing.GetComponentsInChildren<RectTransform>(true).First(n => n.name == name);
+
+        static RawImage Picture(Main main) => main.Fishing.GetComponentsInChildren<RawImage>(true).First(r => r.name == "scene");
+
+        static int Scale => Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(Main.Size.x / FishingScene.W, Main.Size.y / FishingScene.H)));
+
+        static bool Barred(RectTransform bar) => bar.gameObject.activeInHierarchy && bar.sizeDelta.y > 0;
+
+        static async Awaitable Frames(float seconds)
+        {
+            for (var i = 0; i < Mathf.RoundToInt(seconds * 60); i++) await Awaitable.NextFrameAsync();
+        }
+
+        // Satria asleep on the jetty (sped up till then), then the game at its own pace, a frame a 60th of a second
+        static async Awaitable Doze(Main main)
+        {
+            await Open(main);
+            await Until(() => main.Fishing.Dozing, "Satria dozing off");
+            (Main.Auto, Time.captureDeltaTime) = (false, 1 / 60f);
+        }
+
+        static (Vector3 min, Vector3 max) Corners(RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            return (c[0], c[2]);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator DozingRollsTheFilm() => Run(async main =>
+        {
+            await Doze(main);
+            await Frames(1.5f);
+            foreach (var bar in new[] { "bar top", "bar foot" })
+            {
+                Assert.IsTrue(Node(main, bar).gameObject.activeInHierarchy, bar);
+                Assert.AreEqual(23 * Scale, Node(main, bar).sizeDelta.y, bar);
+            }
+            Assert.AreEqual(Lang.T("Arlo's Jetty"), Node(main, "caption").GetComponent<Text>().text);
+            var (uv, crop) = (Picture(main).uvRect, main.Fishing.Film.Now.Crop);
+            Assert.AreEqual(crop.yMin / FishingScene.H, uv.yMax, 1e-4f, "the scene's top edge shows the crop's top row (drawn top row first)");
+            Assert.AreEqual(crop.xMin / FishingScene.W, uv.xMin, 1e-4f, "and its left edge the crop's left column");
+            Assert.IsFalse(Node(main, "hints").gameObject.activeInHierarchy, "No keys over the film");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AKeyGivesTheScreenBack() => Run(async main =>
+        {
+            await Doze(main);
+            await Frames(1.2f);
+            Assert.AreEqual(1f, main.Fishing.Film.Amount);
+            var before = main.Fishing.State;
+            await Press(Key.Q);
+            await Frames(.4f);
+            Assert.IsFalse(Barred(Node(main, "bar top")) || Barred(Node(main, "bar foot")), "the bars are gone");
+            Assert.AreEqual(Whole, Picture(main).uvRect);
+            Assert.IsTrue(Node(main, "hints").gameObject.activeInHierarchy, "the keys are back");
+            Assert.AreNotEqual(FishingView.Beat.Casting, main.Fishing.State, $"the press only woke him (was {before})");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AwakeThereIsNoFilm() => Run(async main =>
+        {
+            Main.Auto = false;
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
+            await Open(main);
+            bool Plain()
+            {
+                Assert.IsFalse(Node(main, "bar top").gameObject.activeInHierarchy, "no bars awake");
+                Assert.AreEqual(Whole, Picture(main).uvRect, "the whole picture awake");
+                return true;
+            }
+            await Until(() => Plain() && main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            await Press(Key.Space);
+            await Reel(main);
+            await Until(() => Plain() && main.Fishing.State == FishingView.Beat.Card, "the catch");
+            Plain();
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheCatchIsASubtitleInTheFilm() => Run(async main =>
+        {
+            await Doze(main);
+            await Until(() => main.Fishing.State == FishingView.Beat.Card, "a catch while dozing");
+            await Awaitable.NextFrameAsync();
+            StringAssert.StartsWith("+ ", Node(main, "subtitle").GetComponent<Text>().text);
+            Assert.IsFalse(Node(main, "rise").gameObject.activeInHierarchy, "the line is a subtitle, not over the fish");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AResizedWindowFitsTheFilm() => Run(async main =>
+        {
+            await Doze(main);
+            await Frames(1.2f);
+            main.Fishing.Fit(Main.Size + new Vector2(160, 0)); // laid out for the window before it was resized
+            await Frames(.1f);
+            var (bar, scene) = (Corners(Node(main, "bar top")), Corners(Picture(main).rectTransform));
+            Assert.AreEqual(scene.min.x, bar.min.x, .01f, "the bar starts where the scene does");
+            Assert.AreEqual(scene.max.x, bar.max.x, .01f, "and ends where it does");
+            Assert.AreEqual(scene.max.y, bar.max.y, .01f, "at the scene's top edge");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ANewSessionStartsWithoutTheFilm() => Run(async main =>
+        {
+            await Doze(main);
+            await Frames(1.2f);
+            await Until(() => main.Fishing.State is FishingView.Beat.Waiting or FishingView.Beat.Ready, "the float waiting");
+            await Press(Key.Escape); // wakes him
+            await Press(Key.Escape); // and leaves
+            await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+            await AtTheEnd(main);
+            await Until(() => main.Fishing.Open, "the fishing view again");
+            Assert.IsFalse(Node(main, "bar top").gameObject.activeInHierarchy, "no bars on the new session's first frame");
+            Assert.AreEqual(Whole, Picture(main).uvRect);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WakingMidDissolveLeavesNoGhost() => Run(async main =>
+        {
+            await Doze(main);
+            await Until(() => main.Fishing.Film.Was != null && main.Fishing.Film.WasAlpha is > .3f and < .8f, "half way through a dissolve");
+            await Press(Key.Q);
+            await Frames(.4f);
+            Assert.IsFalse(Node(main, "rig out").gameObject.activeInHierarchy, "the outgoing shot is gone");
+        });
+
         [Test]
         public void AWaveSweepsBetweenTheJettyAndTheView()
         {
