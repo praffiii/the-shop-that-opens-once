@@ -27,6 +27,9 @@ namespace Shop
         const float BiteSeconds = 1.5f, BarSlide = .25f;
         static readonly Vector2 WaitRange = new(4, 14);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
+        /// <summary>The rod and its smear in each third of the throw.</summary>
+        static readonly float[] ThrowRod = { -1.9f, -.9f, -.35f };
+        static readonly float[][] ThrowSmear = { new[] { -2.4f }, new[] { -2.2f, -1.6f }, new[] { -1.6f, -.9f } };
         static readonly Vector2Int[] Lands = { new(238, 151), new(262, 147), new(286, 144) };
         /// <summary>How long the wave of foam takes to cross the screen, and Satria to lift the rod onto his shoulder to leave.</summary>
         const float WaveSeconds = .26f, StowSeconds = .17f;
@@ -41,6 +44,9 @@ namespace Shop
 
         /// <summary>For tests: the next fish to bite, whatever the table says; it clears as it bites.</summary>
         public static string NextBite;
+
+        /// <summary>For tests: the seed of the fish's dice, so a fight goes the same way every run; null rolls them fresh.</summary>
+        public static int? Seed;
 
         /// <summary>Arlo's line for a moment at the jetty (<see cref="JettyTalk"/>); null (or a null line) and he says nothing.</summary>
         public Func<JettyMoment, string> Talk;
@@ -63,8 +69,10 @@ namespace Shop
         RawImage picture;
         Text tagName, tagSize, stamp, rise, words;
         RectTransform tag, pin, hints, cast, leave, keep;
+        Component[] catchParts;
         bool moment, isNew;
         Rect area;
+        Vector2 laidOut;
         int scale;
         FishLight light;
         System.Random rng;
@@ -119,6 +127,7 @@ namespace Shop
             v.rise.gameObject.AddComponent<Outline>().effectColor = Look.Ink;
             v.book = Look.Picture("book", v.transform, Art.Sprite(Art.Texture("fish/book")), 2);
             v.spark = Look.Picture("spark", v.transform, Art.Sprite(Art.Texture("fish/spark2")), 2);
+            v.catchParts = new Component[] { v.tag, v.pin, v.rise, v.book, v.spark };
             v.HideCatch();
             v.bubble = Look.Panel("panel", v.transform);
             v.words = Look.Label("", v.bubble.transform, new Rect(Margin, 4, BubbleWidth - 2 * Margin, 0));
@@ -143,7 +152,7 @@ namespace Shop
             light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
             scene.Clear();
             shot.Land = Lands[1];
-            Layout();
+            Fit(Main.Size);
             HideCatch();
             bubble.gameObject.SetActive(false);
             Enter(Beat.Ready);
@@ -412,6 +421,7 @@ namespace Shop
         void Update()
         {
             if (!Open) return;
+            if (Main.Size != laidOut) Fit(Main.Size); // the window was resized
             if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
             Pose();
             if (waving is { } w) (shot.Wave, shot.WaveBack) = (Mathf.Min(1, w), waveBack);
@@ -458,8 +468,7 @@ namespace Shop
                 case Beat.Flying when tau < ThrowSeconds: // and whipped out to sea
                     var step = Mathf.Min(2, (int)(tau / ThrowSeconds * 3));
                     (s.Courier, s.Frame) = ("cast", tau / ThrowSeconds < .45f ? 2 : 3);
-                    s.Rod = new[] { -1.9f, -.9f, -.35f }[step];
-                    s.Smear = step switch { 0 => new[] { -2.4f }, 1 => new[] { -2.2f, -1.6f }, _ => new[] { -1.6f, -.9f } };
+                    (s.Rod, s.Smear) = (ThrowRod[step], ThrowSmear[step]);
                     break;
                 case Beat.Flying:
                     s.Rod = -.45f;
@@ -574,15 +583,17 @@ namespace Shop
                                 Mouse.current is { } m && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame);
 
         // ---- the layout, the catch and Arlo's words
-        void Layout()
+        /// <summary>Lays the view out on a canvas of this size: the scene at the largest whole scale, in the middle.</summary>
+        public void Fit(Vector2 view)
         {
-            var view = Main.Size;
+            laidOut = view;
             scale = Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(view.x / FishingScene.W, view.y / FishingScene.H)));
             var size = new Vector2(FishingScene.W, FishingScene.H) * scale;
             area = new Rect(Mathf.Round((view.x - size.x) / 2), Mathf.Round((view.y - size.y) / 2), size.x, size.y);
             Look.Place(shade.rectTransform, new Rect(Vector2.zero, view));
             Look.Place(picture.rectTransform, area);
-            Hints(false);
+            Look.Move(bubble.rectTransform, area.position + Vector2.one * Margin);
+            Hints(keep.gameObject.activeSelf);
         }
 
         // The keys in one row on a card at the foot of the scene: Space (or K while a catch is up) and Esc.
@@ -611,7 +622,8 @@ namespace Shop
                 var w = Mathf.Max(Look.Width(tagName), Look.Width(tagSize)) + 2 * Margin;
                 Look.Resize(tag, new Vector2(w, 36));
                 stamp.gameObject.SetActive(false);
-                foreach (var part in new Component[] { tag, pin }) part.gameObject.SetActive(true);
+                tag.gameObject.SetActive(true);
+                pin.gameObject.SetActive(true);
             }
             else
             {
@@ -624,7 +636,7 @@ namespace Shop
 
         void HideCatch()
         {
-            foreach (var part in new Component[] { tag, pin, rise, book, spark }) part.gameObject.SetActive(false);
+            foreach (var part in catchParts) part.gameObject.SetActive(false);
             if (keep && keep.gameObject.activeSelf) Hints(false);
         }
 

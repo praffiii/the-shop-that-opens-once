@@ -58,6 +58,15 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator AResizedWindowLaysTheBookOutAgain() => FishingTest.Run(async main =>
+        {
+            await FishingTest.Press(Key.J);
+            main.Book.Fit(Main.Size + new Vector2(160, 0)); // laid out for the window before it was resized
+            var page = main.Book.GetComponentsInChildren<RectTransform>(true).First(p => p.name == "book");
+            await FishingTest.Until(() => Look.Pos(page) + page.sizeDelta / 2 == Main.Size / 2, "the book in the middle of the window again");
+        });
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator BookFollowsLanguage() => FishingTest.Run(async main =>
         {
             var language = Lang.Current;
