@@ -669,12 +669,13 @@ namespace Shop
             await Fade(false);
         }
 
-        // The place on screen in the time of day it is now: its grade, the sky behind it and its music.
+        // The place on screen in the time of day it is now: its grade, the sky behind it and its music. In the fishing view
+        // the fishing theme plays on; leaving it brings the place's music back.
         void ShowPhase()
         {
             Place.Show();
             View.backgroundColor = Grade.Of(Place.World.Bg);
-            Sound.Mood(Place.Def.Music, Place.Def.Indoors);
+            if (!Fishing.Open) Sound.Mood(Place.Def.Music, Place.Def.Indoors);
         }
 
         /// <summary>

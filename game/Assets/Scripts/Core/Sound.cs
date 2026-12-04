@@ -32,6 +32,9 @@ namespace Shop
         /// <summary>Set by Talk while a voice is speaking: the music and wind duck under it.</summary>
         public static bool Speaking;
 
+        /// <summary>The mood whose music is playing, for tests.</summary>
+        public static string Music => Instance ? Instance.mood : "";
+
         public static Sound Create(Transform parent)
         {
             var go = new GameObject("Sound");
