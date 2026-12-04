@@ -23,6 +23,11 @@ namespace Shop
         const string SaveKey = "save";
 
         public static int Chapter { get; private set; }
+        /// <summary>
+        /// The day: in the story, the chapter's; in the post-game, counted on from 9 (the first day after the story) by
+        /// its clock, and on again each time it is entered (it wakes on the morning after the last day saved).
+        /// </summary>
+        public static int Day { get; set; }
         public static Phase Phase = Phase.Dusk;
         /// <summary>Where in the chapter the last save was made ("" at its start), for the chapter to pick up from.</summary>
         public static string Checkpoint { get; private set; } = "";
@@ -59,6 +64,7 @@ namespace Shop
         public static void StartChapter(int n, Phase phase)
         {
             Chapter = n;
+            Day = n == PostGame ? Mathf.Max(Day + 1, PostGame) : n;
             LanternsOut = Mathf.Clamp(n - 1, 0, 7);
             Phase = phase;
             Checkpoint = "";
@@ -91,6 +97,7 @@ namespace Shop
             Raw = new JObject
             {
                 ["chapter"] = Chapter,
+                ["day"] = Day,
                 ["phase"] = Phase.ToString(),
                 ["checkpoint"] = checkpoint,
                 ["bag"] = new JArray(Bag),
@@ -109,6 +116,7 @@ namespace Shop
             NewGame();
             StartChapter((int)s["chapter"], Enum.Parse<Phase>((string)s["phase"]));
             Checkpoint = (string)s["checkpoint"];
+            if (s["day"] != null) Day = (int)s["day"];
             void Fill(ICollection<string> into, JToken from) { foreach (var x in from) into.Add((string)x); }
             Fill(Bag, s["bag"]);
             Fill(Notes, s["notes"]);
