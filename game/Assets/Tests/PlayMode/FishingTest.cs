@@ -20,8 +20,8 @@ namespace Shop.Tests
         public IEnumerator FishingLeavesTheStoryAlone() => Run(async main =>
         {
             var (phase, checkpoint, raw) = (Game.Phase, Game.Checkpoint, Game.Raw);
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "belanak";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Reel(main);
@@ -40,13 +40,25 @@ namespace Shop.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator EscWaitsForTheFish() => Run(async main =>
         {
+            FishingView.NextBite = "duri"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "duri";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            await Press(Key.J);
+            Assert.IsFalse(main.Book.Open, "J does not open the book on a fish on the line");
             await Press(Key.Escape);
             Assert.IsTrue(main.Fishing.Open && main.Fishing.Hooked, "Esc lets a hooked fish go");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AResizedWindowLaysTheViewOutAgain() => Run(async main =>
+        {
+            Main.Auto = false; // no bite yet, so the scene does not shake
+            await Open(main);
+            main.Fishing.Fit(Main.Size + new Vector2(160, 0)); // laid out for the window before it was resized
+            var scene = main.Fishing.GetComponentsInChildren<RawImage>(true).First(r => r.name == "scene").rectTransform;
+            await Until(() => Look.Pos(scene) + scene.sizeDelta / 2 == Main.Size / 2, "the scene in the middle of the window again");
         });
 
         [UnityTest, Timeout(120000)]
@@ -73,8 +85,8 @@ namespace Shop.Tests
         public IEnumerator EveryAnsweredFishIsReeledOnTheBar() => Run(async main =>
         {
             Main.Auto = false;
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "belanak";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
@@ -88,8 +100,8 @@ namespace Shop.Tests
         public IEnumerator ABiteStartlesSatria() => Run(async main =>
         {
             Main.Auto = false;
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "belanak";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             Assert.AreEqual("kaget", main.Fishing.Panel);
         });
@@ -120,8 +132,8 @@ namespace Shop.Tests
         public IEnumerator AHitchDoesNotEatTheBite() => Run(async main =>
         {
             Main.Auto = false;
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "belanak";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             try
             {
@@ -142,8 +154,9 @@ namespace Shop.Tests
         public IEnumerator ALostStarLetsHimDownAndLeavingClearsIt() => Run(async main =>
         {
             Main.Auto = false;
+            Time.captureDeltaTime = 1 / 60f; // with the seeded dice, the fish fights the same way every run
+            FishingView.NextBite = "duri"; // before the view opens: the first cast flies by itself
             await Open(main);
-            FishingView.NextBite = "duri";
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
@@ -311,7 +324,7 @@ namespace Shop.Tests
             Assert.Less(tops["rain_night"], tops["rain"], "A wet night is darker than a wet day");
         }
 
-        /// <summary>At dusk on the coast in the post-game, with an empty journal and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
+        /// <summary>At dusk on the coast in the post-game, with an empty journal, seeded dice and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
         internal static IEnumerator Run(Func<Main, Awaitable> test)
         {
             var settings = InputSystem.settings;
@@ -321,6 +334,7 @@ namespace Shop.Tests
             keyboard = InputSystem.AddDevice<Keyboard>();
             var catches = Catches.Raw;
             Catches.Raw = null;
+            FishingView.Seed = 7;
             try
             {
                 yield return PostGameTest.Run(async main =>
@@ -334,7 +348,7 @@ namespace Shop.Tests
             }
             finally
             {
-                FishingView.NextBite = null;
+                (FishingView.NextBite, FishingView.Seed, Time.captureDeltaTime) = (null, null, 0);
                 InputSystem.RemoveDevice(keyboard);
                 settings.editorInputBehaviorInPlayMode = editor;
                 settings.backgroundBehavior = background;

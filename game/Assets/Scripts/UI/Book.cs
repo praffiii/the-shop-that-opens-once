@@ -44,7 +44,7 @@ namespace Shop
         readonly List<(Text text, Rect at)> placed = new();
         readonly Dictionary<int, NightChapter> nights = new();
         readonly int[] picked = { 6, 0, 0 }; // the last night, the first fish
-        Vector2 origin;
+        Vector2 origin, laidOut;
         bool closed, turning;
 
         /// <summary>The section open.</summary>
@@ -147,6 +147,7 @@ namespace Shop
         /// <summary>Lays the book out on a canvas of this size: at the largest whole scale that shows it all, in the middle.</summary>
         public void Fit(Vector2 canvas)
         {
+            laidOut = canvas;
             Scale = Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(canvas.x / W, canvas.y / H)));
             origin = new Vector2(Mathf.Floor((canvas.x - W * Scale) / 2), Mathf.Floor((canvas.y - H * Scale) / 2));
             Look.Place(dim.rectTransform, new Rect(Vector2.zero, canvas));
@@ -175,6 +176,7 @@ namespace Shop
             Sound.Play("book_open");
             while (!closed)
             {
+                if (Main.Size != laidOut) Fit(Main.Size); // the window was resized
                 Swim();
                 await Main.Frame();
             }

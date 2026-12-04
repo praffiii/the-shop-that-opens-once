@@ -857,6 +857,8 @@ namespace Shop
         }
 
         // water striders skating in spurts, a ring where each kicks off
+        static readonly (int x, int y)[] StriderFeet = { (-4, -1), (4, -1), (-3, 1), (3, 1) };
+
         void Striders(FishLight L, float dt)
         {
             for (var i = 0; i < striders.Length; i++)
@@ -874,7 +876,7 @@ namespace Shop
                 if (x < 10 || x > W - 10) (x, vx) = (Mathf.Clamp(x, 10, W - 10), -vx);
                 striders[i] = (x, vx, next, y);
                 var (sx, b) = (Pix.Round(x), Mathf.Abs(vx) > 6 ? .25f : 0);
-                foreach (var (fx, fy) in new[] { (-4, -1), (4, -1), (-3, 1), (3, 1) }) screen.Put(sx + Pix.Round(fx * (1 + b)), y + fy, Foam); // the dimples where its feet press the water
+                foreach (var (fx, fy) in StriderFeet) screen.Put(sx + Pix.Round(fx * (1 + b)), y + fy, Foam); // the dimples where its feet press the water
                 screen.Fill(sx - 1, y, 3, 1, Ink);
                 screen.Put(sx + 2, y, StriderBack);
                 screen.Line(sx - 1, y, sx - 4, y - 1, Ink);
