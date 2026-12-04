@@ -70,6 +70,19 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator TheFishingThemePlaysOnAcrossATurn() => FishingTest.Run(async main =>
+        {
+            await FishingTest.Open(main);
+            Clock.Seconds = 1079.5f; // the last half second of the dusk
+            Clock.Speed = 1;
+            while (Game.Phase != Phase.Night) await Awaitable.NextFrameAsync();
+            await Awaitable.NextFrameAsync();
+            Assert.AreEqual("fishing", Sound.Music, "The night came in with the coast's music over the fishing");
+            while (main.Fishing.Open && main.Fishing.State != FishingView.Beat.Stowing) await FishingTest.Press(UnityEngine.InputSystem.Key.Escape);
+            await FishingTest.Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+        });
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator VillagersWalkInAndOutByTheWaysOut() => PostGameTest.Run(async main =>
         {
             await main.Go("square", "from_east");
