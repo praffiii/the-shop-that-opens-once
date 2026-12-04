@@ -7,8 +7,9 @@ namespace Shop
     /// Keeps someone at their activity: they hold its pose where they stand, or walk their round from stop to stop,
     /// keeping each stop's pose for a while (at some, turned to the courier). Talked to, they stop and turn to the
     /// courier; taken into a scene, the story moves them. Either way they go back to it after, from the nearest stop.
-    /// While they keep a pose they live in it: they stop work for a breath, glance about, hum, take turns talking with
-    /// whoever stands by them, and turn to the courier coming past, so no two of them keep time like clockwork.
+    /// While they keep a pose they live in it: they stop work for a breath, hum, take turns talking with whoever stands
+    /// by them, and turn to the courier coming past, so no two of them keep time like clockwork. They turn only to
+    /// something: the courier, their company, their work.
     /// </summary>
     public sealed class Villager : MonoBehaviour
     {
@@ -241,9 +242,9 @@ namespace Shop
             }
             else if (company && rest is "idle" or "look" && r < .5f && ant.Has("talk")) Aside("talk", company.Feet.x, Random.Range(2f, 3.5f));
             else if (company && rest == "sit" && r < .3f) Bubble("smile"); // a word on the bench
-            else if (Work.Contains(rest) && r < .45f) Aside("idle", ant.Feet.x - ant.Facing * 8, Random.Range(1.5f, 2.5f)); // a breath, looking about
+            else if (Work.Contains(rest) && r < .45f) Aside("idle", ant.Feet.x + ant.Facing * 8, Random.Range(1.5f, 2.5f)); // a breath from the work, still facing it
             else if (Work.Contains(rest) && r < .6f) Bubble("smile"); // humming at it
-            else if (!restWatch) Aside(rest, ant.Feet.x - ant.Facing * 8, Random.Range(.8f, 1.6f)); // a glance over the shoulder
+            // otherwise they keep at it: turning round with nothing to turn to read as a twitch
         }
 
         // Their company has paused to listen: they answer, if they are free to.

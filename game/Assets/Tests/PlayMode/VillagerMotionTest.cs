@@ -44,5 +44,22 @@ namespace Shop.Tests
             yield return Covered(false, d => walked = d);
             Assert.AreEqual(Ant.Speed, walked, 3f, "the courier keeps his own speed");
         }
+
+        [UnityTest]
+        public IEnumerator AVillagerAloneNeverTurnsAround() => PostGameTest.Run(async main =>
+        {
+            Game.Phase = Phase.Midday;
+            await main.Go("station", "from_square");
+            // someone idling in a far corner: no company, the courier nowhere near
+            var def = new Person { Id = "shopper", At = new Vector2(8, 8), Pose = "idle", Facing = 1 };
+            var ant = main.Place.Bring(def.Id, def.At);
+            Villager.Add(ant, def, main.Place);
+            var facing = ant.Facing;
+            for (var t = 0f; t < 30f; t += Time.deltaTime)
+            {
+                Assert.AreEqual(facing, ant.Facing, $"turned round after {t:0.0} s with nothing to turn to");
+                await Awaitable.NextFrameAsync();
+            }
+        });
     }
 }
