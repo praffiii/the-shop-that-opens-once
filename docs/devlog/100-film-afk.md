@@ -56,7 +56,11 @@ lemparan kedua (mulai dari lemparan pertama tiap film) diperlihatkan dari bawah 
     benar. `AfkLandsOnlyCommons` tetap lulus tanpa diubah.
 - **Suite PlayMode penuh** dijalankan di editor lewat Unity MCP, karena editor sedang terbuka sehingga batch mode tidak
   bisa dipakai. Hasilnya 118 dari 118 lulus, termasuk `TheSceneFillsTheScreenUnderItsKeys` (tes 16:9 yang selalu gagal
-  di batch mode karena layarnya 640x480). Setelah satu tes diubah, grup `FishingTest` dijalankan lagi: 28 dari 28.
+  di batch mode karena layarnya 640x480). Setelah satu tes diubah, grup `FishingTest` dijalankan lagi (28 dari 28), lalu suite penuh di head terakhir: 118
+  dari 118.
+- **Review akhir** oleh reviewer terpisah: tidak ada temuan Critical atau Important. Temuan kecil dicatat untuk
+  dikerjakan nanti, antara lain jendela sambaran tanpa margin (dalam simulasi, ikan lepas 1 dari 200.000 sambaran) dan
+  satu alokasi array kecil per frame di lapisan film.
   - `TheFirstCastIsWoundUpOnTheJetty` sempat gagal sekali di satu run panjang, lalu lulus saat dijalankan sendiri dan
     berurutan. Tes ini bergantung pada waktu nyata gelombang, jadi dicatat sebagai tes yang kadang gagal.
 - **Waktu per frame** diukur di editor (Release): tanpa film 8,3 ms, dengan film 10,8 ms. Tambahannya 2,4 ms (warna
