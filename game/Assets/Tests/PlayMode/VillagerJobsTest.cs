@@ -8,7 +8,8 @@ namespace Shop.Tests
 {
     /// <summary>
     /// A carrying villager works a job that ends: the pile at the pickup shrinks a load a lap, each load lands on its own
-    /// spot at the drop, and with the laps done they keep one thing for the rest of the phase, which remembers it all.
+    /// spot at the drop, and with the laps done they keep one thing for the rest of the phase. It is all remembered for the
+    /// phase, and in the post-game for the day.
     /// </summary>
     public sealed class VillagerJobsTest
     {
@@ -83,20 +84,22 @@ namespace Shop.Tests
             Assert.AreEqual(7f, high.y - low.y, .01f, "the second sack sits on the first");
         });
 
+        // in the post-game a job lasts the day: walking out and back in finds it as it was, at any time of that day
         [UnityTest]
-        public IEnumerator AJobRemembersItsPhase() => OnTheSquare(async main =>
+        public IEnumerator AJobLastsTheDay() => OnTheSquare(async main =>
         {
             var v = Add(main, Job());
             await Until(() => v.LapsDone == 1, "the first lap");
-            await main.Go("east", "from_square");
-            await main.Go("square", "from_east");
-            v = Add(main, Job());
-            Assert.AreEqual((1, 1, 1), (v.LapsDone, v.Piled, v.Dropped), "back in the same phase: the job where it was");
             Game.Phase = Phase.Dusk;
             await main.Go("east", "from_square");
             await main.Go("square", "from_east");
             v = Add(main, Job());
-            Assert.AreEqual((0, 2, 0), (v.LapsDone, v.Piled, v.Dropped), "another phase: the job anew");
+            Assert.AreEqual((1, 1, 1), (v.LapsDone, v.Piled, v.Dropped), "later the same day: the job where it was");
+            Game.Day++;
+            await main.Go("east", "from_square");
+            await main.Go("square", "from_east");
+            v = Add(main, Job());
+            Assert.AreEqual((0, 2, 0), (v.LapsDone, v.Piled, v.Dropped), "the next day: the job anew");
         });
 
         [UnityTest]

@@ -9,7 +9,8 @@ namespace Shop
     /// courier; taken into a scene, the story moves them. Either way they go back to it after, from the nearest stop.
     /// While they keep a pose they live in it: they stop work for a breath, hum, take turns talking with whoever stands
     /// by them, and turn to the courier coming past, so no two of them keep time like clockwork. They turn only to
-    /// something: the courier, their company, their work.
+    /// something: the courier, their company, their work. In the post-game, as the time of day turns, they walk off by a
+    /// way out, walk in by one, or go on to what they do at the new time.
     /// </summary>
     public sealed class Villager : MonoBehaviour
     {
@@ -39,7 +40,7 @@ namespace Shop
         Place place;
         int at; // the stop they are at, or walking to
         float wait;
-        bool walking, talking;
+        bool walking, talking, leaving;
         string listening; // the pose they stopped in to listen
         // the pose they keep, the way they face in it (0: no side of their own), whether turned away, and to the courier
         string rest = "idle";
@@ -47,8 +48,9 @@ namespace Shop
         bool restAway, restWatch;
         float beat, aside, greeted = -GreetAgain, since, expecting;
         Ant company;
-        // A job (Person.Laps): how far it has got, kept by place, person, chapter and phase, so walking out and back in
-        // finds it as it was; the loads still on the pile and those laid at the drop; whether one is on its way.
+        // A job (Person.Laps): how far it has got, kept by place, person, chapter and phase (in the post-game, by day), so
+        // walking out and back in finds it as it was; the loads still on the pile and those laid at the drop; whether one
+        // is on its way.
         static readonly Dictionary<string, int> Progress = new();
         string job;
         int done;
@@ -92,6 +94,45 @@ namespace Shop
             v.Keep();
             v.wait = Random.Range(0f, v.wait); // so no two rounds keep step
             return v;
+        }
+
+        /// <summary>Comes into the place by a way out, walking on to what they do now. Someone up on a deck is just there.</summary>
+        public void Arrive(Vector2 from)
+        {
+            if (def.Floor > 0) return;
+            var to = ant.Feet;
+            ant.Feet = from;
+            Go();
+            if (!walking) ant.Feet = to; // no way in from there: they are simply there
+        }
+
+        /// <summary>Walks off by a way out, done here for now (no more rounds or beats), and leaves the place there.</summary>
+        public void Leave(Vector2 exit)
+        {
+            leaving = true;
+            talking = walking = false;
+            ant.Running = false;
+            var points = def.Floor > 0 ? new List<Vector2>() : place.Walk.Path(ant.Feet, exit);
+            if (points.Count == 0) place.Gone(ant);
+            else _ = ant.Walk(points);
+        }
+
+        /// <summary>Goes on to what they do at the new time of day, from where they are; a job they carry goes on as it was.</summary>
+        public void Become(Person next)
+        {
+            if (next == def) return;
+            var was = def;
+            def = next;
+            (ant.Seat, ant.Floor) = (next.Seat, next.Floor);
+            if (next.Holds != was.Holds) ant.Held = next.Holds != null ? Keepsakes.Art(next.Holds, "xs") : null;
+            ant.Running = false;
+            if (next.Laps == 0) ant.Carrying = holding = false;
+            else if (job == null) Lay();
+            at = 0;
+            if (next.Round != null)
+                for (var i = 0; i < next.Round.Length; i++)
+                    if (Vector2.Distance(ant.Feet, next.Round[i].At) < Vector2.Distance(ant.Feet, next.Round[at].At)) at = i;
+            if (!talking) Go();
         }
 
         /// <summary>Stops whatever they are doing and turns to the courier; someone sitting stays seated.</summary>
@@ -138,6 +179,11 @@ namespace Shop
 
         void Update()
         {
+            if (leaving)
+            {
+                if (!ant.Walking) place.Gone(ant);
+                return;
+            }
             if (talking) return;
             if (since == 0 && !walking)
             {
@@ -209,7 +255,7 @@ namespace Shop
         // Lays out the job as far as it has got: the pile still waiting, the drops already made.
         void Lay()
         {
-            job = $"{place.Def.Id}/{def.Id}/{Game.Chapter}/{Game.Phase}";
+            job = Game.Chapter == Game.PostGame ? $"{place.Def.Id}/{def.Id}/{Game.Day}" : $"{place.Def.Id}/{def.Id}/{Game.Chapter}/{Game.Phase}";
             done = Progress.GetValueOrDefault(job);
             foreach (var s in def.Round)
             {

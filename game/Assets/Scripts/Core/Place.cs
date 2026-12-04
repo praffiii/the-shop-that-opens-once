@@ -65,14 +65,7 @@ namespace Shop
             place.World = BakedArt.Build(def.ArtDir(Game.Phase), place.transform, def.Underground);
             place.Walk = new WalkMap(Art.Texture($"places/{def.Id}/walk"));
             foreach (var p in def.People)
-            {
-                if (!Here(p.Chapters) || !Now(p.Phases) || (p.After != null && !Game.Has(p.After))) continue;
-                var ant = Ant.Create(p.Id, place.World.transform);
-                Villager.Add(ant, p, place);
-                place.people[p.Id] = ant;
-                place.here[p.Id] = p;
-                place.hotspots.Add(new Hotspot { Id = p.Id, Label = p.Label, Area = p.Area, Spot = p.Spot, Owner = ant });
-            }
+                if (Out(p)) place.Join(p);
             foreach (var h in def.Hotspots)
                 if (Here(h.Chapters))
                     place.hotspots.Add(new Hotspot { Id = h.Id, Label = h.Label, At = h.At, Area = h.Area, Spot = h.Spot, ExitTo = h.ExitTo, Step = h.Step, Text = h.Text });
@@ -110,6 +103,79 @@ namespace Shop
         {
             var at = ant.transform.position;
             return new Vector4(at.x, at.y, at.z, SpotWidth);
+        }
+
+        // Whether someone is out here at this time of the story and the day.
+        static bool Out(Person p) => Here(p.Chapters) && Now(p.Phases) && (p.After == null || Game.Has(p.After));
+
+        // Someone out here joins the place: in it, at what they do now, and talkable.
+        Villager Join(Person p)
+        {
+            var ant = Ant.Create(p.Id, World.transform);
+            var villager = Villager.Add(ant, p, this);
+            people[p.Id] = ant;
+            here[p.Id] = p;
+            hotspots.Add(new Hotspot { Id = p.Id, Label = p.Label, Area = p.Area, Spot = p.Spot, Owner = ant });
+            return villager;
+        }
+
+        /// <summary>
+        /// The time of day has moved on where the courier stands (the post-game's clock): whoever is out here no longer
+        /// walks off by the nearest way out, no longer talkable; whoever comes out now walks in by the way out nearest
+        /// what they do; and whoever is out at both goes on to what they do now, a job they carry kept as it was.
+        /// </summary>
+        public void Turn()
+        {
+            var now = new Dictionary<string, Person>();
+            foreach (var p in Def.People)
+                if (Out(p)) now.TryAdd(p.Id, p);
+            foreach (var id in new List<string>(here.Keys))
+            {
+                var ant = people[id];
+                var villager = ant.GetComponent<Villager>();
+                var hotspot = hotspots.Find(h => h.Owner == ant);
+                if (now.Remove(id, out var next))
+                {
+                    here[id] = next;
+                    (hotspot.Label, hotspot.Area, hotspot.Spot) = (next.Label, next.Area, next.Spot);
+                    villager.Become(next);
+                    continue;
+                }
+                here.Remove(id);
+                hotspots.Remove(hotspot);
+                villager.Leave(WayOut(ant.Feet));
+            }
+            foreach (var p in now.Values)
+            {
+                var villager = Join(p); // stood at what they do now
+                villager.Arrive(WayOut(people[p.Id].Feet));
+            }
+        }
+
+        // Where the courier stands at the way out nearest a point: where people come into the place and go off.
+        Vector2 WayOut(Vector2 near)
+        {
+            var best = Vector2.zero;
+            var bestD = float.MaxValue;
+            foreach (var h in hotspots)
+            {
+                if (h.ExitTo == null) continue;
+                var d = Vector2.Distance(h.At + h.Spot, near);
+                if (d < bestD) (best, bestD) = (h.At + h.Spot, d);
+            }
+            return best;
+        }
+
+        /// <summary>Someone has walked off by a way out: out of the place.</summary>
+        public void Gone(Ant ant)
+        {
+            foreach (var (id, a) in people)
+                if (a == ant)
+                {
+                    people.Remove(id);
+                    break;
+                }
+            Destroy(ant.gameObject);
         }
 
         static bool Here(int[] chapters) => chapters == null || Array.IndexOf(chapters, Game.Chapter) >= 0;

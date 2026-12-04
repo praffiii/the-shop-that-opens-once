@@ -684,11 +684,13 @@ namespace Shop
             if (rolled) Game.Save();
         }
 
-        // The clock has moved the time of day on, where the courier stands, the light already turned.
+        // The clock has moved the time of day on, where the courier stands, the light already turned: the place's people
+        // change over as they walk.
         void Turn(Phase to)
         {
             Game.Phase = to;
             ShowPhase();
+            Place.Turn();
         }
 
         // Developer builds only: the time of day moves on where the courier stands, so every phase can be seen.
