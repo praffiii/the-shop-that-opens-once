@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace Shop
 {
     /// <summary>
-    /// Fishing at the end of Arlo's jetty, on a screen of its own (<see cref="FishingScene"/>): cast with Space or a
-    /// click (held longer, farther), wait for the float to go under, answer the bite, and reel the fish in on the catch
+    /// Fishing at the end of Arlo's jetty, on a screen of its own (<see cref="FishingScene"/>), which a wave of foam
+    /// sweeps in over the jetty on the first throw (wound up there, see Main.GoFishing) and back off it on leaving: cast
+    /// with Space or a click (held longer, farther), wait for the float to go under, answer the bite, and reel the fish in on the catch
     /// bar (<see cref="ReelBar"/>): hold to raise the zone, let go to let it sink, and keep the fish in it. The catch goes
     /// into <see cref="Catches"/> at once; a new or ★ fish is held up with a tag, any other rises as a line, and then
     /// it goes back to the sea by itself (Space sooner, or K keeps one).
@@ -17,7 +18,7 @@ namespace Shop
     /// </summary>
     public sealed class FishingView : MonoBehaviour
     {
-        public enum Beat { Ready, Casting, Flying, Waiting, Bite, Landing, Fighting, Card, Releasing }
+        public enum Beat { Ready, Casting, Flying, Waiting, Bite, Landing, Fighting, Card, Releasing, Stowing }
 
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
@@ -27,7 +28,12 @@ namespace Shop
         static readonly Vector2 WaitRange = new(4, 14);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         static readonly Vector2Int[] Lands = { new(238, 151), new(262, 147), new(286, 144) };
-        const float DissolveSeconds = .8f;
+        /// <summary>How long the wave of foam takes to cross the screen, and Satria to lift the rod onto his shoulder to leave.</summary>
+        const float WaveSeconds = .26f, StowSeconds = .17f;
+        /// <summary>The most of a frame the wave moves by, so a hitch slows it rather than skipping it.</summary>
+        const float WaveFrame = 1 / 30f;
+        /// <summary>The rod's angle at rest in his hand (radians, y down), on the jetty as here.</summary>
+        public const float RestRod = -1.15f;
         const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
         internal static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
@@ -47,6 +53,8 @@ namespace Shop
         public ReelBar Bar { get; private set; }
         /// <summary>Satria's face in a comic panel: "kaget", "senang", "takjub" or "kecewa", else null.</summary>
         public string Panel { get; private set; }
+        /// <summary>Left alone long enough, Satria has nodded off and the rod fishes by itself.</summary>
+        public bool Dozing => dozing;
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -70,6 +78,9 @@ namespace Shop
         // Satria's and Arlo's bodies on springs; whether the fish on the line is a ★ one, and whether the last got away
         Spring lean, squash, step, arloLean;
         bool rare, lost;
+        // the wave's way across the screen (null when none), and whether it is going back to the jetty
+        float? waving;
+        bool waveBack;
         string spoken;
         float typed;
         int lines;
@@ -119,8 +130,12 @@ namespace Shop
         /// <summary>While open the view takes the keys; it reads them itself.</summary>
         public bool Handle() => Open;
 
-        /// <summary>Fishes till the player leaves (Esc while nothing is on the line). The view stays up for the fade out.</summary>
-        public async Awaitable Show(bool arloHere, System.Random random)
+        /// <summary>
+        /// Fishes till the player leaves (Esc while nothing is on the line), from the first throw: its reach (0-2, see
+        /// <see cref="Reach"/>), wound up on the jetty. The view sweeps in on a wave of foam as the float flies, and stays
+        /// up for the wave back (<see cref="SweepBack"/>).
+        /// </summary>
+        public async Awaitable Show(bool arloHere, System.Random random, int thrown)
         {
             (arlo, rng) = (arloHere, random);
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
@@ -132,47 +147,73 @@ namespace Shop
             HideCatch();
             bubble.gameObject.SetActive(false);
             Enter(Beat.Ready);
-            group.alpha = 0;
+            (group.alpha, waving, waveBack) = (1, 0, false); // all jetty till the wave comes
+            Sweeping(true);
+            Pose();
+            (shot.Wave, shot.WaveBack) = (0, false);
+            scene.Draw(shot, light, Catches.Rod, Catches.Float, 0); // clear before the first frame shows the picture
             gameObject.SetActive(true);
-            while (await Cast()) { }
+            int? first = thrown;
+            while (await Cast(first)) first = null;
         }
 
-        /// <summary>Fades the view in over the jetty it looks out from (or back out to it), easing at both ends.</summary>
-        public async Awaitable Dissolve(bool into)
+        /// <summary>The wave of foam back across the screen the other way, leaving the jetty clear behind it for Close.</summary>
+        public async Awaitable SweepBack()
         {
-            for (var t = 0f; t < DissolveSeconds; t += Time.deltaTime)
+            (waving, waveBack) = (0, true);
+            Sweeping(true);
+            while (waving < 1)
             {
-                group.alpha = Mathf.SmoothStep(0f, 1f, into ? t / DissolveSeconds : 1 - t / DissolveSeconds);
                 await Main.Frame();
+                waving = Mathf.Min(1, waving.Value + Mathf.Min(Time.deltaTime, WaveFrame) * Speed / WaveSeconds);
             }
-            group.alpha = into ? 1 : 0;
         }
+
+        // While a wave is on screen the world shows round it: no ink behind the picture, no keys over it.
+        void Sweeping(bool on)
+        {
+            shade.enabled = !on;
+            hints.gameObject.SetActive(!on);
+        }
+
+        /// <summary>The throw's reach (0-2: near, middle, far) for how long the cast was wound up.</summary>
+        public static int Reach(float held) => held < .4f ? 0 : held < .8f ? 1 : 2;
+
+        /// <summary>How far the rod has swung back (0-1) after the cast has been wound up so long.</summary>
+        public static float WindBack(float held) => Ease(Mathf.Min(1, held / .56f));
+
+        /// <summary>Space or the mouse held down: winding up a cast, or reeling.</summary>
+        public static bool Holding => Controls.Holding || Mouse.current?.leftButton.isPressed == true;
 
         public void Close() => gameObject.SetActive(false);
 
-        // One cast, from Ready back to Ready; false when the player leaves instead.
-        async Awaitable<bool> Cast()
+        // One cast, from Ready back to Ready (or from a throw wound up on the jetty); false when the player leaves instead.
+        async Awaitable<bool> Cast(int? thrown)
         {
-            Enter(Beat.Ready);
-            while (true)
+            if (thrown is { } reach) shot.Land = Lands[reach];
+            else
             {
-                await Step();
-                if (Leaving) return false;
-                if (dozing || Pressed) break;
-            }
-
-            held = 0;
-            if (!dozing)
-            {
-                Enter(Beat.Casting);
-                while (Holding)
+                Enter(Beat.Ready);
+                while (true)
                 {
                     await Step();
-                    held += Time.deltaTime;
+                    if (Leaving) return await Stow();
+                    if (dozing || Pressed) break;
                 }
+
+                held = 0;
+                if (!dozing)
+                {
+                    Enter(Beat.Casting);
+                    while (Holding)
+                    {
+                        await Step();
+                        held += Time.deltaTime;
+                    }
+                }
+                shot.Land = Lands[dozing ? 1 : Reach(held)];
+                Sound.Play("cast");
             }
-            shot.Land = Lands[dozing ? 1 : held < .4f ? 0 : held < .8f ? 1 : 2];
-            Sound.Play("cast");
             Enter(Beat.Flying);
             await Until(ThrowSeconds + FlySeconds);
             Sound.Play("plop");
@@ -186,7 +227,7 @@ namespace Shop
             {
                 var before = tau;
                 await Step();
-                if (Leaving) return false;
+                if (Leaving) return await Stow();
                 foreach (var t in twitches)
                     if (before < t && tau >= t)
                     {
@@ -310,6 +351,14 @@ namespace Shop
             return landed;
         }
 
+        // Satria lifts the rod onto his shoulder to leave, as he holds it on the jetty when the wave has gone back.
+        async Awaitable<bool> Stow()
+        {
+            Enter(Beat.Stowing);
+            await Until(StowSeconds);
+            return false;
+        }
+
         // ---- the frame
         async Awaitable Step()
         {
@@ -317,6 +366,15 @@ namespace Shop
             var dt = Time.deltaTime * Speed;
             tau += dt;
             sinceTalk += dt;
+            if (waving is { } w && !waveBack) // the wave in, on the beats' clock so it is gone before the float lands
+            {
+                waving = w + Mathf.Min(Time.deltaTime, WaveFrame) * Speed / WaveSeconds;
+                if (waving >= 1)
+                {
+                    (waving, shot.Wave) = (null, null);
+                    Sweeping(false);
+                }
+            }
             if (talkLeft > 0 && (talkLeft -= dt) <= 0) bubble.gameObject.SetActive(false);
             woke = false;
             if (AnyInput)
@@ -327,7 +385,7 @@ namespace Shop
             else if (State is Beat.Ready or Beat.Waiting)
             {
                 idle += dt;
-                if (idle >= IdleSeconds) dozing = true;
+                if (idle >= IdleSeconds) (dozing, Panel) = (true, null); // asleep, the face he last pulled goes
             }
         }
 
@@ -356,6 +414,7 @@ namespace Shop
             if (!Open) return;
             if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
             Pose();
+            if (waving is { } w) (shot.Wave, shot.WaveBack) = (Mathf.Min(1, w), waveBack);
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
             var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
             Look.Place(picture.rectTransform, new Rect(area.x + shake * scale, area.y, area.width, area.height));
@@ -385,10 +444,14 @@ namespace Shop
             switch (State)
             {
                 case Beat.Ready:
-                    s.Rod = -1.15f;
+                    s.Rod = RestRod;
+                    break;
+                case Beat.Stowing:
+                    var lift = Mathf.Min(1, tau / StowSeconds);
+                    (s.Courier, s.Frame, s.Rod) = ("cast", lift < .5f ? 0 : 1, Mathf.Lerp(-1.5f, -2.5f, lift));
                     break;
                 case Beat.Casting: // the rod swung back over his shoulder, farther the longer it is held
-                    var back = Ease(Mathf.Min(1, held / .56f));
+                    var back = WindBack(held);
                     (s.Courier, s.Frame) = ("cast", back < .5f ? 0 : 1);
                     s.Rod = Mathf.Lerp(-1.4f, -2.6f, back);
                     break;
@@ -499,13 +562,12 @@ namespace Shop
             return k < 1 ? flopWay * .5f * Mathf.Sin(k * Mathf.PI) : 0;
         }
 
-        static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
+        internal static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
 
         float Range(Vector2 r) => Mathf.Lerp(r.x, r.y, (float)rng.NextDouble());
 
         // ---- the input: Space or a click; any key or click wakes a dozing Satria and does nothing else
         bool Pressed => !woke && (Controls.Interact || Controls.Click);
-        bool Holding => Controls.Holding || Mouse.current?.leftButton.isPressed == true;
         bool Leaving => !woke && Controls.Cancel;
 
         static bool AnyInput => Keyboard.current?.anyKey.wasPressedThisFrame == true ||

@@ -39,6 +39,7 @@ namespace Shop
         Sprite held;
         float time, step;
         int frame;
+        bool still; // held on one frame of its pose (see Still)
         Vector2 feet, exact; // exact: where it really is while walking; it stands on the nearest whole pixel
         readonly List<Vector2> path = new();
         readonly List<AwaitableCompletionSource> waiting = new();
@@ -111,8 +112,17 @@ namespace Shop
                 pose = value;
                 time = step = 0f;
                 frame = 0;
+                still = false;
                 Refresh();
             }
+        }
+
+        /// <summary>Holds it on one frame of a pose (a rod wound back, say) instead of playing the pose, till the pose changes.</summary>
+        public void Still(string pose, int frame)
+        {
+            Pose = pose;
+            still = true;
+            Show(frame);
         }
 
         /// <summary>1 faces right, -1 faces left.</summary>
@@ -298,7 +308,7 @@ namespace Shop
                     if (path.Count == 0) Arrive();
                 }
             }
-            else if (Array.IndexOf(Walks, pose) < 0)
+            else if (!still && Array.IndexOf(Walks, pose) < 0)
             {
                 time += Time.deltaTime;
                 Show((int)(time * (float)Current()["fps"]));
