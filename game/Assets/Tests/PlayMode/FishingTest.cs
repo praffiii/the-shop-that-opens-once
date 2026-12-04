@@ -401,6 +401,52 @@ namespace Shop.Tests
             Assert.IsFalse(Node(main, "rig out").gameObject.activeInHierarchy, "the outgoing shot is gone");
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheFirstDozingCastGoesUnderWater() => Run(async main =>
+        {
+            var v = main.Fishing;
+            await Doze(main);
+            await Until(() => v.State == FishingView.Beat.Flying, "a cast thrown while dozing");
+            await Until(() => v.State == FishingView.Beat.Waiting, "its float waiting");
+            await Until(() => v.Below != null || v.State == FishingView.Beat.Bite, "under the water");
+            Assert.AreEqual(FishingView.Beat.Waiting, v.State, "under the water before the bite");
+            string biting = null;
+            await Until(() =>
+            {
+                if (v.Below != null) biting = v.Biting;
+                return v.State is FishingView.Beat.Landing or FishingView.Beat.Ready;
+            }, "the strike");
+            Assert.AreEqual(FishingView.Beat.Landing, v.State, "the fish is never lost");
+            Assert.IsNull(v.Below, "landed on the surface");
+            await Until(() => v.State == FishingView.Beat.Card, "the catch");
+            Assert.IsNotNull(Catches.Get(biting), $"the fish seen under the water ({biting}) is the one landed");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WakingBeforeTheStrikeComesUp() => Run(async main =>
+        {
+            var v = main.Fishing;
+            await Doze(main);
+            await Until(() => v.Below is > 1 and < 3, "a fish coming to the bait");
+            await Press(Key.Q);
+            Assert.IsNull(v.Below, "back on the surface");
+            await Until(() => v.State == FishingView.Beat.Bite, "the bite");
+            await Frames(.25f); // 15 frames: 2 s on the beat's clock at the run's 8x, past any dozing answer, inside the window's 30
+            Assert.AreEqual(FishingView.Beat.Bite, v.State, "the bite waits for Space");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WakingInTheStrikeReelsThatFish() => Run(async main =>
+        {
+            var v = main.Fishing;
+            await Doze(main);
+            await Until(() => v.State == FishingView.Beat.Bite && v.Below != null, "the strike under the water");
+            var biting = v.Biting;
+            await Press(Key.Q);
+            await Until(() => v.State == FishingView.Beat.Fighting, "the fight");
+            Assert.AreEqual(biting, v.Biting, "the same fish on the line");
+        });
+
         [Test]
         public void AWaveSweepsBetweenTheJettyAndTheView()
         {

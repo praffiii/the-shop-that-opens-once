@@ -25,7 +25,7 @@ namespace Shop
         const float TagSeconds = 3, RiseSeconds = 1.2f, ReleaseSeconds = 2.2f, TalkGap = 40, TalkSeconds = 5, AfkAnswer = .3f;
         // The player's own time: the bite's answer, the cast's wind-up and the fight on the bar (and its slide in and out).
         const float BiteSeconds = 1.5f, BarSlide = .25f;
-        static readonly Vector2 WaitRange = new(4, 14);
+        static readonly Vector2 WaitRange = new(4, 14), UnderWait = new(8, 14);
         /// <summary>Where the float lands for each of the 3 cast steps.</summary>
         /// <summary>The rod and its smear in each third of the throw.</summary>
         static readonly float[] ThrowRod = { -1.9f, -.9f, -.35f };
@@ -63,6 +63,10 @@ namespace Shop
         public bool Dozing => dozing;
         /// <summary>The AFK film's director (for tests); a new one each time the view opens.</summary>
         public FishingFilm Film => film;
+        /// <summary>Seconds into the underwater sequence of a dozing cast (<see cref="Underwater"/>), or null on the surface.</summary>
+        public float? Below { get; private set; }
+        /// <summary>The fish on its way to the bait or on the line (for tests).</summary>
+        public string Biting => shot.Fish;
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -100,6 +104,8 @@ namespace Shop
         FilmLayers layers;
         string caption, subText;
         float subLeft;
+        // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
+        float? belowFrom;
 
         static float Speed => Main.Auto ? 100 : 1;
 
@@ -158,7 +164,7 @@ namespace Shop
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
             (lean, squash, step, arloLean, lost) = (default, new Spring { Value = 1 }, default, default, false);
             light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
-            (film, subText, subLeft) = (new FishingFilm(), null, 0);
+            (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
             var when = Lang.T(light.Rain ? "rain" : light.Id);
             caption = Lang.T("Arlo's Jetty") + "\n" + (Game.Chapter is >= 1 and <= 7 ? when + " · " + Lang.F("Night {0}", Game.Chapter) : when);
             layers.Hide();
@@ -241,14 +247,32 @@ namespace Shop
             scene.Splash(shot.Land, 8, 1);
 
             Enter(Beat.Waiting);
-            var wait = Range(WaitRange);
-            twitches = rng.Next(2) == 0 ? new[] { Range(new Vector2(1, wait - .5f)) } : new[] { Range(new Vector2(1, wait / 2)), Range(new Vector2(wait / 2, wait - .5f)) };
+            Species fish = null;
+            (FishSize size, int cm, Morph morph) roll = default;
+            float wait;
+            belowFrom = null;
+            if (dozing && film.TakeBelow()) // under the water: the fish is known now, seen coming to the bait before it bites
+            {
+                wait = Range(UnderWait);
+                belowFrom = wait - Underwater.Lead;
+                fish = NextFish();
+                roll = FishTable.Roll(fish, rng);
+                (shot.Fish, shot.Size, shot.Morph) = (fish.Id, roll.size, roll.morph);
+                twitches = Underwater.Nibbles(belowFrom.Value);
+            }
+            else
+            {
+                wait = Range(WaitRange);
+                twitches = rng.Next(2) == 0 ? new[] { Range(new Vector2(1, wait - .5f)) } : new[] { Range(new Vector2(1, wait / 2)), Range(new Vector2(wait / 2, wait - .5f)) };
+            }
             var said = false;
             while (tau < wait)
             {
                 var before = tau;
                 await Step();
                 if (Leaving) return await Stow();
+                if (woke && belowFrom != null) (fish, belowFrom) = (null, null); // woken, back to the surface: the bite rolls its own fish
+                Below = belowFrom is { } from && tau >= from ? tau - from : null;
                 foreach (var t in twitches)
                     if (before < t && tau >= t)
                     {
@@ -262,20 +286,25 @@ namespace Shop
                 }
             }
 
-            var fish = NextBite != null ? FishData.Get(NextBite) : FishTable.Bite(Catches.Bait, Game.Phase, Main.Raining, dozing, rng);
-            NextBite = null;
-            var (size, cm, morph) = FishTable.Roll(fish, rng);
+            if (fish == null) (fish, roll) = (NextFish(), default);
+            if (belowFrom == null) roll = FishTable.Roll(fish, rng);
+            var (size, cm, morph) = roll;
             (shot.Fish, shot.Size, shot.Morph, rare, lost) = (fish.Id, size, morph, fish.Star > 0, false);
             Enter(Beat.Bite);
             ShowPanel("kaget", 1.4f);
             Sound.Play("bite");
             scene.Splash(shot.Land, 6, .7f, .2f);
             var answered = false;
-            for (var left = BiteSeconds; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep)) // a hitch eats no window
+            var under = belowFrom != null; // the strike under the water: the rod answers once the fish has run with the bait
+            for (var left = under ? Mathf.Max(BiteSeconds, Underwater.Strike) : BiteSeconds; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep)) // a hitch eats no window
             {
+                Below = under ? Underwater.Lead + tau : null;
                 await Step();
-                answered = dozing ? tau >= AfkAnswer : Pressed;
+                // woken in the strike, the fish is already on: he reels that one in
+                answered = under && woke || (dozing ? tau >= (under ? Underwater.Strike : AfkAnswer) : Pressed);
+                under &= dozing;
             }
+            (Below, belowFrom) = (null, null);
             if (!answered)
             {
                 scene.Ring(shot.Land); // it swims off
@@ -451,6 +480,7 @@ namespace Shop
         Cue Cue() => new()
         {
             Beat = State, Tau = tau, Arlo = arlo, Land = shot.Land, Light = light.Id, Sun = light.Sun, Moon = light.Moon,
+            Below = Below, Mouth = shot.Fish != null ? scene.Mouth(shot) : default,
         };
 
         // The blur under the focus band, in the picture's px: the mock's blur of (1.5 + 2.2·zoom) px at 960 wide, after
@@ -472,7 +502,7 @@ namespace Shop
         {
             var s = shot;
             s.Clear();
-            s.Tau = tau;
+            (s.Tau, s.Below) = (tau, Below);
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State is Beat.Card ? "cheer" : "fish";
             var q = Mathf.Floor(Time.time * 8) / 8;
@@ -597,6 +627,14 @@ namespace Shop
         }
 
         internal static float Ease(float u) => 1 - Mathf.Pow(1 - u, 3);
+
+        // the fish to bite: the test's pick, or the table's
+        Species NextFish()
+        {
+            var fish = NextBite != null ? FishData.Get(NextBite) : FishTable.Bite(Catches.Bait, Game.Phase, Main.Raining, dozing, rng);
+            NextBite = null;
+            return fish;
+        }
 
         float Range(Vector2 r) => Mathf.Lerp(r.x, r.y, (float)rng.NextDouble());
 
