@@ -61,6 +61,8 @@ namespace Shop
         public string Panel { get; private set; }
         /// <summary>Left alone long enough, Satria has nodded off and the rod fishes by itself.</summary>
         public bool Dozing => dozing;
+        /// <summary>The AFK film's director (for tests); a new one each time the view opens.</summary>
+        public FishingFilm Film => film;
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -93,6 +95,11 @@ namespace Shop
         float typed;
         int lines;
         float[] twitches = Array.Empty<float>();
+        // the AFK film: its director and layers, its caption, and the line in its bottom bar and how long it stays
+        FishingFilm film = new();
+        FilmLayers layers;
+        string caption, subText;
+        float subLeft;
 
         static float Speed => Main.Auto ? 100 : 1;
 
@@ -106,6 +113,7 @@ namespace Shop
             v.picture.raycastTarget = false;
             v.picture.texture = v.scene.Texture;
             v.picture.uvRect = new Rect(0, 1, 1, -1); // the scene is drawn top row first
+            v.layers = FilmLayers.Create(v.transform, v.picture, v.scene.Texture, v.scene.Soft);
             v.hints = (RectTransform)Look.Panel("panel", v.transform).transform; // the keys on a card of their own, over the sea
             v.hints.name = "hints";
             v.cast = Board.Keys(v.hints, new[] { ("Space", "Cast, answer a bite, hold to reel") });
@@ -150,6 +158,10 @@ namespace Shop
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
             (lean, squash, step, arloLean, lost) = (default, new Spring { Value = 1 }, default, default, false);
             light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
+            (film, subText, subLeft) = (new FishingFilm(), null, 0);
+            var when = Lang.T(light.Rain ? "rain" : light.Id);
+            caption = Lang.T("Arlo's Jetty") + "\n" + (Game.Chapter is >= 1 and <= 7 ? when + " · " + Lang.F("Night {0}", Game.Chapter) : when);
+            layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
             Fit(Main.Size);
@@ -425,12 +437,25 @@ namespace Shop
             if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
             Pose();
             if (waving is { } w) (shot.Wave, shot.WaveBack) = (Mathf.Min(1, w), waveBack);
-            scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed);
-            var shake = State == Beat.Bite && tau < .3f ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
-            Look.Place(picture.rectTransform, new Rect(area.x + shake * scale, area.y, area.width, area.height));
+            film.Step(Time.deltaTime, dozing, Cue());
+            scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed, film.Amount, film.Amount > 0 ? SoftRadius(film.Now.Zoom) * film.Amount : 0);
+            var shake = State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
+            if (subLeft > 0 && (subLeft -= Time.deltaTime * Speed) <= 0) subText = null;
+            layers.Show(film, caption, subText, shake * scale);
+            if (waving == null) hints.gameObject.SetActive(film.Amount == 0); // no keys over the film
             if (State == Beat.Card) AnimateCatch();
             if (bubble.gameObject.activeSelf && typed < spoken.Length) Type();
         }
+
+        // What the film's director is told this frame.
+        Cue Cue() => new()
+        {
+            Beat = State, Tau = tau, Arlo = arlo, Land = shot.Land, Light = light.Id, Sun = light.Sun, Moon = light.Moon,
+        };
+
+        // The blur under the focus band, in the picture's px: the mock's blur of (1.5 + 2.2·zoom) px at 960 wide, after
+        // the crop's zoom, as the radius of a box blur that spreads as far.
+        static float SoftRadius(float zoom) => (1.5f + 2.2f * zoom) / (3 * zoom) * 1.73f;
 
         // Arlo's line typed out with his voice's blips; the rest is laid out unseen, so no word jumps a line.
         void Type()
@@ -591,7 +616,7 @@ namespace Shop
             var size = new Vector2(FishingScene.W, FishingScene.H) * scale;
             area = new Rect(Mathf.Round((view.x - size.x) / 2), Mathf.Round((view.y - size.y) / 2), size.x, size.y);
             Look.Place(shade.rectTransform, new Rect(Vector2.zero, view));
-            Look.Place(picture.rectTransform, area);
+            layers.Fit(area, scale);
             Look.Move(bubble.rectTransform, area.position + Vector2.one * Margin);
             Hints(keep.gameObject.activeSelf);
         }
@@ -625,6 +650,8 @@ namespace Shop
                 tag.gameObject.SetActive(true);
                 pin.gameObject.SetActive(true);
             }
+            else if (dozing) // in the film it is a subtitle, from the catch till shortly into the release
+                (subText, subLeft) = ("+ " + Lang.T(fish.Name) + "  " + words, RiseSeconds + 20 / 12f);
             else
             {
                 rise.text = "+ " + Lang.T(fish.Name) + "  " + words;
@@ -692,6 +719,11 @@ namespace Shop
             var line = Talk(moment);
             if (string.IsNullOrEmpty(line)) return false;
             (spoken, typed) = (Lang.T(line), 0);
+            if (dozing) // in the film his words are a subtitle, not a bubble
+            {
+                (subText, subLeft, sinceTalk) = ("Arlo: " + spoken, TalkSeconds + spoken.Length / TypeSpeed, 0);
+                return true;
+            }
             words.text = Speaker + spoken; // sized for the whole line, then typed out
             Look.Place(bubble.rectTransform, new Rect(area.x + Margin, area.y + Margin, BubbleWidth, Mathf.Ceil(words.preferredHeight) + 10));
             words.text = Speaker;
