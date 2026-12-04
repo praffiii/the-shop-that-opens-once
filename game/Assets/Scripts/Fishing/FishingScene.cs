@@ -51,6 +51,10 @@ namespace Shop
         public Morph Morph;
         /// <summary>Seconds into the beat.</summary>
         public float Tau;
+        /// <summary>The wave of foam that sweeps between the jetty and this view, 0-1 across the screen (null for none):
+        /// going in it runs left to right with the view behind it; going back (WaveBack) right to left, the jetty behind it.</summary>
+        public float? Wave;
+        public bool WaveBack;
 
         public void Clear()
         {
@@ -58,6 +62,7 @@ namespace Shop
             (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
+            (Wave, WaveBack) = (null, false);
         }
     }
 
@@ -74,7 +79,8 @@ namespace Shop
         public const int W = 320, H = 180, Horizon = 72;
         /// <summary>The jetty's deck row, where the ants stand, and where the courier stands on it.</summary>
         public const int Feet = 120, CourierX = 176;
-        const int Water = 133, JettyEnd = 198, ArloX = 116, RodLength = 30, LampX = 58;
+        const int Water = 133, JettyEnd = 198, ArloX = 116, LampX = 58;
+        public const int RodLength = 30;
         const int Cell = 40, FeetX = 20, FeetY = 37;
         /// <summary>Where a released fish goes back into the water.</summary>
         public static readonly Vector2Int Entry = new(CourierX + 22, 156);
@@ -82,6 +88,7 @@ namespace Shop
         public RectInt HeldAt { get; private set; }
 
         static readonly Color32 Dust = Hex("#ece4d4");
+        static readonly Color32 WaveFoam = Hex("#dee8ff"), WaveCrest = Hex("#fffaf0");
         static readonly Color32 Ink = Hex("#2a1b22"), Pupil = Hex("#1b1016"), White = Hex("#ffffff"), LineColour = Hex("#fffaf0");
         static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#c9d6ff"), Smear = Hex("#ffd9a0");
         static readonly Color32 Pull = Hex("#ff8a7a"), Lamp = Hex("#ffd86a"), AntShadow = new(60, 50, 110, 255);
@@ -232,9 +239,33 @@ namespace Shop
             Bloom(light);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
+            if (s.Wave is { } wave) Wave(wave, s.WaveBack);
 
             Texture.SetPixels32(screen.P);
             Texture.Apply(false);
+        }
+
+        // The wave of foam between the jetty and this view, as the mock draws it: rows two pixels deep, a wobbling front
+        // with a dithered crest, a band of foam behind it, and behind that whatever the wave leaves; ahead of it the
+        // picture is clear, so the world under the view shows through.
+        void Wave(float p, bool back)
+        {
+            const float band = W * .34f;
+            var clear = new Color32(0, 0, 0, 0);
+            for (var y = 0; y < H; y++)
+            {
+                var row = y / 2;
+                var front = Pix.Round(-band + (W + band * 2) * p + Mathf.Sin(row * 2 * .18f + p * 9) * 6.5f + Mathf.Sin(row * 2 * .44f) * 2.5f);
+                var trail = Pix.Round(front - band * .55f);
+                for (var i = 0; i < W; i++) // i runs the way the wave goes
+                {
+                    var at = y * W + (back ? W - 1 - i : i);
+                    if (i < trail) { if (back) screen.P[at] = clear; }
+                    else if (i < front - 3) screen.P[at] = WaveFoam;
+                    else if (i < front || i == front && row % 2 == 0) screen.P[at] = WaveCrest;
+                    else if (!back) screen.P[at] = clear;
+                }
+            }
         }
 
         // ---- the jetty, Arlo, Satria, the rod and the held fish, on their own layer so the sea can mirror it

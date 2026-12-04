@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Shop.Tests
 {
@@ -54,11 +55,12 @@ namespace Shop.Tests
         public IEnumerator AfkLandsOnlyCommons() => Run(async main =>
         {
             await Open(main);
+            await Press(Key.Space);
             var (fought, faced) = (false, false);
             await Until(() =>
             {
                 fought |= main.Fishing.State == FishingView.Beat.Fighting;
-                faced |= main.Fishing.Panel != null;
+                faced |= main.Fishing.Dozing && main.Fishing.Panel != null;
                 return FishData.All.Sum(s => Catches.Get(s.Id)?.Count ?? 0) >= 3;
             }, "three catches while dozing");
             Assert.IsFalse(fought, "A dozing Satria never reels on the bar");
@@ -166,6 +168,8 @@ namespace Shop.Tests
             await Press(Key.Escape);
             await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
             await Open(main);
+            await Press(Key.Space);
+            await Until(() => main.Fishing.Open, "the fishing view again");
             Assert.IsNull(main.Fishing.Panel, "No panel left from before");
         });
 
@@ -192,45 +196,106 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator TheJettyDissolvesIntoTheView() => Run(async main =>
+        public IEnumerator TheFirstCastIsWoundUpOnTheJetty() => Run(async main =>
         {
+            Main.Auto = false;
             var curtain = main.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Curtain");
-            var view = main.Fishing.GetComponent<CanvasGroup>();
-            var (covered, rising, falling, watching, last) = (false, 0, 0, true, 0f);
-            async Awaitable Watch()
+            var courier = main.Place.Player;
+            float Gap() => Vector3.Distance(main.View.transform.position, courier.transform.position);
+            await Open(main);
+            Assert.IsFalse(main.Fishing.Open, "The first cast is wound up on the jetty");
+            Assert.IsNotNull(courier.Held, "with the rod in his hand");
+            var before = Gap();
+            for (var i = 0; i < 10; i++) await Awaitable.NextFrameAsync();
+            Assert.Less(Gap(), before, "The camera pushes in toward him");
+            Hold(true);
+            await Until(() => courier.Pose == "cast", "the rod swung back");
+            Hold(false);
+            await Until(() => main.Fishing.Open, "the fishing view");
+            Assert.AreEqual(FishingScene.W * FishingScene.H, Clear(main), "It opens all jetty, the wave still to come");
+            Assert.AreEqual(FishingView.Beat.Flying, main.Fishing.State, "The view opens on the throw, the float in flight");
+            var (swept, covered) = (false, false);
+            while (main.Fishing.State == FishingView.Beat.Flying)
             {
-                while (watching)
-                {
-                    covered |= curtain.gameObject.activeSelf;
-                    var alpha = view ? view.alpha : 0f;
-                    if (main.Fishing.Open && alpha is > 0f and < 1f)
-                        if (alpha > last) rising++;
-                        else if (alpha < last) falling++;
-                    last = alpha;
-                    await Awaitable.NextFrameAsync();
-                }
+                swept |= Clear(main) is > 0 and < FishingScene.W * FishingScene.H;
+                covered |= curtain.gameObject.activeSelf;
+                await Awaitable.NextFrameAsync();
             }
-            _ = Watch();
+            Assert.IsTrue(swept, "A wave sweeps the view in over the jetty");
+            Assert.IsFalse(covered, "No cream curtain between them");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator LeavingSweepsBackAndSatriaWalksAtOnce() => Run(async main =>
+        {
+            Main.Auto = false;
+            var courier = main.Place.Player;
+            float Gap() => Vector3.Distance(main.View.transform.position, courier.transform.position);
+            await Open(main);
+            await Awaitable.WaitForSecondsAsync(1); // the camera well into its push before the throw
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float on the water");
+            await Press(Key.Escape);
+            var swept = false;
+            while (main.Fishing.Open)
+            {
+                swept |= Clear(main) is > 0 and < FishingScene.W * FishingScene.H;
+                await Awaitable.NextFrameAsync();
+            }
+            Assert.IsTrue(swept, "A wave sweeps the view back off the jetty");
+            await Until(() => main.Place.Controls, "Satria free again");
+            var free = Gap();
+            await Until(() => courier.Held == null, "the rod put away");
+            for (var i = 0; i < 20; i++) await Awaitable.NextFrameAsync();
+            Assert.Greater(Gap(), free + .01f, "The camera eases back after he is free to walk");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator EscBeforeTheCastPutsTheRodAway() => Run(async main =>
+        {
             await Open(main);
             await Press(Key.Escape);
-            await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
-            watching = false;
-
-            Assert.IsFalse(covered, "No cream curtain between the jetty and the view");
-            Assert.Greater(rising, 1, "The view fades in over the jetty");
-            Assert.Greater(falling, 1, "The view fades out over the jetty");
+            await Until(() => main.Place.Controls && main.Place.Player.Held == null, "the rod put away");
+            Assert.IsFalse(main.Fishing.Open, "No fishing view without a cast");
         });
 
         [UnityTest, Timeout(120000)]
         public IEnumerator TheSceneFillsTheScreenUnderItsKeys() => Run(async main =>
         {
             await Open(main);
+            await Press(Key.Space);
+            await Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float on the water");
             var parts = main.Fishing.GetComponentsInChildren<RectTransform>(true);
             var (picture, hints) = (parts.First(p => p.name == "scene"), parts.First(p => p.name == "hints"));
             Assert.AreEqual(Main.Size.y, picture.sizeDelta.y, "The sea fills the screen from top to bottom");
             Assert.IsTrue(hints.gameObject.activeInHierarchy, "The keys stay on screen");
             Assert.LessOrEqual(hints.sizeDelta.x, picture.sizeDelta.x, "The keys sit on the scene");
         });
+
+        [Test]
+        public void AWaveSweepsBetweenTheJettyAndTheView()
+        {
+            const int W = FishingScene.W, Row = 90 * FishingScene.W;
+            var foam = Art.Color("#dee8ff");
+            Color32[] Draw(float wave, bool back)
+            {
+                var shot = new Shot();
+                shot.Clear();
+                (shot.Rod, shot.Land, shot.Dip, shot.Wave, shot.WaveBack) = (-1.15f, new Vector2Int(262, 147), 0, wave, back);
+                var scene = new FishingScene();
+                scene.Draw(shot, FishLight.All["dusk"], "bambu", "merahputih", .1f);
+                return scene.Texture.GetPixels32();
+            }
+            var into = Draw(.5f, false);
+            Assert.AreEqual(255, into[Row + 5].a, "Going in, the view is behind the wave");
+            Assert.AreEqual(0, into[Row + W - 5].a, "and the jetty still shows ahead of it");
+            Assert.Greater(Enumerable.Range(0, W).Count(x => into[Row + x].Equals(foam)), 10, "The wave is a band of foam");
+            var back = Draw(.5f, true);
+            Assert.AreEqual(0, back[Row + W - 5].a, "Leaving, it runs back right to left with the jetty behind it");
+            Assert.AreEqual(255, back[Row + 5].a, "and the view still shows ahead of it");
+            Assert.IsTrue(Draw(1, false).All(p => p.a == 255), "Gone by, it leaves the whole view");
+            Assert.IsTrue(Draw(1, true).All(p => p.a == 0), "Gone back, it leaves the whole jetty");
+        }
 
         [Test]
         public void EveryLightPaintsTheWholeScene()
@@ -291,11 +356,16 @@ namespace Shop.Tests
             }
         }
 
+        // at the end of the jetty, the rod out and the first cast to wind up (the first Space casts it)
         static async Awaitable Open(Main main)
         {
             Assert.IsTrue(await main.Place.WalkAndUse("fish_spot"), "Could not reach the end of the jetty");
-            await Until(() => main.Fishing.Open && main.Fishing.State == FishingView.Beat.Ready, "the fishing view");
+            await Until(() => main.RodOut, "the rod out on the jetty");
         }
+
+        // how many of the fishing view's pixels are clear, the world showing through
+        static int Clear(Main main) => main.Fishing.GetComponentsInChildren<RawImage>(true).First(r => r.name == "scene").texture is Texture2D t
+            ? t.GetPixels32().Count(p => p.a == 0) : 0;
 
         internal static void Hold(bool down) => InputSystem.QueueStateEvent(keyboard, down ? new KeyboardState(Key.Space) : new KeyboardState());
 

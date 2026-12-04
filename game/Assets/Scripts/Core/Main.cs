@@ -54,8 +54,9 @@ namespace Shop
         const string TitlePlace = "grove";
         static readonly Vector2 TitleView = new(300, 236);
         const float FadeSeconds = 0.4f;
-        /// <summary>How far past the courier, toward the camera, the camera looks out to sea before the fishing view (art px).</summary>
-        const float SeaLook = 40f;
+        /// <summary>Winding up the first cast on the jetty, the camera pushes in slowly to this share of its distance over
+        /// PushSeconds and never stops till the throw; leaving, it eases back out over PushBack.</summary>
+        const float PushTo = .68f, PushSeconds = 1.6f, PushBack = .8f;
         /// <summary>How long the light takes to turn when the courier watches the time of day move on.</summary>
         const float TurnSeconds = 3f;
 
@@ -101,6 +102,10 @@ namespace Shop
         public Board Board { get; private set; }
         /// <summary>The screen Satria fishes on at the end of Arlo's jetty (<see cref="FishingView"/>).</summary>
         public FishingView Fishing { get; private set; }
+        /// <summary>At the end of the jetty with the rod out, the first cast still to wind up and throw.</summary>
+        public bool RodOut { get; private set; }
+        // the camera's push in (1: none), and the ease back out from pushFrom while pushBack < PushBack
+        float push = 1f, pushFrom = 1f, pushBack = PushBack;
         /// <summary>Arlo's tackle box on the jetty: rod, bait and float (<see cref="Shop.Tackle"/>).</summary>
         public Tackle Tackle { get; private set; }
         public Reveal Reveal { get; private set; }
@@ -550,6 +555,7 @@ namespace Shop
             View.backgroundColor = Grade.Of(Place.World.Bg);
             look = null;
             gliding = false;
+            (push, pushBack) = (1f, PushBack);
             FrameCamera(0f);
         }
 
@@ -685,24 +691,27 @@ namespace Shop
         }
 
         /// <summary>
-        /// Satria fishes at the end of the jetty till the player leaves: the camera eases toward the sea as the jetty
-        /// dissolves into the fishing view, to the fishing theme over the coast's sea, and dissolves back. Arlo keeps him company when he is on
-        /// the jetty (fishing, or sitting there at dusk). Nothing in it moves the story.
+        /// Satria fishes at the end of the jetty till the player leaves. He takes the rod out there and winds up the first
+        /// cast (Space or the mouse, held) as the camera pushes slowly in; on the throw a wave of foam sweeps the fishing
+        /// view in, to the fishing theme over the coast's sea. Leaving, he lifts the rod onto his shoulder, the wave sweeps
+        /// back to the jetty, and he can walk at once as the camera eases back out. Esc before the cast puts the rod away.
+        /// Arlo keeps him company when he is on the jetty (fishing, or sitting there at dusk). Nothing in it moves the story.
         /// </summary>
         public async Awaitable GoFishing()
         {
             Hold();
+            var rod = Catches.Rod;
             try
             {
+                courier.FaceTo(courier.Feet.x + 50); // out to sea, the way the fishing view shows him
+                if (await WindUp(rod) is not { } reach) return;
                 var arlo = Place.Who("arlo") is { Pose: "fish" or "sit" };
-                var glide = LookAt(courier.Feet + new Vector2(0, SeaLook));
                 Sound.Mood("fishing", false, "coast");
-                var session = Fishing.Show(arlo, new System.Random());
-                await Fishing.Dissolve(true); // the jetty dissolves into the close view of its end as the camera turns to the sea
-                await glide;
-                await session;
+                await Fishing.Show(arlo, new System.Random(), reach);
+                courier.Still("cast", 1); // the rod on his shoulder, as the fishing view leaves him
+                courier.Held = WorldRod.Sprite(rod, -2.5f, courier.Facing);
                 Sound.Mood(Place.Def.Music, Place.Def.Indoors);
-                await Fishing.Dissolve(false);
+                await Fishing.SweepBack();
             }
             finally
             {
@@ -710,10 +719,61 @@ namespace Shop
                 if (!destroyCancellationToken.IsCancellationRequested) // not when the game itself is closing
                 {
                     Sound.Mood(Place.Def.Music, Place.Def.Indoors);
-                    await LookAt(null);
+                    courier.Pose = "idle";
+                    (pushFrom, pushBack) = (push, 0f);
                     Release();
+                    Run(PutRodAway(courier.Held));
                 }
             }
+        }
+
+        // Rod out on the jetty, the first cast held back and thrown as the camera pushes in; the throw's reach (see
+        // FishingView.Reach), or null when the player leaves first.
+        async Awaitable<int?> WindUp(string rod)
+        {
+            RodOut = true;
+            try
+            {
+                courier.Pose = "idle";
+                courier.Held = WorldRod.Sprite(rod, FishingView.RestRod, courier.Facing);
+                var (t, held, winding) = (0f, 0f, false);
+                while (true)
+                {
+                    await Frame();
+                    t += Time.deltaTime;
+                    var u = Mathf.Min(1, t / PushSeconds);
+                    push = Mathf.Lerp(1, PushTo, -(Mathf.Cos(Mathf.PI * u) - 1) / 2); // ease in and out, slow at both ends
+                    if (!winding)
+                    {
+                        if (Controls.Cancel) return null;
+                        winding = Controls.Interact || Controls.Click; // a fresh press: the one that took the rod out is no wind-up
+                        continue;
+                    }
+                    if (FishingView.Holding)
+                    {
+                        held += Time.deltaTime;
+                        var back = FishingView.WindBack(held);
+                        courier.Still("cast", back < .5f ? 0 : 1);
+                        courier.Held = WorldRod.Sprite(rod, Mathf.Lerp(-1.4f, -2.6f, back), courier.Facing);
+                        continue;
+                    }
+                    courier.Still("cast", 2); // the throw: the wave takes it from here
+                    courier.Held = WorldRod.Sprite(rod, -1.9f, courier.Facing);
+                    Sound.Play("cast");
+                    return FishingView.Reach(held);
+                }
+            }
+            finally
+            {
+                RodOut = false;
+            }
+        }
+
+        // The rod back over his shoulder, he puts it away once the camera has eased back out, or as soon as he walks off.
+        async Awaitable PutRodAway(Sprite rod)
+        {
+            for (var t = 0f; t < PushBack && !courier.Walking && courier.Held == rod; t += Time.deltaTime) await Frame();
+            if (courier && courier.Held == rod) courier.Held = null;
         }
 
         // Arlo's tackle box; with him away, his note on the lid first.
@@ -829,7 +889,12 @@ namespace Shop
         // canvas px per art px there, and focuses on it.
         void FrameCamera(float delta)
         {
-            var view = Size / WorldZoom;
+            if (pushBack < PushBack)
+            {
+                pushBack += delta;
+                push = Mathf.Lerp(pushFrom, 1f, 1 - Mathf.Pow(1 - Mathf.Min(1, pushBack / PushBack), 3));
+            }
+            var view = Size / WorldZoom * push;
             var size = (Vector2)Place.World.Size;
             var following = look == null && Place.Player;
             var target = look ?? (Place.Player ? courier.Feet : TitleView);
@@ -867,11 +932,11 @@ namespace Shop
                 camClimb = 0f;
             }
             var turn = Quaternion.Euler(Art.Pitch, 0, 0);
-            var distance = Screen.height / (2f * factor * WorldZoom) * Place.Scale.x / Mathf.Tan(Fov * Mathf.Deg2Rad / 2);
+            var distance = Screen.height / (2f * factor * WorldZoom) * Place.Scale.x / Mathf.Tan(Fov * Mathf.Deg2Rad / 2) * push;
             var at = Place.transform.TransformPoint(Art.World(cam, camHeight));
             View.transform.SetPositionAndRotation(at - turn * Vector3.forward * distance, turn);
             focus.focusDistance.Override(distance);
-            focus.aperture.Override(Aperture * WorldZoom * WorldZoom);
+            focus.aperture.Override(Aperture * WorldZoom * WorldZoom / (push * push)); // the same blur as the view narrows
         }
 
         // The art point under a screen point: walks the mouse's ray down to the ground, reading the height where it lands.
