@@ -60,6 +60,14 @@ namespace Shop
         public string After;
         /// <summary>Stops they walk round in turn, starting at the first, instead of staying at <see cref="At"/>.</summary>
         public Stop[] Round;
+        /// <summary>
+        /// A job's length: the loads they deliver (a carrying stop to the next stop that does not carry), or, if they
+        /// never put their load down, the rounds they walk; then they keep <see cref="Then"/> for the rest of the phase.
+        /// 0 walks the round for ever.
+        /// </summary>
+        public int Laps;
+        /// <summary>What they keep once their job is done.</summary>
+        public Stop Then;
         /// <summary>What they say when the chapter has nothing for them: the first line, then the next each time they are talked to again, round.</summary>
         public string[] Lines;
         /// <summary>A keepsake of theirs they keep in hand (Pip and Mochi), or null.</summary>
@@ -83,6 +91,10 @@ namespace Shop
         public bool Carry;
         /// <summary>They run on the walk from here to the next stop.</summary>
         public bool Run;
+        /// <summary>At a carrying stop: the loads waiting there for the job, (x, y) feet and z height in art px, taken last first.</summary>
+        public Vector3[] Pile;
+        /// <summary>Where the stop where they put the load down lays each lap's load, in turn, (x, y) feet and z height in art px; none: the load is taken in.</summary>
+        public Vector3[] Drops;
     }
 
     /// <summary>A place to explore: its art, the people in it, its hotspots and where the courier can arrive.</summary>

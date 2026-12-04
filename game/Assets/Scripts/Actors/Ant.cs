@@ -189,15 +189,19 @@ namespace Shop
             return item.gameObject;
         }
 
-        /// <summary>Leaves its load (Art/chars/loads/&lt;id&gt;) lying where the lift pose sets it down, turned to <paramref name="side"/>.</summary>
-        public GameObject SetDown(int side)
+        /// <summary>
+        /// Leaves one of its loads (Art/chars/loads/&lt;id&gt;) lying at <paramref name="spot"/>, turned to
+        /// <paramref name="side"/>: (x, y) its feet, z how high over the ground it lies (on a stall, on another load).
+        /// </summary>
+        public GameObject SetDown(int side, Vector3 spot)
         {
             var load = new GameObject("load").transform;
             load.SetParent(transform.parent, false);
             load.localRotation = Art.Leaning;
             load.localScale = Art.LeaningScale;
             var world = transform.parent.GetComponent<BakedArt>();
-            load.localPosition = Art.World(feet, (world ? world.Relief.Stand(feet, Tall) : 0) + floor); // behind an ant on the same spot
+            Vector2 at = spot;
+            load.localPosition = Art.World(at, (world ? world.Relief.Stand(at, Tall) : 0) + spot.z); // behind an ant on the same spot
             var art = Part("art", load);
             var cell = Vector2Int.RoundToInt(Art.Point(Cast["cell"]));
             art.sprite = Art.Sprite(Art.Texture($"chars/loads/{Id}"), new RectInt(Vector2Int.zero, cell), Vector2Int.RoundToInt(Art.Point(Cast["feet"])));
