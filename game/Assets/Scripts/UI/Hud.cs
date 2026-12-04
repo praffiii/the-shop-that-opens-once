@@ -39,6 +39,9 @@ namespace Shop
         const float BarkSeconds = 2.6f;
         const int BarksAtOnce = 2;
 
+        /// <summary>The day dial, for tests.</summary>
+        public Dial Dial => dial;
+
         public static Hud Create(Transform parent)
         {
             var hud = Look.Node("Hud", parent).gameObject.AddComponent<Hud>();

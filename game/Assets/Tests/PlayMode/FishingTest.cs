@@ -615,7 +615,7 @@ namespace Shop.Tests
         }
 
         // the first cast thrown from the jetty and the fishing view swept in, the float in flight
-        static async Awaitable Open(Main main)
+        internal static async Awaitable Open(Main main)
         {
             await AtTheEnd(main);
             await Until(() => main.Fishing.Open, "the fishing view");
