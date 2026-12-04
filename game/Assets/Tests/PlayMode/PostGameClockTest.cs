@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -8,8 +9,8 @@ namespace Shop.Tests
 {
     /// <summary>
     /// The post-game's day runs by itself: the phases turn in order and the night rolls into the next day's morning, the
-    /// light blends over a phase's last minute, the dial's hand follows the clock, and the clock stops for a talk but not
-    /// for the fishing view.
+    /// light blends over a phase's last minute, the dial's hand follows the clock, the clock stops for a talk but not
+    /// for the fishing view, and at a turn the villagers walk off and on through the ways out, a job going on as it was.
     /// </summary>
     public sealed class PostGameClockTest
     {
@@ -65,6 +66,56 @@ namespace Shop.Tests
             // Esc lets a bite go or wakes Satria before it leaves
             while (main.Fishing.Open && main.Fishing.State != FishingView.Beat.Stowing) await FishingTest.Press(UnityEngine.InputSystem.Key.Escape);
             await FishingTest.Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator VillagersWalkInAndOutByTheWaysOut() => PostGameTest.Run(async main =>
+        {
+            await main.Go("square", "from_east");
+            var place = main.Place;
+            var ways = place.Def.Hotspots.Where(h => h.ExitTo != null).Select(h => h.At + h.Spot).ToList();
+            var mia = place.Actor("mia");
+            var before = new HashSet<Ant>(place.People);
+            var seen = before.ToDictionary(a => a, a => (first: a.Feet, last: a.Feet));
+            void Track()
+            {
+                foreach (var a in place.People) seen[a] = seen.TryGetValue(a, out var s) ? (s.first, a.Feet) : (a.Feet, a.Feet);
+            }
+            Clock.Seconds = 350;
+            Clock.Speed = 1;
+            while (Game.Phase != Phase.Midday)
+            {
+                Track();
+                await Awaitable.NextFrameAsync();
+            }
+            for (var end = Time.time + 30; Time.time < end; await Awaitable.NextFrameAsync()) Track();
+
+            var after = new HashSet<Ant>(place.People);
+            bool ByAWayOut(Vector2 at) => ways.Any(w => Vector2.Distance(w, at) < 12);
+            foreach (var (a, (first, last)) in seen)
+            {
+                if (!before.Contains(a)) Assert.IsTrue(ByAWayOut(first), $"Someone came in at {first}, not by a way out");
+                if (!after.Contains(a)) Assert.IsTrue(ByAWayOut(last), $"Someone went off at {last}, not by a way out");
+            }
+            Assert.IsTrue(seen.Keys.Any(a => !before.Contains(a)), "Nobody came out for midday");
+            Assert.IsTrue(before.Any(a => !after.Contains(a)), "Nobody went home after the morning");
+            Assert.AreSame(mia, place.Actor("mia"), "Mia stays herself");
+            Assert.Less(Vector2.Distance(mia.Feet, new Vector2(562, 568)), 2f, "Mia goes on to her midday talk");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AJobCarriesOverTheTurn() => PostGameTest.Run(async main =>
+        {
+            Villager.Forget();
+            await main.Go("station", "from_square");
+            var porter = main.Place.Actor("porter").GetComponent<Villager>();
+            Clock.Speed = 1;
+            while (porter.LapsDone < 1) await Awaitable.NextFrameAsync();
+            Clock.Seconds = 359.5f;
+            var job = (porter.LapsDone, porter.Piled);
+            while (Game.Phase != Phase.Midday) await Awaitable.NextFrameAsync();
+            Assert.AreSame(porter, main.Place.Actor("porter").GetComponent<Villager>(), "The porter stays himself");
+            Assert.AreEqual(job, (porter.LapsDone, porter.Piled), "The job goes on where it was");
         });
 
         [UnityTest, Timeout(120000)]
