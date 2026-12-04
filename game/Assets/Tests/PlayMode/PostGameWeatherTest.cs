@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -7,8 +8,8 @@ namespace Shop.Tests
 {
     /// <summary>
     /// The post-game's weather in the places: a cloudy day greys the light, a storm rains hard and darkens it with its own
-    /// wind, fog lies pale over the place and lifts by midday, lightning strikes with thunder after, and a story chapter
-    /// keeps its own weather.
+    /// wind, fog lies pale over the place and lifts by midday, lightning strikes with thunder after, a story chapter keeps
+    /// its own weather, and Daniel's radio tells tomorrow's.
     /// </summary>
     public sealed class PostGameWeatherTest
     {
@@ -98,6 +99,19 @@ namespace Shop.Tests
             var flashes = Lightning.Flashes;
             for (var end = Time.time + 25; Time.time < end;) await Awaitable.NextFrameAsync();
             Assert.AreEqual(flashes, Lightning.Flashes);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheRadioGivesTomorrowsForecast() => PostGameTest.Run(async main =>
+        {
+            Game.Seed = Seed;
+            Game.Day = 12; // tomorrow, day 13, is a full moon
+            var said = new List<string>();
+            main.Talk.Said += said.Add;
+            await PostGameTest.Use(main, "radio");
+            main.Talk.Said -= said.Add;
+            CollectionAssert.AreEqual(Almanac.Forecast(Seed, 12), said);
+            Assert.AreEqual(2, said.Count, "The high tide tomorrow night");
         });
 
         // A story chapter with nothing in it: Satria in the square at dusk.

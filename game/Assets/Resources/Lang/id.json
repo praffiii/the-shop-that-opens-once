@@ -1735,5 +1735,11 @@
 "{0}\n<color=#7a452e>{1}</color>": "{0}\n<color=#7a452e>{1}</color>",
 "{0} cm · {1} · ×{2}": "{0} cm · {1} · ×{2}",
 "{0}, Day {1}. Time moves on with the story.": "{0}, Hari {1}. Waktu bergerak mengikuti cerita.",
-"{0}, Day {1}. The day goes on by itself.": "{0}, Hari {1}. Hari berjalan dengan sendirinya."
+"{0}, Day {1}. The day goes on by itself.": "{0}, Hari {1}. Hari berjalan dengan sendirinya.",
+"Clear skies all day tomorrow, and a calm sea.": "Besok langit bersih sepanjang hari, laut tenang.",
+"Thick cloud from the west tomorrow, but no rain.": "Besok awan tebal dari barat, tapi tidak akan hujan.",
+"Drizzle from first light tomorrow. Take an umbrella.": "Besok gerimis dari pagi, bawa payung kalian.",
+"A storm from the south tomorrow. Fishermen, moor your boats.": "Besok badai dari selatan. Nelayan, tambatkan perahu kalian.",
+"Thick fog before dawn tomorrow, lifting by midday.": "Besok kabut tebal turun sebelum subuh, hilang menjelang siang.",
+"And a high tide tomorrow night.": "Dan air pasang tinggi besok malam."
 }
