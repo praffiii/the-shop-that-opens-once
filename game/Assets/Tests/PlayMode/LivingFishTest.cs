@@ -178,5 +178,56 @@ namespace Shop.Tests
                     if (Vector2.Distance(new Vector2(x + .5f, y + .5f), centre) <= 14 && System.Array.IndexOf(deep, px[y * FishingScene.W + x]) < 0) near++;
             Assert.GreaterOrEqual(near, 20, $"the fish's pixels round {centre}");
         }
+
+        // a dusk scene drawn once at the clock's 0.1 s, with the film's grade and soft copy as given
+        static FishingScene Filmed(float film, float soft)
+        {
+            var shot = new Shot();
+            shot.Clear();
+            (shot.Rod, shot.Land, shot.Dip) = (FishingView.RestRod, new Vector2Int(262, 147), 0);
+            var scene = new FishingScene();
+            scene.Draw(shot, FishLight.All["dusk"], "bambu", "merahputih", .1f, film, soft);
+            return scene;
+        }
+
+        static float Brightness(Color32[] px)
+        {
+            var sum = 0f;
+            foreach (var p in px) sum += p.r + p.g + p.b;
+            return sum / px.Length;
+        }
+
+        static long Edges(Color32[] px)
+        {
+            long sum = 0;
+            for (var y = 0; y < FishingScene.H; y++)
+                for (var x = 1; x < FishingScene.W; x++)
+                {
+                    Color32 a = px[y * FishingScene.W + x], b = px[y * FishingScene.W + x - 1];
+                    sum += Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+                }
+            return sum;
+        }
+
+        [Test]
+        public void TheSoftCopyLeavesThePictureAlone()
+        {
+            CollectionAssert.AreEqual(Filmed(0, 0).Texture.GetPixels32(), Filmed(0, 2).Texture.GetPixels32());
+        }
+
+        [Test]
+        public void TheFilmGradeGlows()
+        {
+            // the mock's grade: more contrast and colour, under a soft glow of the whole frame that lifts it overall
+            Assert.Greater(Brightness(Filmed(1, 0).Texture.GetPixels32()), Brightness(Filmed(0, 0).Texture.GetPixels32()) + 5);
+        }
+
+        [Test]
+        public void TheSoftCopyIsSofter()
+        {
+            var scene = Filmed(1, 2);
+            Assert.AreEqual((FishingScene.W, FishingScene.H, FilterMode.Bilinear), (scene.Soft.width, scene.Soft.height, scene.Soft.filterMode));
+            Assert.Less(Edges(scene.Soft.GetPixels32()), Edges(scene.Texture.GetPixels32()) * .7f);
+        }
     }
 }
