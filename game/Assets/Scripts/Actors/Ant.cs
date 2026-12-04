@@ -191,7 +191,7 @@ namespace Shop
 
         /// <summary>
         /// Leaves one of its loads (Art/chars/loads/&lt;id&gt;) lying at <paramref name="spot"/>, turned to
-        /// <paramref name="side"/>: (x, y) its feet, z how high over the ground it lies (on a stall, on another load).
+        /// <paramref name="side"/>: (x, y) the middle of its bottom edge, z how high over the ground it lies (on another load).
         /// </summary>
         public GameObject SetDown(int side, Vector3 spot)
         {
@@ -201,12 +201,13 @@ namespace Shop
             load.localScale = Art.LeaningScale;
             var world = transform.parent.GetComponent<BakedArt>();
             Vector2 at = spot;
-            load.localPosition = Art.World(at, (world ? world.Relief.Stand(at, Tall) : 0) + spot.z); // behind an ant on the same spot
+            // drawn spot.z px up the screen, on the ground line of its spot (raising h alone only nears the camera)
+            load.localPosition = Art.World(at - new Vector2(0, spot.z), (world ? world.Relief.Stand(at, Tall) : 0) + spot.z); // behind an ant on the same spot
             var art = Part("art", load);
             var cell = Vector2Int.RoundToInt(Art.Point(Cast["cell"]));
             art.sprite = Art.Sprite(Art.Texture($"chars/loads/{Id}"), new RectInt(Vector2Int.zero, cell), Vector2Int.RoundToInt(Art.Point(Cast["feet"])));
             art.transform.localScale = new Vector3(side, 1, 1);
-            art.transform.localPosition = new Vector3(side < 0 ? 1 : 0, 0); // mirrored like the body
+            art.transform.localPosition = new Vector3((side < 0 ? 1 : 0) - 10 * side, 0); // mirrored like the body, the load (drawn 10 px before the feet) centred on its spot
             return load.gameObject;
         }
 
