@@ -16,6 +16,8 @@ namespace Shop
 
         static Rect R(float x, float y, float w, float h) => new(x, y, w, h);
         static Vector2 V(float x, float y) => new(x, y);
+        // a load set down at (x, y), z px up (on another load)
+        static Vector3 L(float x, float y, float z = 0) => new(x, y, z);
 
         // The Prologue's Day 0, and every chapter after it.
         static readonly int[] DayZero = { 0 }, AfterDayZero = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, Nights = { 1, 2, 3, 4, 5, 6, 7 };
@@ -42,19 +44,22 @@ namespace Shop
         // instead of their everyday mornings on the square and middays at home; the shop in the grove is gone
         static readonly int[] DayEight = { 8 }, BeforeDayEight = { 0, 1, 2, 3, 4, 5, 6, 7, 9 }, NotNightTwoNorEight = { 0, 1, 3, 4, 5, 6, 7, 9 }, NotNightFourNorEight = { 0, 1, 2, 3, 5, 6, 7, 9 };
 
-        // The coast's fisher carries the catch landed at the jetty's foot to the fish rack; the salt worker rakes the
-        // salt pans and carries the sacks to the salt store.
+        // The coast's fisher carries the three crates of the catch landed at the jetty's foot to the fish rack, then
+        // keeps by it; the salt worker rakes a sack of salt up from the pans three times, stacks them by the salt store,
+        // then sweeps before it.
         static readonly Stop[] FisherRound =
         {
-            new Stop { At = V(486, 606), Pose = "lift", Facing = -1, Wait = 3f, Carry = true },
-            new Stop { At = V(820, 536), Pose = "lift", Facing = -1, Wait = 3f },
+            new Stop { At = V(486, 606), Pose = "lift", Facing = -1, Wait = 3f, Carry = true, Pile = new[] { L(462, 607), L(472, 607), L(467, 607, 7) } },
+            new Stop { At = V(820, 536), Pose = "lift", Facing = -1, Wait = 3f, Drops = new[] { L(798, 530), L(808, 530), L(803, 530, 7) } },
         };
+        static readonly Stop FisherThen = new() { At = V(820, 536), Pose = "idle", Facing = -1 };
         static readonly Stop[] SalterRound =
         {
             new Stop { At = V(186, 528), Pose = "rake", Facing = 1, Wait = 5f },
             new Stop { At = V(242, 530), Pose = "rake", Facing = 1, Wait = 5f, Carry = true },
-            new Stop { At = V(244, 452), Pose = "lift", Facing = 1, Wait = 3f },
+            new Stop { At = V(232, 454), Pose = "lift", Facing = 1, Wait = 3f, Drops = new[] { L(246, 450), L(256, 450), L(251, 450, 7) } },
         };
+        static readonly Stop SalterThen = new() { At = V(230, 460), Pose = "sweep", Facing = 1 };
         static readonly string[] FisherLines =
         {
             "Arlo catches them, I carry them. He says that makes him the brains. I say it makes me the back.",
@@ -147,12 +152,14 @@ namespace Shop
                     new Person
                     {
                         Id = "porter", Label = "Porter", Spot = V(0, -10), Phases = new[] { Phase.Morning, Phase.Midday },
-                        // a sack from the pile in the yard up to Helen's stall, set down by her crates, and back for the next
+                        // four sacks from the pile in the yard up to Helen's stall, stacked by her crates, then he keeps by them
+                        Laps = 4,
                         Round = new[]
                         {
-                            new Stop { At = V(432, 432), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true },
-                            new Stop { At = V(234, 314), Pose = "lift", Facing = -1, Wait = 2.5f },
+                            new Stop { At = V(432, 432), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true, Pile = new[] { L(410, 434), L(420, 434), L(410, 434, 7), L(420, 434, 7) } },
+                            new Stop { At = V(220, 326), Pose = "lift", Facing = -1, Wait = 2.5f, Drops = new[] { L(190, 314), L(200, 314), L(190, 314, 7), L(200, 314, 7) } },
                         },
+                        Then = new Stop { At = V(220, 326), Pose = "idle", Facing = 1 },
                         Lines = new[]
                         {
                             "Sugar and tea for Helen's stall. She goes through a sack a week, pouring for a train that never comes.",
@@ -321,11 +328,14 @@ namespace Shop
                     new Person
                     {
                         Id = "baker", Label = "Baker", Spot = V(0, 12), Chapters = AfterDayZero, Phases = new[] { Phase.Night },
+                        // three trays in through the bakery door for the morning, then he waits at it
+                        Laps = 3,
                         Round = new[]
                         {
-                            new Stop { At = V(262, 654), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true },
+                            new Stop { At = V(262, 654), Pose = "lift", Facing = 1, Wait = 2.5f, Carry = true, Pile = new[] { L(278, 660), L(288, 660), L(283, 660, 7) } },
                             new Stop { At = V(462, 398), Pose = "lift", Facing = -1, Wait = 3f },
                         },
+                        Then = new Stop { At = V(462, 398), Pose = "idle", Away = true },
                         Lines = new[]
                         {
                             "Flour for the morning. The oven's lit at four, and four comes sooner than you'd think.",
@@ -342,11 +352,14 @@ namespace Shop
                     new Person
                     {
                         Id = "mia", Label = "Mia", Spot = V(0, 12), Chapters = NotNightTwoNorEight, Phases = new[] { Phase.Morning },
+                        // three crates from her door to her stall, stacked at its end, then she minds the stall
+                        Laps = 3,
                         Round = new[]
                         {
-                            new Stop { At = V(950, 628), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true },
-                            new Stop { At = V(562, 568), Pose = "lift", Facing = -1, Wait = 3f },
+                            new Stop { At = V(950, 628), Pose = "lift", Facing = 1, Wait = 2.5f, Carry = true, Pile = new[] { L(962, 624), L(972, 624), L(967, 624, 7) } },
+                            new Stop { At = V(586, 568), Pose = "lift", Facing = -1, Wait = 3f, Drops = new[] { L(560, 556), L(570, 556), L(565, 556, 7) } },
                         },
+                        Then = new Stop { At = V(586, 568), Pose = "idle", Facing = -1, Watch = true },
                         Lines = new[]
                         {
                             "Cabbages up front, carrots behind. If Pip runs past you, tell him to stop for breakfast.",
@@ -357,6 +370,9 @@ namespace Shop
                     new Person
                     {
                         Id = "pip", Label = "Pip", Spot = V(0, 12), Chapters = NotNightTwoNorEight, Phases = new[] { Phase.Morning },
+                        // a letter under each door, then he sits before the post office
+                        Laps = 2,
+                        Then = new Stop { At = V(316, 606), Pose = "sit", Facing = 1 },
                         Round = new[]
                         {
                             new Stop { At = V(310, 628), Pose = "lift", Facing = -1, Wait = 2f, Carry = true },
@@ -461,8 +477,8 @@ namespace Shop
                             "The archive keeps. Paper is patient, if you let it be.",
                         },
                     },
-                    // The flower seller waters the white and the yellow flowers out on the west lawn, then sets her pots
-                    // straight at her stall, while a shopper goes round the stalls with her basket: home, the bread
+                    // The flower seller waters the white and the yellow flowers out on the west lawn, then the pots at
+                    // her stall, while a shopper goes round the stalls with her basket: home, the bread
                     // stall, the flowers, Mia's vegetables, and home again. At dusk the flower seller
                     // carries her pots home and the shopper rests on the bench under the oak.
                     new Person
@@ -472,7 +488,7 @@ namespace Shop
                         {
                             new Stop { At = V(406, 692), Pose = "water", Facing = 1, Wait = 5f },
                             new Stop { At = V(136, 692), Pose = "water", Facing = 1, Wait = 5f },
-                            new Stop { At = V(520, 748), Pose = "lift", Facing = 1, Wait = 4f },
+                            new Stop { At = V(520, 748), Pose = "water", Facing = 1, Wait = 4f },
                         },
                         Lines = new[]
                         {
@@ -484,6 +500,9 @@ namespace Shop
                     new Person
                     {
                         Id = "shopper", Label = "Shopper", Spot = V(-16, 6), Phases = new[] { Phase.Morning, Phase.Midday },
+                        // once round the stalls with her basket, then she lingers over the flowers
+                        Laps = 1,
+                        Then = new Stop { At = V(560, 752), Pose = "look", Facing = -1 },
                         Round = new[]
                         {
                             new Stop { At = V(1110, 628), Pose = "lift", Facing = -1, Wait = 3f, Carry = true },
@@ -501,11 +520,14 @@ namespace Shop
                     new Person
                     {
                         Id = "florist", Label = "Flower seller", Spot = V(-16, 6), Phases = new[] { Phase.Dusk },
+                        // three pots in through her door, then she shuts up
+                        Laps = 3,
                         Round = new[]
                         {
-                            new Stop { At = V(520, 750), Pose = "lift", Facing = 1, Wait = 3f, Carry = true },
+                            new Stop { At = V(520, 750), Pose = "lift", Facing = 1, Wait = 3f, Carry = true, Pile = new[] { L(552, 746), L(542, 746), L(532, 746) } },
                             new Stop { At = V(140, 602), Pose = "lift", Facing = -1, Wait = 3f },
                         },
+                        Then = new Stop { At = V(140, 602), Pose = "idle", Away = true },
                         Lines = new[]
                         {
                             "Pots in for the night. They'd keep out here, but I sleep better with them indoors.",
@@ -800,6 +822,9 @@ namespace Shop
                     new Person
                     {
                         Id = "farmhand", Label = "Farmhand", Spot = V(0, 14), Phases = new[] { Phase.Morning, Phase.Midday },
+                        // three baskets of windfalls into the crates, then a sit under the tree
+                        Laps = 3,
+                        Then = new Stop { At = V(498, 422), Pose = "sit", Facing = 1 },
                         Round = new[]
                         {
                             new Stop { At = V(452, 404), Pose = "lift", Facing = -1, Wait = 3f, Carry = true },
@@ -819,9 +844,12 @@ namespace Shop
                         Round = new[]
                         {
                             new Stop { At = V(500, 714), Pose = "tend", Facing = 1, Wait = 5f },
-                            new Stop { At = V(548, 714), Pose = "tend", Facing = -1, Wait = 5f, Carry = true },
-                            new Stop { At = V(330, 478), Pose = "lift", Facing = -1, Wait = 3f },
+                            new Stop { At = V(548, 714), Pose = "tend", Facing = -1, Wait = 5f, Carry = true, Pile = new[] { L(538, 716) } },
+                            new Stop { At = V(326, 452), Pose = "lift", Facing = -1, Wait = 3f, Drops = new[] { L(314, 446) } },
                         },
+                        // one pail up to Nora's steps, then back to the pen
+                        Laps = 1,
+                        Then = new Stop { At = V(500, 714), Pose = "tend", Facing = 1 },
                         Lines = new[]
                         {
                             "Fresh honeydew for Grandma Nora. She says it keeps her fingers quick at the loom.",
@@ -1045,10 +1073,10 @@ namespace Shop
                     // A fisher carries the catch landed at the jetty's foot, crate by crate, to the fish rack; the salt worker
                     // rakes the salt pans on the sand and carries the sacks to the salt store. At dusk the fisher sits on the rowboat pulled up on the
                     // sand and the salt worker sweeps the store's step.
-                    new Person { Id = "fisher", Label = "Fisher", Spot = V(14, 0), Chapters = NotNightThree, Phases = new[] { Phase.Morning }, Round = FisherRound, Lines = FisherLines },
-                    new Person { Id = "fisher", Label = "Fisher", Spot = V(14, 0), Phases = new[] { Phase.Midday }, Round = FisherRound, Lines = FisherLines },
-                    new Person { Id = "salter", Label = "Salt worker", Spot = V(0, 14), Chapters = NotNightThree, Phases = new[] { Phase.Morning }, Round = SalterRound, Lines = SalterLines },
-                    new Person { Id = "salter", Label = "Salt worker", Spot = V(0, 14), Phases = new[] { Phase.Midday }, Round = SalterRound, Lines = SalterLines },
+                    new Person { Id = "fisher", Label = "Fisher", Spot = V(14, 0), Chapters = NotNightThree, Phases = new[] { Phase.Morning }, Round = FisherRound, Laps = 3, Then = FisherThen, Lines = FisherLines },
+                    new Person { Id = "fisher", Label = "Fisher", Spot = V(14, 0), Phases = new[] { Phase.Midday }, Round = FisherRound, Laps = 3, Then = FisherThen, Lines = FisherLines },
+                    new Person { Id = "salter", Label = "Salt worker", Spot = V(0, 14), Chapters = NotNightThree, Phases = new[] { Phase.Morning }, Round = SalterRound, Laps = 3, Then = SalterThen, Lines = SalterLines },
+                    new Person { Id = "salter", Label = "Salt worker", Spot = V(0, 14), Phases = new[] { Phase.Midday }, Round = SalterRound, Laps = 3, Then = SalterThen, Lines = SalterLines },
                     // Night 3's morning: the fisher and the salt worker over their coffee on the stall's terrace (the
                     // rumour of Theo's chain), Leo stretching by the stall after his run, Valdo pacing the beach street
                     // to see whether a road could be laid to the jetty
@@ -1311,9 +1339,12 @@ namespace Shop
                         Round = new[]
                         {
                             new Stop { At = V(431, 332), Pose = "knead", Facing = 1, Wait = 8f },
-                            new Stop { At = V(380, 346), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true },
+                            new Stop { At = V(380, 346), Pose = "lift", Facing = -1, Wait = 2.5f, Carry = true, Pile = new[] { L(368, 348), L(368, 348, 7), L(368, 348, 14) } },
                             new Stop { At = V(483, 324), Pose = "lift", Facing = 1, Wait = 2.5f },
                         },
+                        // three trays out onto the bread shelves, then back to the dough
+                        Laps = 3,
+                        Then = new Stop { At = V(431, 332), Pose = "knead", Facing = 1 },
                         Lines = new[]
                         {
                             "Morning! First batch is out. Take a roll, they're better warm. So is the news.",

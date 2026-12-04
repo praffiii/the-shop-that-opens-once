@@ -74,11 +74,13 @@ namespace Shop.Tests
             for (var i = 0; i < 2; i++)
             {
                 var spot = def.Round[1].Drops[i];
-                var at = v.Laid(i).transform.localPosition; // Art.World: (x, h, -(y + h))
+                var at = v.Laid(i).transform.localPosition; // Art.World: (x, h, -(y + h)), y the art row it is drawn on
                 Assert.AreEqual(spot.x, at.x, .01f, $"drop {i} on its column");
-                Assert.AreEqual(spot.y, -at.z - at.y, .01f, $"drop {i} on its feet line");
+                Assert.AreEqual(spot.y - spot.z, -at.z - at.y, .01f, $"drop {i} drawn its height up from its spot");
             }
-            Assert.AreEqual(7f, v.Laid(1).transform.localPosition.y - v.Laid(0).transform.localPosition.y, .01f, "the second sack sits on the first");
+            var (low, high) = (v.Laid(0).transform.localPosition, v.Laid(1).transform.localPosition);
+            Assert.AreEqual(low.z, high.z, .01f, "the second sack stands where the first does");
+            Assert.AreEqual(7f, high.y - low.y, .01f, "the second sack sits on the first");
         });
 
         [UnityTest]
