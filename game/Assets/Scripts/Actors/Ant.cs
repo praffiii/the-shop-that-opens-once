@@ -224,6 +224,9 @@ namespace Shop
         /// <summary>Walks at <see cref="RunSpeed"/> with the run pose, by keys or along a path.</summary>
         public bool Running { get; set; }
 
+        /// <summary>Strolls at its sheet's own pace (its gait's stride x fps, times <see cref="Pace"/>) instead of <see cref="Speed"/>, its legs on the frames a second they were drawn for: villagers.</summary>
+        public bool Strolls { get; set; }
+
         /// <summary>Carries its load: walks with carryWalk and stands with carry.</summary>
         public bool Carrying { get; set; }
 
@@ -301,7 +304,9 @@ namespace Shop
             if (path.Count > 0)
             {
                 var to = path[0];
-                MoveBy(Vector2.ClampMagnitude(to - Here(), (Running ? RunSpeed : Speed) * Pace * Time.deltaTime));
+                var gait = Current();
+                var speed = Strolls ? (float)gait["stride"] * (float)gait["fps"] : Running ? RunSpeed : Speed;
+                MoveBy(Vector2.ClampMagnitude(to - Here(), speed * Pace * Time.deltaTime));
                 if (Vector2.Distance(exact, to) < 0.001f)
                 {
                     path.RemoveAt(0);
