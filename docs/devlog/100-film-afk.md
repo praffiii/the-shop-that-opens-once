@@ -70,5 +70,5 @@ lemparan kedua (mulai dari lemparan pertama tiap film) diperlihatkan dari bawah 
   (1,7 detik) → ikan diangkat → tangkapan. Tampilannya cocok dengan mock round 2 dan mock bawah air.
   - Rekaman pertama ternyata berjalan 8 kali lebih cepat, karena `PostGameTest.Run` memasang `Time.timeScale = 8` untuk
     semua tes. Rekaman diulang dengan `timeScale` 1.
-- **Palet baru** (pagi, siang, hujan, hujan malam) sudah dikirim ke Praffi sebagai still, dan masih menunggu
-  persetujuan sebelum merge.
+- **Palet baru** (pagi, siang, hujan, hujan malam) dikirim ke Praffi sebagai still, dan Praffi menyetujuinya. Praffi
+  juga menerima tambahan 2,4 ms per frame, karena hanya terjadi saat Satria tidur.
