@@ -79,7 +79,11 @@ namespace Shop
         public const int W = 320, H = 180, Horizon = 72;
         /// <summary>The jetty's deck row, where the ants stand, and where the courier stands on it.</summary>
         public const int Feet = 120, CourierX = 176;
-        const int Water = 133, JettyEnd = 198, ArloX = 116, LampX = 58;
+        // LanternX: the lantern post at the jetty's end; LampX: the lamp hanging off it over the sea
+        const int Water = 133, JettyEnd = 198, ArloX = 116, LanternX = JettyEnd - 6, LampX = LanternX + 12;
+        // the green boat moored on the near side: its bow-to-stern span and its waterline
+        const int BoatX = 6, BoatW = 84, BoatLine = 156;
+        static readonly int[] Rail = { 4, 42, 80 }; // the posts the rope rail hangs between
         public const int RodLength = 30;
         const int Cell = 40, FeetX = 20, FeetY = 37;
         /// <summary>Where a released fish goes back into the water.</summary>
@@ -93,10 +97,15 @@ namespace Shop
         static readonly Color32 Foam = Hex("#f2feff"), Spray = Hex("#b3f1f5"), Ripple = Hex("#c9d6ff"), Smear = Hex("#ffd9a0");
         static readonly Color32 Pull = Hex("#ff8a7a"), Lamp = Hex("#ffd86a"), AntShadow = new(60, 50, 110, 255);
         static readonly Color32 Glow = Hex("#9ff4ff"), GlowPale = Hex("#e6feff"), GlowEdge = Hex("#4fd8f0");
-        static readonly Color32 Post = Hex("#7a452e"), PostDark = Hex("#4f2d25"), PostLit = Hex("#b8764a"), PostLitDark = Hex("#8a5236");
-        static readonly Color32 Deck = Hex("#cf8a4c"), DeckTop = Hex("#ffd9a0"), Plank = Hex("#a8643a"), DeckLit = Hex("#d89a62");
-        static readonly Color32 BoxGreen = Hex("#4fb34f"), BoxLid = Hex("#86d964"), BoxLatch = Hex("#f7cf6a"), Bucket = Hex("#aab3c5"), BucketRim = Hex("#dfe4ee");
-        static readonly Color32 LampDark = Hex("#8a7a62"), LampCore = Hex("#fffbe6"), StriderBack = Hex("#3d2a2e"), Drop = Hex("#e6ecf8"), DropStreak = Hex("#c9d2ea");
+        // the world's jetty (village-south.js): boards bleached by the salt, rope, iron, and the green boat by it
+        static readonly Color32[] Bleached = { Hex("#f6f0e2"), Hex("#ddd3bf"), Hex("#bfb29a"), Hex("#968a76"), Hex("#6c6356") };
+        static readonly Color32[] Rope = { Hex("#fff1d2"), Hex("#e6c286"), Hex("#c99f66"), Hex("#9c774e") };
+        static readonly Color32[] Wood = { Hex("#ffd9a0"), Hex("#eeb06e"), Hex("#cf8a4c"), Hex("#a8643a"), Hex("#7a452e") };
+        static readonly Color32[] Iron = { Hex("#dfe4ee"), Hex("#aab3c5"), Hex("#7a8398"), Hex("#525970"), Hex("#353a4d") };
+        static readonly Color32[] Hull = { Hex("#9ee6c4"), Hex("#5cc9a3"), Hex("#3aa287"), Hex("#2b7a6c") };
+        static readonly Color32[] Furled = { Hex("#fffaf0"), Hex("#f5e6c8"), Hex("#e3cfa6") };
+        static readonly Color32 PostDark = Hex("#4f2d25"), Catch = Hex("#8aa2f0"), Pennant = Hex("#f2545b"), PennantDark = Hex("#c4404a"), PennantLit = Hex("#ff6f8f");
+        static readonly Color32 LampDark = Hex("#8a7a62"), LampGlass = Hex("#fff0a8"), LampCore = Hex("#fffbe6"), StriderBack = Hex("#3d2a2e"), Drop = Hex("#e6ecf8"), DropStreak = Hex("#c9d2ea");
         static readonly Color32[] Dragon = { Hex("#2a6f8a"), Hex("#3fb6c8"), Hex("#2f8fa8"), Hex("#7fe0f0") };
         static readonly Color32[] Trail = { Hex("#ffffff"), Hex("#fff0a8"), Hex("#ffd3a8"), Hex("#e79ab5") };
         static readonly Color32 BarFace = Hex("#fff1d2"), BarLight = Hex("#ffffff"), BarFoot = Hex("#e6cfa0"), Bubble = Hex("#e8f6ff");
@@ -197,6 +206,8 @@ namespace Shop
             if (s.Drop is { } drop) Release(s, light, drop, fr);
 
             screen.Over(props);
+            Boat(t);
+            if (light.Lamp) LampGlow();
             Dragonfly(t, dt);
             Bits(s, t, dt);
 
@@ -276,27 +287,32 @@ namespace Shop
                 for (var y = Feet + 4; y < Water + 1; y++)
                 {
                     var lit = Mathf.Sin(y * 1.15f + t * 4.2f + x * .9f) + Mathf.Sin(y * .45f - t * 2.6f) > 1.15f; // light thrown up off the water
-                    props.Fill(x, y, 4, 1, lit ? PostLit : Post);
-                    props.Put(x, y, lit ? PostLitDark : PostDark);
+                    props.Fill(x, y, 4, 1, lit ? Bleached[2] : Bleached[4]);
+                    props.Put(x, y, lit ? Bleached[3] : PostDark);
                 }
-            props.Fill(0, Feet, JettyEnd, 1, DeckTop);
-            props.Fill(0, Feet + 1, JettyEnd, 2, Deck);
-            props.Fill(0, Feet + 3, JettyEnd, 1, Post);
-            for (var x = 6; x < JettyEnd; x += 8) props.Fill(x, Feet + 1, 1, 2, Plank);
+            props.Fill(0, Feet, JettyEnd, 1, Bleached[0]);
+            props.Fill(0, Feet + 1, JettyEnd, 2, Bleached[1]);
+            props.Fill(0, Feet + 3, JettyEnd, 1, Bleached[4]);
+            for (var x = 3; x < JettyEnd; x += 9) props.Fill(x, Feet + 1, 1, 2, Bleached[3]); // the boards' seams
             for (var x = 0; x < JettyEnd; x++)
-                if (Mathf.Sin(x * .32f - t * 3.4f) + Mathf.Sin(x * .11f + t * 1.7f) > 1.3f) props.Put(x, Feet + 4, DeckLit); // under the deck
-            // Arlo's tackle box, the bucket and the lantern
-            props.Fill(30, Feet - 7, 10, 7, Ink);
-            props.Fill(31, Feet - 6, 8, 5, BoxGreen);
-            props.Fill(31, Feet - 6, 8, 1, BoxLid);
-            props.Fill(34, Feet - 4, 2, 1, BoxLatch);
-            props.Fill(43, Feet - 6, 7, 6, Ink);
-            props.Fill(44, Feet - 5, 5, 4, Bucket);
-            props.Fill(44, Feet - 5, 5, 1, BucketRim);
-            props.Fill(LampX - 2, Feet - 8, 5, 8, Ink);
-            props.Fill(LampX - 1, Feet - 7, 3, 6, light.Lamp ? Lamp : LampDark);
-            if (light.Lamp) props.Fill(LampX, Feet - 6, 1, 3, LampCore);
-            props.Fill(LampX, Feet - 10, 1, 2, Ink);
+                if (Mathf.Sin(x * .32f - t * 3.4f) + Mathf.Sin(x * .11f + t * 1.7f) > 1.3f) props.Put(x, Feet + 4, Bleached[1]); // under the deck
+            Railing();
+            // a coil of rope on the boards, and the crate of the catch between Arlo and Satria
+            props.Fill(60, Feet - 3, 9, 3, Rope[2]);
+            props.Fill(61, Feet - 4, 7, 1, Rope[1]);
+            props.Fill(62, Feet - 2, 5, 1, Rope[3]);
+            props.Fill(63, Feet - 3, 3, 1, Rope[3]);
+            props.Fill(137, Feet - 10, 15, 10, Ink);
+            props.Fill(138, Feet - 9, 13, 8, Wood[2]);
+            props.Fill(138, Feet - 9, 13, 1, Wood[1]);
+            props.Fill(138, Feet - 6, 13, 1, Wood[4]);
+            props.Fill(138, Feet - 2, 13, 1, Wood[3]);
+            foreach (var (x, y, c) in new[] { (140, Feet - 11, Iron[0]), (144, Feet - 12, Catch), (148, Feet - 11, Iron[1]) })
+            {
+                props.Fill(x, y, 3, 2, c);
+                props.Put(x + 3, y, Ink);
+            }
+            Lantern(light.Lamp);
 
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
@@ -347,6 +363,122 @@ namespace Shop
             }
             var (hx, hy) = ((int)info["hand"][f][0], (int)info["hand"][f][1]);
             return new Vector2Int(x + hx + Pix.Round(lean * -hy / 34f), y + Pix.Round(hy * squash));
+        }
+
+        // Posts along the jetty with the rope rail sagging between them, as on the world's jetty.
+        void Railing()
+        {
+            for (var k = 1; k < Rail.Length; k++)
+                for (int x = Rail[k - 1] + 3, x1 = Rail[k] + 3; x <= x1; x++)
+                {
+                    var dip = Pix.Round(Mathf.Sin((x - Rail[k - 1] - 3f) / (x1 - Rail[k - 1] - 3) * Mathf.PI) * 3);
+                    props.Put(x, Feet - 8 + dip, Rope[2]);
+                    props.Put(x, Feet - 7 + dip, Rope[3]);
+                }
+            const int h = 13, y = Feet - h;
+            foreach (var x in Rail)
+            {
+                props.Fill(x - 1, y - 1, 8, h + 1, Ink);
+                props.Fill(x, y + 2, 6, h - 2, Bleached[2]);
+                props.Fill(x, y + 2, 2, h - 2, Bleached[1]);
+                props.Fill(x + 4, y + 2, 2, h - 2, Bleached[3]);
+                props.Fill(x + 1, y, 4, 3, Bleached[0]);
+                props.Fill(x, y + 5, 6, 2, Rope[2]);
+                props.Fill(x, y + 5, 2, 1, Rope[1]);
+                props.Fill(x, y + h - 2, 6, 2, Bleached[4]);
+            }
+        }
+
+        // The lantern post at the jetty's end, its lamp hanging out over the sea; lit from dusk.
+        void Lantern(bool lit)
+        {
+            const int x = LanternX, top = Feet - 32;
+            props.Fill(x - 1, top, 7, 32, Ink);
+            props.Fill(x, top + 2, 5, 30, Bleached[2]);
+            props.Fill(x, top + 2, 2, 30, Bleached[1]);
+            props.Fill(x + 4, top + 2, 1, 30, Bleached[3]);
+            props.Fill(x, top + 1, 5, 2, Bleached[0]);
+            props.Fill(x, top + 9, 5, 2, Rope[2]);
+            props.Fill(x + 5, top + 4, 9, 2, Iron[3]); // the arm
+            props.Put(x + 5, top + 4, Iron[2]);
+            props.Put(x + 12, top + 6, Iron[3]);
+            props.Fill(x + 10, top + 7, 5, 2, Iron[3]); // the lamp
+            props.Fill(x + 10, top + 9, 5, 7, Iron[3]);
+            props.Fill(x + 11, top + 10, 3, 5, lit ? LampGlass : LampDark);
+            props.Put(x + 11, top + 10, lit ? LampCore : LampDark);
+            props.Fill(x + 10, top + 16, 5, 1, Iron[4]);
+            props.Fill(x + 11, top + 8, 3, 1, Iron[2]);
+        }
+
+        // The lamp's warm glow on the air round it, laid on the picture after the props so the sea does not mirror it.
+        void LampGlow()
+        {
+            const float r = 14, cx = LampX + .5f, cy = Feet - 19.5f;
+            for (var y = (int)(cy - r); y <= cy + r; y++)
+                for (var x = (int)(cx - r); x <= cx + r; x++)
+                {
+                    var a = .55f * (1 - Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r);
+                    if (a <= 0 || (uint)x >= W || (uint)y >= H) continue;
+                    var p = screen.P[y * W + x];
+                    screen.P[y * W + x] = new Color32((byte)Mathf.Min(255, p.r + Lamp.r * a), (byte)Mathf.Min(255, p.g + Lamp.g * a), (byte)Mathf.Min(255, p.b + Lamp.b * a), p.a);
+                }
+        }
+
+        // The green fishing boat moored on the near side, nearer than the jetty: green hull with a white sheer, its sail
+        // furled on the boom, a red pennant, a basket of the catch in the bow, tied to the rail's last post. It rides
+        // the swell a pixel up and down, its own reflection under it.
+        void Boat(float t)
+        {
+            var bob = Pix.Round(Mathf.Sin(t * 1.6f) * .6f);
+            const int bx = BoatX, bw = BoatW, mast = bx + 42;
+            var line = BoatLine + bob;
+            for (var x = bx; x < bx + bw; x++)
+            {
+                var u = (x - bx) / (float)bw;
+                var top = 142 + bob + Pix.Round(2.5f * Mathf.Sin(Mathf.PI * u)) - Pix.Round(Mathf.Max(0, u - .78f) * 26) - Pix.Round(Mathf.Max(0, .08f - u) * 30);
+                var bottom = line - Pix.Round(Mathf.Pow(Mathf.Max(0, u - .7f) * 3.2f, 2) * 2.4f) - Pix.Round(Mathf.Pow(Mathf.Max(0, .14f - u) * 7, 2) * 2);
+                var end = x == bx || x == bx + bw - 1;
+                for (var y = top - 1; y <= bottom; y++)
+                {
+                    int r = y - top, h = bottom - top;
+                    var c = r < 0 || y == bottom || end ? Ink : r == 0 ? Hull[0] : r <= 2 ? Bleached[r - 1] : r == 3 || r >= h - 2 ? Hull[3]
+                        : r % 4 == 2 ? Hull[2] : u > .8f ? Hull[0] : u < .16f ? Hull[2] : Hull[1];
+                    screen.Put(x, y, c);
+                }
+                for (var k = 1; k <= 9; k++)
+                    if ((x + k * 2) % 3 != 0) screen.Mix(x, bottom + k, k < 3 ? Hull[3] : Hull[2], .45f * (1 - k / 10f));
+                if (x % 4 != 0 && x > bx + 3 && x < bx + bw - 6) screen.Put(x, line + 1, Foam);
+            }
+            foreach (var x in new[] { bx + 10, bx + 70 }) // cleats on the gunwale, and the painter up to the rail's post
+            {
+                screen.Fill(x, 140 + bob, 4, 2, Iron[3]);
+                screen.Put(x + 1, 139 + bob, Iron[2]);
+            }
+            screen.Line(bx + 72, 140 + bob, Rail[^1] + 4, Feet - 7, Rope[2]);
+            screen.Line(bx + 73, 140 + bob, Rail[^1] + 5, Feet - 7, Rope[3]);
+            screen.Fill(mast - 1, 100 + bob, 3, 42, Wood[2]);
+            screen.Fill(mast - 1, 100 + bob, 1, 42, Wood[1]);
+            screen.Fill(mast + 1, 100 + bob, 1, 42, Wood[3]);
+            screen.Fill(mast - 2, 99 + bob, 5, 1, Ink);
+            screen.Line(bx + 5, 124 + bob, mast - 2, 120 + bob, Wood[3]); // the boom, the sail furled along it
+            screen.Line(bx + 5, 125 + bob, mast - 2, 121 + bob, Wood[4]);
+            for (var x = bx + 6; x < mast - 2; x++)
+            {
+                var y = Pix.Round(Mathf.Lerp(124, 120, (x - bx - 6f) / (mast - bx - 8))) + bob;
+                var lump = 3 + ((x >> 2) & 1);
+                for (var j = 1; j <= lump; j++) screen.Put(x, y - j, (x - bx) % 9 == 4 ? Rope[2] : j == lump ? Furled[0] : j == 1 ? Furled[2] : Furled[1]);
+            }
+            screen.Line(mast, 101 + bob, bx + bw - 2, 138 + bob, Rope[2]);
+            screen.Line(mast, 102 + bob, bx + 2, 141 + bob, Rope[3]);
+            screen.Fill(mast + 2, 99 + bob, 8, 2, Pennant);
+            screen.Fill(mast + 2, 101 + bob, 5, 1, PennantDark);
+            screen.Put(mast + 10, 100 + bob, Pennant);
+            screen.Fill(mast + 2, 99 + bob, 2, 1, PennantLit);
+            screen.Fill(bx + 60, 138 + bob, 11, 5, Ink); // the basket of the catch in the bow
+            screen.Fill(bx + 61, 139 + bob, 9, 3, Wood[2]);
+            screen.Fill(bx + 61, 139 + bob, 9, 1, Wood[1]);
+            screen.Fill(bx + 62, 137 + bob, 3, 2, Iron[0]);
+            screen.Fill(bx + 66, 137 + bob, 3, 2, Catch);
         }
 
         Vector2Int RodLine(Vector2Int hand, float theta, Color32 cane, Color32 node)
