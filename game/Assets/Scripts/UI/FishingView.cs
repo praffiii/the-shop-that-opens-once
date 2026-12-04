@@ -295,8 +295,9 @@ namespace Shop
             Sound.Play("bite");
             scene.Splash(shot.Land, 6, .7f, .2f);
             var answered = false;
-            var under = belowFrom != null; // the strike under the water: the rod answers once the fish has run with the bait
-            for (var left = under ? Mathf.Max(BiteSeconds, Underwater.Strike) : BiteSeconds; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep)) // a hitch eats no window
+            var under = belowFrom != null; // the strike under the water: the rod answers once the fish has run with the bait, so
+            // while he sleeps through it the window never runs out
+            for (var left = BiteSeconds; (left > 0 || under) && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep)) // a hitch eats no window
             {
                 Below = under ? Underwater.Lead + tau : null;
                 await Step();
@@ -404,6 +405,7 @@ namespace Shop
         // Satria lifts the rod onto his shoulder to leave, as he holds it on the jetty when the wave has gone back.
         async Awaitable<bool> Stow()
         {
+            film = new FishingFilm(); // leaving cuts the film: nothing of it over the wave going back
             Enter(Beat.Stowing);
             await Until(StowSeconds);
             return false;
@@ -430,7 +432,17 @@ namespace Shop
             if (AnyInput)
             {
                 idle = 0;
-                if (dozing) (dozing, woke) = (false, true); // the press that wakes him does nothing else
+                if (dozing)
+                {
+                    (dozing, woke) = (false, true); // the press that wakes him does nothing else
+                    // the film's subtitle goes with it; a catch he wakes to rises over the fish instead
+                    if (State == Beat.Card && !moment && subText != null)
+                    {
+                        Rise(subText);
+                        Hints(Catches.Kept == null);
+                    }
+                    (subText, subLeft) = (null, 0);
+                }
             }
             else if (State is Beat.Ready or Beat.Waiting)
             {
@@ -690,13 +702,16 @@ namespace Shop
             }
             else if (dozing) // in the film it is a subtitle, from the catch till shortly into the release
                 (subText, subLeft) = ("+ " + Lang.T(fish.Name) + "  " + words, RiseSeconds + 20 / 12f);
-            else
-            {
-                rise.text = "+ " + Lang.T(fish.Name) + "  " + words;
-                Look.Resize(rise.rectTransform, new Vector2(Look.Width(rise) + 4, Look.FontSize * 2 + 4));
-                rise.gameObject.SetActive(true);
-            }
+            else Rise("+ " + Lang.T(fish.Name) + "  " + words);
             Hints(!dozing && Catches.Kept == null);
+        }
+
+        // the catch's line, rising over the fish in Satria's hand
+        void Rise(string line)
+        {
+            rise.text = line;
+            Look.Resize(rise.rectTransform, new Vector2(Look.Width(rise) + 4, Look.FontSize * 2 + 4));
+            rise.gameObject.SetActive(true);
         }
 
         void HideCatch()

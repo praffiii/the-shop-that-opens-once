@@ -13,8 +13,7 @@ namespace Shop.Tests
         static Cue Cue(Beat beat, float tau, string light = "dusk", bool arlo = true) => new()
         {
             Beat = beat, Tau = tau, Arlo = arlo, Land = new Vector2Int(262, 147), Light = light,
-            Sun = light is "dusk" or "morning" or "midday" ? new Vector2Int(262, 62) : null,
-            Moon = light is "night" ? new Vector2Int(250, 22) : null,
+            Sun = FishLight.All[light].Sun, Moon = FishLight.All[light].Moon,
             Mouth = new Vector2(18, 1),
         };
 
@@ -107,6 +106,22 @@ namespace Shop.Tests
         {
             var f = new FishingFilm();
             Play(f, Beat.Waiting, 60, true, x => Assert.AreNotEqual("sky", x.ShotName), "rain");
+        }
+
+        [Test]
+        public void TheSkyShotTilts()
+        {
+            foreach (var light in new[] { "morning", "midday", "dusk", "night" })
+            {
+                var f = new FishingFilm();
+                float lo = float.MaxValue, hi = float.MinValue;
+                Play(f, Beat.Waiting, 30, true, x =>
+                {
+                    if (x.ShotName != "sky" || x.Amount < 1) return;
+                    (lo, hi) = (Mathf.Min(lo, x.Now.Crop.y), Mathf.Max(hi, x.Now.Crop.y));
+                }, light);
+                Assert.GreaterOrEqual(hi - lo, 15f, $"{light}: the camera tilts up to the sky");
+            }
         }
 
         [Test]

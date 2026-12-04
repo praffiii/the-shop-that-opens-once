@@ -370,10 +370,17 @@ namespace Shop.Tests
             await Frames(1.2f);
             main.Fishing.Fit(Main.Size + new Vector2(160, 0)); // laid out for the window before it was resized
             await Frames(.1f);
-            var (bar, scene) = (Corners(Node(main, "bar top")), Corners(Picture(main).rectTransform));
-            Assert.AreEqual(scene.min.x, bar.min.x, .01f, "the bar starts where the scene does");
-            Assert.AreEqual(scene.max.x, bar.max.x, .01f, "and ends where it does");
-            Assert.AreEqual(scene.max.y, bar.max.y, .01f, "at the scene's top edge");
+            var (window, scene) = (Corners(Node(main, "shade")), Corners(Picture(main).rectTransform));
+            var px = (window.max.x - window.min.x) / Main.Size.x; // world units in a canvas px
+            Assert.AreEqual(FishingScene.W * Scale * px, scene.max.x - scene.min.x, .01f, "the scene at the window's whole scale");
+            Assert.AreEqual(scene.min.x - window.min.x, window.max.x - scene.max.x, px, "in the middle of the window");
+            foreach (var part in new[] { "bar top", "soft" })
+            {
+                var c = Corners(Node(main, part));
+                Assert.AreEqual(scene.min.x, c.min.x, .01f, $"the {part} starts where the scene does");
+                Assert.AreEqual(scene.max.x, c.max.x, .01f, $"and ends where it does");
+            }
+            Assert.AreEqual(scene.max.y, Corners(Node(main, "bar top")).max.y, .01f, "the bar at the scene's top edge");
         });
 
         [UnityTest, Timeout(120000)]
@@ -428,12 +435,66 @@ namespace Shop.Tests
             var v = main.Fishing;
             await Doze(main);
             await Until(() => v.Below is > 1 and < 3, "a fish coming to the bait");
+            var star = FishData.All.First(s => s.Star > 0).Id;
+            FishingView.NextBite = star; // what the bite rolls if it rolls its own fish
             await Press(Key.Q);
             Assert.IsNull(v.Below, "back on the surface");
             await Until(() => v.State == FishingView.Beat.Bite, "the bite");
+            Assert.AreEqual(star, v.Biting, "awake, the bite rolls its own fish instead of the one seen under the water");
             await Frames(.25f); // 15 frames: 2 s on the beat's clock at the run's 8x, past any dozing answer, inside the window's 30
             Assert.AreEqual(FishingView.Beat.Bite, v.State, "the bite waits for Space");
         });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator LeavingCutsTheFilm() => Run(async main =>
+        {
+            await Doze(main);
+            await Frames(1.2f);
+            Time.timeScale = 1; // the film's third of a second out, at the game's own pace
+            await Until(() => main.Fishing.State is FishingView.Beat.Waiting or FishingView.Beat.Ready, "the float waiting");
+            await Press(Key.Escape); // wakes him
+            await Press(Key.Escape); // and leaves
+            await Until(() => main.Fishing.State == FishingView.Beat.Stowing, "the rod lifted to leave");
+            await Awaitable.NextFrameAsync();
+            Assert.AreEqual(0f, main.Fishing.Film.Amount, "no film over the wave going back");
+            Assert.IsFalse(Barred(Node(main, "bar top")), "the bars are gone");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WakingInTheCatchShowsItsLine() => Run(async main =>
+        {
+            await Doze(main);
+            await Until(() => main.Fishing.State == FishingView.Beat.Card, "a catch while dozing");
+            await Press(Key.Q);
+            var rise = Node(main, "rise");
+            Assert.IsTrue(rise.gameObject.activeInHierarchy, "awake, the catch's line rises over the fish");
+            StringAssert.StartsWith("+ ", rise.GetComponent<Text>().text);
+        });
+
+        [Test]
+        public void ShowingTheFilmAllocatesNothing()
+        {
+            var root = new GameObject("film test", typeof(RectTransform));
+            try
+            {
+                var picture = Look.Node("scene", root.transform).gameObject.AddComponent<RawImage>();
+                var tex = new Texture2D(4, 4);
+                var layers = FilmLayers.Create(root.transform, picture, tex, tex);
+                layers.Fit(new Rect(0, 0, FishingScene.W, FishingScene.H), 1);
+                var (awake, dozing) = (new FishingFilm(), new FishingFilm());
+                dozing.Step(1, true, new Cue { Beat = FishingView.Beat.Waiting, Land = new Vector2Int(262, 147), Light = "dusk" });
+                foreach (var film in new[] { awake, dozing })
+                {
+                    TestDelegate show = () => layers.Show(film, "Arlo's Jetty\ndusk", null);
+                    show(); // the caption laid out and the call compiled once
+                    Assert.That(show, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not), film == awake ? "awake" : "dozing");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+        }
 
         [UnityTest, Timeout(120000)]
         public IEnumerator WakingInTheStrikeReelsThatFish() => Run(async main =>

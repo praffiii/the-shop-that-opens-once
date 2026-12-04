@@ -30,6 +30,7 @@ namespace Shop
         Image top, foot;
         Text caption, line, subtitle;
         Texture2D[] grains;
+        Component[] overlays; // what shows over the rigs only while the film is on
         Rect area;
         int scale = 1;
         string lastSub, lastCaption;
@@ -55,6 +56,7 @@ namespace Shop
             f.line = Words("caption line", f.root, Subtitle, Look.FontSize);
             f.subtitle = Words("subtitle", f.root, Subtitle, Look.FontSize);
             f.subtitle.alignment = TextAnchor.MiddleCenter;
+            f.overlays = new Component[] { f.vignette, f.grain, f.top, f.foot, f.caption, f.line, f.subtitle };
             f.Hide();
             return f;
         }
@@ -146,8 +148,7 @@ namespace Shop
                 Aim(was, film.Was, film.Amount, 0);
                 wasGroup.alpha = film.WasAlpha;
             }
-            foreach (var part in new Component[] { vignette, grain, top, foot, this.caption, line, this.subtitle })
-                part.gameObject.SetActive(on);
+            foreach (var part in overlays) part.gameObject.SetActive(on);
             if (!on) return;
 
             vignette.color = new Color(Vignette.r, Vignette.g, Vignette.b, film.Amount);
@@ -158,7 +159,7 @@ namespace Shop
             Look.Place(foot.rectTransform, new Rect(area.x, area.yMax - bar, area.width, bar));
 
             // the caption in the film's first seconds, over the bottom bar
-            var c = film.Amount < .95f ? 0 : Mathf.Min(1, film.Clock, FishingFilm.CaptionSeconds - film.Clock);
+            var c = film.Amount < .95f ? 0 : Mathf.Min(1, Mathf.Min(film.Clock, FishingFilm.CaptionSeconds - film.Clock)); // not the params overload, which allocates
             if (caption != lastCaption) // the view's words, already in the player's language: a title, then its line
             {
                 lastCaption = caption;
@@ -190,8 +191,7 @@ namespace Shop
             (lastSub, lastCaption, subAge, subGone) = (null, null, 0, SubOut);
             Aim(now, null, 0, 0);
             was.Root.gameObject.SetActive(false);
-            foreach (var part in new Component[] { vignette, grain, top, foot, caption, line, subtitle })
-                part.gameObject.SetActive(false);
+            foreach (var part in overlays) part.gameObject.SetActive(false);
         }
 
         // a rig on a take: both images on its crop, the band round its focus line; none, and the whole picture sharp
