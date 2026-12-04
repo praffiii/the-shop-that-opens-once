@@ -132,7 +132,7 @@ namespace Shop
 
         /// <summary>
         /// Fishes till the player leaves (Esc while nothing is on the line), from the first throw: its reach (0-2, see
-        /// <see cref="Reach"/>), wound up on the jetty. The view sweeps in on a wave of foam as the float flies, and stays
+        /// <see cref="Reach"/>), thrown on the jetty. The view sweeps in on a wave of foam as the float flies, and stays
         /// up for the wave back (<see cref="SweepBack"/>).
         /// </summary>
         public async Awaitable Show(bool arloHere, System.Random random, int thrown)
@@ -177,13 +177,13 @@ namespace Shop
         }
 
         /// <summary>The throw's reach (0-2: near, middle, far) for how long the cast was wound up.</summary>
-        public static int Reach(float held) => held < .4f ? 0 : held < .8f ? 1 : 2;
+        static int Reach(float held) => held < .4f ? 0 : held < .8f ? 1 : 2;
 
         /// <summary>How far the rod has swung back (0-1) after the cast has been wound up so long.</summary>
         public static float WindBack(float held) => Ease(Mathf.Min(1, held / .56f));
 
         /// <summary>Space or the mouse held down: winding up a cast, or reeling.</summary>
-        public static bool Holding => Controls.Holding || Mouse.current?.leftButton.isPressed == true;
+        static bool Holding => Controls.Holding || Mouse.current?.leftButton.isPressed == true;
 
         public void Close() => gameObject.SetActive(false);
 

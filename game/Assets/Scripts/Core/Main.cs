@@ -54,9 +54,12 @@ namespace Shop
         const string TitlePlace = "grove";
         static readonly Vector2 TitleView = new(300, 236);
         const float FadeSeconds = 0.4f;
-        /// <summary>Winding up the first cast on the jetty, the camera pushes in slowly to this share of its distance over
-        /// PushSeconds and never stops till the throw; leaving, it eases back out over PushBack.</summary>
-        const float PushTo = .68f, PushSeconds = 1.6f, PushBack = .8f;
+        /// <summary>The first cast on the jetty winds up by itself: the rod held a moment (RestSeconds), swung back over his
+        /// shoulder, thrown at WindUpSeconds. The camera pushes in slowly all the while, to PushTo of its distance at the
+        /// throw; leaving, it eases back out over PushBack.</summary>
+        const float WindUpSeconds = 1f, RestSeconds = .3f, PushTo = .68f, PushBack = .8f;
+        /// <summary>The first cast's reach (see FishingView.Reach): the middle of the sea.</summary>
+        const int FirstReach = 1;
         /// <summary>How long the light takes to turn when the courier watches the time of day move on.</summary>
         const float TurnSeconds = 3f;
 
@@ -691,10 +694,10 @@ namespace Shop
         }
 
         /// <summary>
-        /// Satria fishes at the end of the jetty till the player leaves. He takes the rod out there and winds up the first
-        /// cast (Space or the mouse, held) as the camera pushes slowly in; on the throw a wave of foam sweeps the fishing
+        /// Satria fishes at the end of the jetty till the player leaves. He takes the rod out there and casts at once, no
+        /// key to press, as the camera pushes slowly in; on the throw a wave of foam sweeps the fishing
         /// view in, to the fishing theme over the coast's sea. Leaving, he lifts the rod onto his shoulder, the wave sweeps
-        /// back to the jetty, and he can walk at once as the camera eases back out. Esc before the cast puts the rod away.
+        /// back to the jetty, and he can walk at once as the camera eases back out. Esc before the throw puts the rod away.
         /// Arlo keeps him company when he is on the jetty (fishing, or sitting there at dusk). Nothing in it moves the story.
         /// </summary>
         public async Awaitable GoFishing()
@@ -704,10 +707,10 @@ namespace Shop
             try
             {
                 courier.FaceTo(courier.Feet.x + 50); // out to sea, the way the fishing view shows him
-                if (await WindUp(rod) is not { } reach) return;
+                if (!await WindUp(rod)) return;
                 var arlo = Place.Who("arlo") is { Pose: "fish" or "sit" };
                 Sound.Mood("fishing", false, "coast");
-                await Fishing.Show(arlo, new System.Random(), reach);
+                await Fishing.Show(arlo, new System.Random(), FirstReach);
                 courier.Still("cast", 1); // the rod on his shoulder, as the fishing view leaves him
                 courier.Held = WorldRod.Sprite(rod, -2.5f, courier.Facing);
                 Sound.Mood(Place.Def.Music, Place.Def.Indoors);
@@ -727,41 +730,29 @@ namespace Shop
             }
         }
 
-        // Rod out on the jetty, the first cast held back and thrown as the camera pushes in; the throw's reach (see
-        // FishingView.Reach), or null when the player leaves first.
-        async Awaitable<int?> WindUp(string rod)
+        // Rod out on the jetty, swung back and thrown by itself as the camera pushes in; false when the player leaves first.
+        async Awaitable<bool> WindUp(string rod)
         {
             RodOut = true;
             try
             {
                 courier.Pose = "idle";
                 courier.Held = WorldRod.Sprite(rod, FishingView.RestRod, courier.Facing);
-                var (t, held, winding) = (0f, 0f, false);
-                while (true)
+                for (var t = 0f; t < WindUpSeconds; t += Time.deltaTime)
                 {
                     await Frame();
-                    t += Time.deltaTime;
-                    var u = Mathf.Min(1, t / PushSeconds);
+                    if (Controls.Cancel) return false;
+                    var u = Mathf.Min(1, t / WindUpSeconds);
                     push = Mathf.Lerp(1, PushTo, -(Mathf.Cos(Mathf.PI * u) - 1) / 2); // ease in and out, slow at both ends
-                    if (!winding)
-                    {
-                        if (Controls.Cancel) return null;
-                        winding = Controls.Interact || Controls.Click; // a fresh press: the one that took the rod out is no wind-up
-                        continue;
-                    }
-                    if (FishingView.Holding)
-                    {
-                        held += Time.deltaTime;
-                        var back = FishingView.WindBack(held);
-                        courier.Still("cast", back < .5f ? 0 : 1);
-                        courier.Held = WorldRod.Sprite(rod, Mathf.Lerp(-1.4f, -2.6f, back), courier.Facing);
-                        continue;
-                    }
-                    courier.Still("cast", 2); // the throw: the wave takes it from here
-                    courier.Held = WorldRod.Sprite(rod, -1.9f, courier.Facing);
-                    Sound.Play("cast");
-                    return FishingView.Reach(held);
+                    if (t < RestSeconds) continue;
+                    var back = FishingView.WindBack(t - RestSeconds);
+                    courier.Still("cast", back < .5f ? 0 : 1);
+                    courier.Held = WorldRod.Sprite(rod, Mathf.Lerp(-1.4f, -2.6f, back), courier.Facing);
                 }
+                courier.Still("cast", 2); // the throw: the wave takes it from here
+                courier.Held = WorldRod.Sprite(rod, -1.9f, courier.Facing);
+                Sound.Play("cast");
+                return true;
             }
             finally
             {

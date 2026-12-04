@@ -22,7 +22,6 @@ namespace Shop.Tests
             var (phase, checkpoint, raw) = (Game.Phase, Game.Checkpoint, Game.Raw);
             await Open(main);
             FishingView.NextBite = "belanak";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Reel(main);
@@ -43,7 +42,6 @@ namespace Shop.Tests
         {
             await Open(main);
             FishingView.NextBite = "duri";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
@@ -55,7 +53,6 @@ namespace Shop.Tests
         public IEnumerator AfkLandsOnlyCommons() => Run(async main =>
         {
             await Open(main);
-            await Press(Key.Space);
             var (fought, faced) = (false, false);
             await Until(() =>
             {
@@ -78,7 +75,6 @@ namespace Shop.Tests
             Main.Auto = false;
             await Open(main);
             FishingView.NextBite = "belanak";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
@@ -94,7 +90,6 @@ namespace Shop.Tests
             Main.Auto = false;
             await Open(main);
             FishingView.NextBite = "belanak";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             Assert.AreEqual("kaget", main.Fishing.Panel);
         });
@@ -127,7 +122,6 @@ namespace Shop.Tests
             Main.Auto = false;
             await Open(main);
             FishingView.NextBite = "belanak";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             try
             {
@@ -150,7 +144,6 @@ namespace Shop.Tests
             Main.Auto = false;
             await Open(main);
             FishingView.NextBite = "duri";
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite");
             await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
@@ -168,8 +161,6 @@ namespace Shop.Tests
             await Press(Key.Escape);
             await Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
             await Open(main);
-            await Press(Key.Space);
-            await Until(() => main.Fishing.Open, "the fishing view again");
             Assert.IsNull(main.Fishing.Panel, "No panel left from before");
         });
 
@@ -202,17 +193,15 @@ namespace Shop.Tests
             var curtain = main.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Curtain");
             var courier = main.Place.Player;
             float Gap() => Vector3.Distance(main.View.transform.position, courier.transform.position);
-            await Open(main);
+            await AtTheEnd(main);
             Assert.IsFalse(main.Fishing.Open, "The first cast is wound up on the jetty");
             Assert.IsNotNull(courier.Held, "with the rod in his hand");
             var before = Gap();
             for (var i = 0; i < 10; i++) await Awaitable.NextFrameAsync();
             Assert.Less(Gap(), before, "The camera pushes in toward him");
-            Hold(true);
-            await Until(() => courier.Pose == "cast", "the rod swung back");
-            Hold(false);
-            await Until(() => main.Fishing.Open, "the fishing view");
-            Assert.AreEqual(FishingScene.W * FishingScene.H, Clear(main), "It opens all jetty, the wave still to come");
+            var swung = false;
+            await Until(() => (swung |= courier.Pose == "cast") && main.Fishing.Open, "the cast thrown by itself, no key pressed");
+            Assert.Greater(Clear(main), FishingScene.W * FishingScene.H / 2, "It opens mostly jetty, the wave only just coming"); // a frame or two in
             Assert.AreEqual(FishingView.Beat.Flying, main.Fishing.State, "The view opens on the throw, the float in flight");
             var (swept, covered) = (false, false);
             while (main.Fishing.State == FishingView.Beat.Flying)
@@ -232,8 +221,6 @@ namespace Shop.Tests
             var courier = main.Place.Player;
             float Gap() => Vector3.Distance(main.View.transform.position, courier.transform.position);
             await Open(main);
-            await Awaitable.WaitForSecondsAsync(1); // the camera well into its push before the throw
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float on the water");
             await Press(Key.Escape);
             var swept = false;
@@ -253,7 +240,7 @@ namespace Shop.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator EscBeforeTheCastPutsTheRodAway() => Run(async main =>
         {
-            await Open(main);
+            await AtTheEnd(main);
             await Press(Key.Escape);
             await Until(() => main.Place.Controls && main.Place.Player.Held == null, "the rod put away");
             Assert.IsFalse(main.Fishing.Open, "No fishing view without a cast");
@@ -263,7 +250,6 @@ namespace Shop.Tests
         public IEnumerator TheSceneFillsTheScreenUnderItsKeys() => Run(async main =>
         {
             await Open(main);
-            await Press(Key.Space);
             await Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float on the water");
             var parts = main.Fishing.GetComponentsInChildren<RectTransform>(true);
             var (picture, hints) = (parts.First(p => p.name == "scene"), parts.First(p => p.name == "hints"));
@@ -356,11 +342,18 @@ namespace Shop.Tests
             }
         }
 
-        // at the end of the jetty, the rod out and the first cast to wind up (the first Space casts it)
-        static async Awaitable Open(Main main)
+        // at the end of the jetty, the rod out and the first cast winding up by itself
+        static async Awaitable AtTheEnd(Main main)
         {
             Assert.IsTrue(await main.Place.WalkAndUse("fish_spot"), "Could not reach the end of the jetty");
             await Until(() => main.RodOut, "the rod out on the jetty");
+        }
+
+        // the first cast thrown from the jetty and the fishing view swept in, the float in flight
+        static async Awaitable Open(Main main)
+        {
+            await AtTheEnd(main);
+            await Until(() => main.Fishing.Open, "the fishing view");
         }
 
         // how many of the fishing view's pixels are clear, the world showing through
