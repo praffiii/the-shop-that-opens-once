@@ -28,6 +28,8 @@ namespace Shop
         /// its clock, and on again each time it is entered (it wakes on the morning after the last day saved).
         /// </summary>
         public static int Day { get; set; }
+        /// <summary>The post-game almanac's seed (Almanac): made the first time the post-game starts, then kept. 0 before.</summary>
+        public static int Seed { get; set; }
         public static Phase Phase = Phase.Dusk;
         /// <summary>Where in the chapter the last save was made ("" at its start), for the chapter to pick up from.</summary>
         public static string Checkpoint { get; private set; } = "";
@@ -57,6 +59,7 @@ namespace Shop
             Notes.Clear();
             kept.Clear();
             keptNotes.Clear();
+            Seed = 0;
             StartChapter(0, Phase.Dusk);
         }
 
@@ -65,6 +68,7 @@ namespace Shop
         {
             Chapter = n;
             Day = n == PostGame ? Mathf.Max(Day + 1, PostGame) : n;
+            if (n == PostGame && Seed == 0) Seed = new System.Random().Next(1, int.MaxValue);
             LanternsOut = Mathf.Clamp(n - 1, 0, 7);
             Phase = phase;
             Checkpoint = "";
@@ -98,6 +102,7 @@ namespace Shop
             {
                 ["chapter"] = Chapter,
                 ["day"] = Day,
+                ["seed"] = Seed,
                 ["phase"] = Phase.ToString(),
                 ["checkpoint"] = checkpoint,
                 ["bag"] = new JArray(Bag),
@@ -117,6 +122,7 @@ namespace Shop
             StartChapter((int)s["chapter"], Enum.Parse<Phase>((string)s["phase"]));
             Checkpoint = (string)s["checkpoint"];
             if (s["day"] != null) Day = (int)s["day"];
+            if (s["seed"] != null) Seed = (int)s["seed"];
             void Fill(ICollection<string> into, JToken from) { foreach (var x in from) into.Add((string)x); }
             Fill(Bag, s["bag"]);
             Fill(Notes, s["notes"]);
