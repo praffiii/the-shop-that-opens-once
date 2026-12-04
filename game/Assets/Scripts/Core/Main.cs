@@ -633,9 +633,7 @@ namespace Shop
                     Grade.Blend(from, to, Place.Def.Indoors && !Place.Def.Open, Mathf.SmoothStep(0f, 1f, t / TurnSeconds));
                     await Frame();
                 }
-                Place.Show();
-                View.backgroundColor = Grade.Of(Place.World.Bg);
-                Sound.Mood(Place.Def.Music, Place.Def.Indoors);
+                ShowPhase();
                 return;
             }
             var player = courier.gameObject.activeSelf;
@@ -650,6 +648,47 @@ namespace Shop
             }
             FrameCamera(0f);
             await Fade(false);
+        }
+
+        // The place on screen in the time of day it is now: its grade, the sky behind it and its music.
+        void ShowPhase()
+        {
+            Place.Show();
+            View.backgroundColor = Grade.Of(Place.World.Bg);
+            Sound.Mood(Place.Def.Music, Place.Def.Indoors);
+        }
+
+        /// <summary>
+        /// Whether the post-game's day runs on: not while anything holds the courier, except in the fishing view, where
+        /// only the talk box, the tackle box, the journal and the bag stop it.
+        /// </summary>
+        public bool ClockRuns => held == 0 || Fishing.Open && !Talk.Open && !Tackle.Open && !Book.Open && !Bag.Open;
+
+        // The post-game's day moves on by itself. The clock first follows a time of day moved some other way (the bed,
+        // a test, the developer key). Over a phase's last minute the light turns toward the next one, and at its end the
+        // next phase comes in; after the night, the next day's morning, which is saved.
+        void TickClock(float dt)
+        {
+            if (Clock.PhaseOf(Clock.Seconds) != Game.Phase) Clock.Seconds = Clock.Start(Game.Phase);
+            Clock.Seconds += dt * Clock.Speed;
+            var rolled = Clock.Seconds >= Clock.DaySeconds;
+            if (rolled)
+            {
+                Clock.Seconds -= Clock.DaySeconds;
+                Game.Day++;
+            }
+            var to = Clock.PhaseOf(Clock.Seconds);
+            if (to != Game.Phase) Turn(to);
+            else if (Clock.Turning(Clock.Seconds) is var turning and > 0)
+                Grade.Blend(Game.Phase, Clock.Next(Game.Phase), Place.Def.Indoors && !Place.Def.Open, Mathf.SmoothStep(0f, 1f, turning));
+            if (rolled) Game.Save();
+        }
+
+        // The clock has moved the time of day on, where the courier stands, the light already turned.
+        void Turn(Phase to)
+        {
+            Game.Phase = to;
+            ShowPhase();
         }
 
         // Developer builds only: the time of day moves on where the courier stands, so every phase can be seen.
@@ -836,6 +875,7 @@ namespace Shop
                     input = false;
                 }
             }
+            if (Story is PostGame && Place && ClockRuns) TickClock(Time.deltaTime);
             if (Place) Place.Tick(input);
             Talk.Tick();
         }

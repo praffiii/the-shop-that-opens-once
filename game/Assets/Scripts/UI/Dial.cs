@@ -29,7 +29,7 @@ namespace Shop
         Text day, phase;
         int shownOut = -1; // lanterns shown out; one fewer than Game.LanternsOut while the last one smokes
         float smokeLeft;
-        int handAt = -1, chapter = -1, lang = -1; // the hand's step (0 is straight up, clockwise), and the day shown and in which language
+        int handAt = -1, dayShown = -1, lang = -1; // the hand's step (0 is straight up, clockwise), and the day shown and in which language
         Phase lit;
         float stepLeft, flip, hop;
         bool named;
@@ -63,27 +63,34 @@ namespace Shop
         /// <summary>The lantern branch on screen.</summary>
         Rect LanternArea => new(Look.Pos(root) + BranchAt, new Vector2(branch.rectTransform.sizeDelta.x, 16));
 
+        /// <summary>The step the hand shows (0 is straight up, clockwise), for tests.</summary>
+        public int Shown => handAt;
+
         /// <summary>What the dial shows, for the name nameTag by the cursor when it is hovered.</summary>
         public string Tip => branch.isActiveAndEnabled && Look.Hit(LanternArea)
             ? Lang.F("Marlow's lanterns: {0} still burning.", Lanterns - Game.LanternsOut)
-            : Lang.F("{0}, Day {1}. Time moves on with the story.", Lang.T(Game.Phase.ToString()), Game.Chapter);
+            : Lang.F(Game.Chapter == Game.PostGame ? "{0}, Day {1}. The day goes on by itself." : "{0}, Day {1}. Time moves on with the story.", Lang.T(Game.Phase.ToString()), Game.Day);
+
+        // Where the hand is going: in the post-game, as far round as the clock has gone; in the story, the phase's start.
+        static int Target => Game.Chapter == Game.PostGame && Clock.PhaseOf(Clock.Seconds) == Game.Phase ? Clock.Step(Clock.Seconds) : Clock.StepOf(Game.Phase);
 
         public void Tick(bool shown)
         {
             gameObject.SetActive(shown);
             if (!shown) return;
-            if (handAt < 0) Set(Clock.StepOf(Game.Phase));
+            if (handAt < 0) Set(Target);
             if (!named) Light(Game.Phase);
-            if (chapter != Game.Chapter || lang != Lang.Current)
+            if (dayShown != Game.Day || lang != Lang.Current)
             {
-                if (chapter >= 0 && chapter != Game.Chapter) hop = HopSeconds;
-                (chapter, lang) = (Game.Chapter, Lang.Current);
-                Look.SetText(day, Lang.F("Day {0}", Game.Chapter));
+                if (dayShown >= 0 && dayShown != Game.Day) hop = HopSeconds;
+                (dayShown, lang) = (Game.Day, Lang.Current);
+                Look.SetText(day, Lang.F("Day {0}", Game.Day));
                 Look.Move(day.rectTransform, new Vector2(5, 1));
                 Layout();
             }
-            // the hand sweeps on clockwise to the phase the story has moved to, a tick at each step
-            if (handAt != Clock.StepOf(Game.Phase) && (stepLeft -= Time.deltaTime) <= 0)
+            // the hand sweeps on clockwise to the phase the story has moved to, or creeps on with the post-game's clock, a
+            // tick at each step
+            if (handAt != Target && (stepLeft -= Time.deltaTime) <= 0)
             {
                 stepLeft = StepSeconds;
                 Set((handAt + 1) % 16);
@@ -91,7 +98,7 @@ namespace Shop
                 if (handAt == Clock.StepOf(Game.Phase)) hop = HopSeconds;
             }
             // the phase's name turns over once the hand is there
-            if (handAt == Clock.StepOf(Game.Phase) && lit != Game.Phase && flip <= 0) flip = FlipSeconds;
+            if (handAt == Target && lit != Game.Phase && flip <= 0) flip = FlipSeconds;
             if (flip > 0)
             {
                 flip -= Time.deltaTime;

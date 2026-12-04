@@ -77,6 +77,7 @@ namespace Shop.Tests
             {
                 Main.Auto = true;
                 Time.timeScale = 8f;
+                Clock.Speed = 0; // the day stands still unless a test hurries it, so no test crosses a phase by chance
                 main = new GameObject("Main").AddComponent<Main>();
                 main.Talk.Picks.Enqueue("Quit"); // leaves the title
                 var playing = Play(main, test);
@@ -92,6 +93,7 @@ namespace Shop.Tests
             {
                 if (main) UnityEngine.Object.Destroy(main.gameObject);
                 Time.timeScale = 1f;
+                Clock.Speed = 1f;
                 Main.Auto = false;
                 Game.Raw = saved;
             }
@@ -107,7 +109,7 @@ namespace Shop.Tests
             await test(main);
         }
 
-        static async Awaitable Use(Main main, string id)
+        internal static async Awaitable Use(Main main, string id)
         {
             Assert.IsTrue(await main.Place.WalkAndUse(id), $"Could not reach {id}");
             while (!(main.Place.Controls && !main.Talk.Open)) await Awaitable.NextFrameAsync();
