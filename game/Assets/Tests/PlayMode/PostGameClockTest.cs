@@ -10,7 +10,8 @@ namespace Shop.Tests
     /// <summary>
     /// The post-game's day runs by itself: the phases turn in order and the night rolls into the next day's morning, the
     /// light blends over a phase's last minute, the dial's hand follows the clock, the clock stops for a talk but not
-    /// for the fishing view, and at a turn the villagers walk off and on through the ways out, a job going on as it was.
+    /// for the fishing view, at a turn the villagers walk off and on through the ways out, a job going on as it was, and
+    /// resting till a time already gone today wakes tomorrow.
     /// </summary>
     public sealed class PostGameClockTest
     {
@@ -116,6 +117,18 @@ namespace Shop.Tests
             while (Game.Phase != Phase.Midday) await Awaitable.NextFrameAsync();
             Assert.AreSame(porter, main.Place.Actor("porter").GetComponent<Villager>(), "The porter stays himself");
             Assert.AreEqual(job, (porter.LapsDone, porter.Piled), "The job goes on where it was");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator RestingWakesTodayOrTomorrow() => PostGameTest.Run(async main =>
+        {
+            Game.Phase = Phase.Dusk;
+            main.Talk.Picks.Enqueue("Night");
+            await PostGameTest.Use(main, "bed");
+            Assert.AreEqual((Phase.Night, 9), (Game.Phase, Game.Day), "The night is still to come today");
+            main.Talk.Picks.Enqueue("Morning");
+            await PostGameTest.Use(main, "bed");
+            Assert.AreEqual((Phase.Morning, 10, 0f), (Game.Phase, Game.Day, Clock.Seconds), "The morning is gone: tomorrow's");
         });
 
         [UnityTest, Timeout(120000)]

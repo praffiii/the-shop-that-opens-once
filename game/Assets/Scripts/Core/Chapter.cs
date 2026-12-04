@@ -164,6 +164,9 @@ namespace Shop
         /// <summary>The story moves the time of day on (<see cref="Main.MovePhase"/>); watched, the light turns round everyone as they are.</summary>
         protected Awaitable MovePhase(Phase to, bool watched = false) => Main.MovePhase(to, watched);
 
+        /// <summary>The courier rests till a time of day, tomorrow's if it is gone today (<see cref="Main.Rest"/>).</summary>
+        protected Awaitable Rest(Phase to) => Main.Rest(to);
+
         protected Awaitable Card(params string[] lines) => Main.ShowCard(lines);
 
         /// <summary>Into a cinematic scene (bars over the top and bottom, the camera closer) or back out of it.</summary>
