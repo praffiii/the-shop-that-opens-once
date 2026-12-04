@@ -55,6 +55,8 @@ namespace Shop
         /// going in it runs left to right with the view behind it; going back (WaveBack) right to left, the jetty behind it.</summary>
         public float? Wave;
         public bool WaveBack;
+        /// <summary>Seconds into the AFK film's underwater shot (null on the surface): the jetty seen from under the water.</summary>
+        public float? Below;
 
         public void Clear()
         {
@@ -62,7 +64,7 @@ namespace Shop
             (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
-            (Wave, WaveBack) = (null, false);
+            (Wave, WaveBack, Below) = (null, false, null);
         }
     }
 
@@ -74,7 +76,7 @@ namespace Shop
     /// crests. On the water: the sun's or moon's road, rings, spray, plankton glowing at night, water striders, fish
     /// passing under, rain; then the jetty layer, a dragonfly, the line and the marks, and a soft bloom over the brights.
     /// </summary>
-    public sealed class FishingScene
+    public sealed partial class FishingScene
     {
         public const int W = 320, H = 180, Horizon = 72;
         /// <summary>The jetty's deck row, where the ants stand, and where the courier stands on it.</summary>
@@ -173,6 +175,20 @@ namespace Shop
             var q = Mathf.Floor(t * 8) / 8;
             var fr = (int)(q * 8) % 4;
 
+            if (s.Below is { } below) DrawUnder(s, light, floatId, below, t);
+            else Surface(s, light, rod, floatId, dt, t, q, fr);
+            Bloom(light);
+            if (s.Panel != null) Panel(s);
+            if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
+            if (s.Wave is { } wave) Wave(wave, s.WaveBack);
+
+            Texture.SetPixels32(screen.P);
+            Texture.Apply(false);
+        }
+
+        // the jetty above the water: sky, sea, the props, the float and the fish, the line and the marks
+        void Surface(Shot s, FishLight light, string rod, string floatId, float dt, float t, float q, int fr)
+        {
             FishingSky.Draw(screen, light, t);
             var (hand, tip, held) = Props(s, light, rod, t, q, fr);
             Sea(light, t);
@@ -247,13 +263,6 @@ namespace Shop
                     var ph = (t * .5f + i / 3f) % 1;
                     if (ph < .85f) Mark("z", CourierX + 6 + Pix.Round(ph * 8), Feet - 30 - Pix.Round(ph * 16));
                 }
-            Bloom(light);
-            if (s.Panel != null) Panel(s);
-            if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
-            if (s.Wave is { } wave) Wave(wave, s.WaveBack);
-
-            Texture.SetPixels32(screen.P);
-            Texture.Apply(false);
         }
 
         // The wave of foam between the jetty and this view, as the mock draws it: rows two pixels deep, a wobbling front

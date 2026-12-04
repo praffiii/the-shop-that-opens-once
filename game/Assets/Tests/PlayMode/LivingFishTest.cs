@@ -138,5 +138,45 @@ namespace Shop.Tests
             for (var x = X0; x < X1; x++)
                 Assert.AreEqual(upright[(FishingScene.Feet - 1) * W + x], leaning[(FishingScene.Feet - 1) * W + x], $"the feet stay at x {x}");
         }
+
+        // a dusk frame of the jetty, or from under the water `below` seconds into the underwater shot
+        static (Color32[] px, FishingScene scene, Shot shot) Frame(float? below)
+        {
+            var shot = new Shot();
+            shot.Clear();
+            (shot.Rod, shot.Land, shot.Dip) = (FishingView.RestRod, new Vector2Int(262, 147), 0);
+            (shot.Fish, shot.Size, shot.Morph, shot.Below) = ("belanak", FishSize.Sedang, Morph.Normal, below);
+            var scene = new FishingScene();
+            scene.Draw(shot, FishLight.All["dusk"], "bambu", "merahputih", .1f);
+            return (scene.Texture.GetPixels32(), scene, shot); // top row first
+        }
+
+        [Test]
+        public void UnderTheWaterTheSurfaceIsGone()
+        {
+            var (above, _, _) = Frame(null);
+            var (below, _, _) = Frame(3);
+            const int W = FishingScene.W;
+            int differ = 0, all = 0;
+            for (var y = 50; y <= 170; y++)
+                for (var x = 0; x < W; x++, all++)
+                    if (!above[y * W + x].Equals(below[y * W + x])) differ++;
+            Assert.GreaterOrEqual(differ, all * .6f, "most of the water looks different from under it");
+            CollectionAssert.Contains(FishLight.All["dusk"].Under.Deep, below[100 * W + 5], "open water at the left edge");
+        }
+
+        [Test]
+        public void TheFishIsWhereTheTimelineSaysUnderWater()
+        {
+            const float at = Underwater.Lead + .4f;
+            var (px, scene, shot) = Frame(at);
+            var centre = Underwater.Fish(at, scene.Mouth(shot)).Centre;
+            var deep = FishLight.All["dusk"].Under.Deep;
+            var near = 0;
+            for (var y = 0; y < FishingScene.H; y++)
+                for (var x = 0; x < FishingScene.W; x++)
+                    if (Vector2.Distance(new Vector2(x + .5f, y + .5f), centre) <= 14 && System.Array.IndexOf(deep, px[y * FishingScene.W + x]) < 0) near++;
+            Assert.GreaterOrEqual(near, 20, $"the fish's pixels round {centre}");
+        }
     }
 }
