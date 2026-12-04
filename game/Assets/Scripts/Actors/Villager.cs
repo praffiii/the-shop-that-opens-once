@@ -47,9 +47,31 @@ namespace Shop
         bool restAway, restWatch;
         float beat, aside, greeted = -GreetAgain, since, expecting;
         Ant company;
-        readonly Dictionary<int, GameObject> setDown = new(); // the loads they left lying, by the stop they left them at
+        // A job (Person.Laps): how far it has got, kept by place, person, chapter and phase, so walking out and back in
+        // finds it as it was; the loads still on the pile and those laid at the drop; whether one is on its way.
+        static readonly Dictionary<string, int> Progress = new();
+        string job;
+        int done;
+        bool holding;
+        readonly List<GameObject> pile = new(), drops = new();
 
-        public static void Add(Ant ant, Person def, Place place)
+        /// <summary>Their job is done: they keep <see cref="Person.Then"/> for the rest of the phase.</summary>
+        public bool Finished => def.Laps > 0 && done >= def.Laps;
+        public int LapsDone => done;
+        /// <summary>Loads still waiting on the pile.</summary>
+        public int Piled => pile.Count;
+        /// <summary>Loads laid at the drop.</summary>
+        public int Dropped => drops.Count;
+        /// <summary>A load of the job is on its way, taken off the pile and not yet put down.</summary>
+        public bool Holding => holding;
+        /// <summary>The load laid at the drop on lap <paramref name="i"/>.</summary>
+        public GameObject Laid(int i) => drops[i];
+
+        /// <summary>Forgets how far every job has got (a new game, and tests).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void Forget() => Progress.Clear();
+
+        public static Villager Add(Ant ant, Person def, Place place)
         {
             var v = ant.gameObject.AddComponent<Villager>();
             (v.def, v.ant, v.place) = (def, ant, place);
@@ -62,11 +84,14 @@ namespace Shop
                 ant.Seat = def.Seat;
                 ant.Floor = def.Floor;
                 v.Hold();
-                return;
+                return v;
             }
             ant.Feet = def.Round[0].At;
+            if (def.Laps > 0) v.Lay();
+            if (v.Finished && def.Then != null) ant.Feet = def.Then.At;
             v.Keep();
             v.wait = Random.Range(0f, v.wait); // so no two rounds keep step
+            return v;
         }
 
         /// <summary>Stops whatever they are doing and turns to the courier; someone sitting stays seated.</summary>
@@ -128,13 +153,25 @@ namespace Shop
                 Keep();
             }
             else Live();
-            if (!walking && def.Round != null && (wait -= Time.deltaTime) <= 0 && Time.time > expecting)
+            if (!walking && def.Round != null && !Finished && (wait -= Time.deltaTime) <= 0 && Time.time > expecting)
             {
                 aside = 0;
                 var stop = def.Round[at];
-                // what they set down stays lying there, and what they lift there again goes with them
-                if (stop.Pose == "lift" && !stop.Carry && !setDown.ContainsKey(at)) setDown[at] = ant.SetDown(restFacing);
-                else if (stop.Carry && setDown.Remove(at, out var load)) Destroy(load);
+                if (def.Laps > 0)
+                {
+                    // a job: the load comes off the pile, and is put down where it goes at the next stop that does not carry
+                    if (stop.Carry && !holding)
+                    {
+                        holding = true;
+                        if (pile.Count > 0)
+                        {
+                            Destroy(pile[^1]);
+                            pile.RemoveAt(pile.Count - 1);
+                        }
+                    }
+                    else if (!stop.Carry && holding) Deliver(stop);
+                    if (at == def.Round.Length - 1 && System.Array.TrueForAll(def.Round, s => s.Carry)) Lap(); // a round with the load all the way: a lap a round
+                }
                 ant.Carrying = stop.Carry;
                 ant.Running = stop.Run;
                 at = (at + 1) % def.Round.Length;
@@ -145,7 +182,7 @@ namespace Shop
         // Walks on to the stop they are bound for (or back to their place); already there, keeps it.
         void Go()
         {
-            var to = def.Round != null ? def.Round[at].At : def.At;
+            var to = Finished && def.Then != null ? def.Then.At : def.Round != null ? def.Round[at].At : def.At;
             var points = Vector2.Distance(ant.Feet, to) < 1f ? new List<Vector2>() : place.Walk.Path(ant.Feet, to);
             if (points.Count == 0)
             {
@@ -163,11 +200,36 @@ namespace Shop
                 Hold();
                 return;
             }
-            var stop = def.Round[at];
+            var stop = Finished && def.Then != null ? def.Then : def.Round[at];
             ant.Carrying = ant.Running = false;
             Settle(stop.Pose, stop.Facing, stop.Away, stop.Watch);
             wait = stop.Wait * Random.Range(.75f, 1.35f);
         }
+
+        // Lays out the job as far as it has got: the pile still waiting, the drops already made.
+        void Lay()
+        {
+            job = $"{place.Def.Id}/{def.Id}/{Game.Chapter}/{Game.Phase}";
+            done = Progress.GetValueOrDefault(job);
+            foreach (var s in def.Round)
+            {
+                var side = s.Facing != 0 ? s.Facing : 1;
+                if (s.Pile != null)
+                    for (var i = 0; i < s.Pile.Length - done; i++) pile.Add(ant.SetDown(side, s.Pile[i]));
+                if (s.Drops != null)
+                    for (var i = 0; i < Mathf.Min(done, s.Drops.Length); i++) drops.Add(ant.SetDown(side, s.Drops[i]));
+            }
+        }
+
+        // Puts the load down where this lap's goes, or takes it in, and counts the lap.
+        void Deliver(Stop stop)
+        {
+            if (stop.Drops != null && done < stop.Drops.Length) drops.Add(ant.SetDown(restFacing, stop.Drops[done]));
+            holding = false;
+            Lap();
+        }
+
+        void Lap() => Progress[job] = ++done;
 
         // Takes up a pose to keep, turned to whoever keeps them company there.
         void Settle(string pose, int facing, bool away, bool watch)
