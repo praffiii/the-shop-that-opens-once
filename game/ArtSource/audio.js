@@ -783,6 +783,17 @@
       for (let t = 0; t < AMB; t += 0.015 + r() * 0.04) s._noise(t, { f: 2200 + r() * 3600, q: 3, vol: 0.02 + r() * 0.04, dur: 0.012, atk: 0.001, off: r() * 2.9 });
       for (let k = 0; k < 10; k++) s._note(r() * AMB, 900 + r() * 600, { vol: 0.012, dec: 0.08, atk: 0.003, glide: 0.75 });
     },
+    // the post-game's storm: rain driven hard on the tiles, a deeper roar under it, and the sea wind gusting through
+    storm: (s, r) => {
+      for (let t = 0; t < AMB; t += 0.6) s._noise(t, { f: 1100, f2: 1600, q: 0.4, vol: 0.07, atk: 1, dur: 2.6, off: r() * 0.1 });
+      for (let t = 0; t < AMB; t += 0.9) s._noise(t, { type: 'lowpass', f: 260, f2: 340, vol: 0.09, atk: 1.2, dur: 2.4, off: r() * 0.2 });
+      for (let t = 0; t < AMB; t += 0.008 + r() * 0.02) s._noise(t, { f: 1800 + r() * 3800, q: 3, vol: 0.025 + r() * 0.04, dur: 0.012, atk: 0.001, off: r() * 2.9 });
+      for (let k = 0; k < 4; k++) {
+        const t = k * 4 + r() * 2;
+        s._noise(t, { f: 380, f2: 1300, q: 0.6, vol: 0.2, atk: 1.1, dur: 2.4 });
+        s._noise(t + 0.6, { f: 1700, f2: 800, q: 1.5, vol: 0.07, atk: 0.6, dur: 1.8 });
+      }
+    },
   };
 
   // A hinge or a bed's creak: the wood or iron sticks and slips, pulse after pulse every gap seconds for dur, its pitch

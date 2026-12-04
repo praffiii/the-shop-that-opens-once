@@ -12,6 +12,9 @@
 // from the sun (uv2.z, how far: Core/BakedArt.cs) is shadowed the same way.
 // A room cut open in its area (_Room, Core/Place.cs) keeps its own light: what stands on its floor is not graded, nor
 // clouded or sunlit (it has a roof), while the area round it is.
+// The post-game's weather (Core/Sky.cs): under _Overcast the cloud shadows cover more of the ground; a storm (_Storm)
+// darkens the light, cool but readable; fog (_Fog) lies pale over the place in four steps, thinner round the courier
+// (_FogAt) and drifting. A room's floor keeps its own light under its roof.
 // After dark the lights glow on what is near them (_Lamps, Core/BakedArt.cs), in four steps. The characters (_Actor)
 // catch a rim of sky light along their tops (_Rim) and each casts a small dark spot on what it stands on (_Feet,
 // Core/Place.cs).
@@ -67,6 +70,10 @@ Shader "Shop/Pixel"
 
         float _Safelight;        // 1 in Theo's darkroom: everything black and red under the safelight
         float _Rain;             // 1 under rain cloud: the colours half drained, a little cooler
+        float _Overcast;         // 0 to 1: how much of the ground the cloud shadows cover
+        float _Storm;            // 0 to 1: the storm's darker light
+        float _Fog;              // 0 to 1: the fog's veil
+        float4 _FogAt;           // where the fog thins, round the courier's feet (art px: x, row)
 
         // Greyed under rain by _Rain, washed toward sepia by _Sepia, and to the darkroom's black and red by _Safelight.
         float3 Sepia(float3 s)
@@ -167,7 +174,7 @@ Shader "Shop/Pixel"
                 {
                     float2 p = floor(i.ground) + _Time.y * float2(7, 2.5);
                     float n = Noise(p / 260) * 0.6 + Noise(p / 96) * 0.28 + Noise(p / 31) * 0.12;   // the fine octave curls the edges
-                    s *= lerp(1, float3(0.8, 0.84, 0.94), step(0.6, n) * _Clouds);
+                    s *= lerp(1, float3(0.8, 0.84, 0.94), step(lerp(0.6, 0.46, _Overcast), n) * _Clouds);
                 }
                 float3 texel = mul(_WorldFromArt, float4(floor(i.art) + 0.5, 1)).xyz;
                 float sun = room ? 1 : min(MainLightRealtimeShadow(TransformWorldToShadowCoord(texel)), 1 - i.sway.z);
@@ -185,10 +192,21 @@ Shader "Shop/Pixel"
                         float3 d = (texel - _Feet[k].xyz) / _Feet[k].w;
                         s *= lerp(1, _ShadowTint.rgb, step(dot(d.xz * float2(1, 2.6), d.xz * float2(1, 2.6)), 1) * step(abs(d.y), 0.4) * 0.8);
                     }
+                if (!room) s *= lerp(1, float3(0.8, 0.83, 0.93), _Storm);
                 float glow = 0;
                 for (int l = 0; l < _LampCount; l++) glow += saturate(1 - distance(texel, _Lamps[l].xyz) / _Lamps[l].w);
                 glow = floor(saturate(glow) * 4) / 4 * _LampTint.a;
                 s = s * (1 + _LampTint.rgb * glow * 0.8) + _LampTint.rgb * glow * 0.04;
+                if (_Fog > 0 && !room)
+                {
+                    // a veil over everything, thinner round the courier, and thick banks drifting through it
+                    float2 cell = floor(floorAt);
+                    float2 p = cell + _Time.y * float2(6, 1.5);
+                    float n = Noise(p / 110) * 0.65 + Noise(p / 40) * 0.35;
+                    float near = saturate((length(cell - _FogAt.xy) - 24) / 140);
+                    float f = lerp(0.12, 0.3, near) + 0.45 * smoothstep(0.45, 0.65, n);
+                    s = lerp(s, float3(0.886, 0.91, 0.94), floor(saturate(f) * 4 + 0.5) / 4 * _Fog);
+                }
                 return half4(SRGBToLinear(saturate(Sepia(s))), 1);
             }
             ENDHLSL

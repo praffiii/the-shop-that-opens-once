@@ -224,6 +224,7 @@ namespace Shop
             ui.pixelPerfect = true;
             var t = ui.transform;
             Rain.Create(t); // under everything else on the screen
+            Lightning.Create(t);
             logo = Look.Picture("Logo", t);
             bars = new[] { Look.Picture("Bar", t), Look.Picture("Bar", t) };
             foreach (var bar in bars)
@@ -418,7 +419,7 @@ namespace Shop
         public async Awaitable Begin(int chapter, string checkpoint = "", Func<Main, Chapter> make = null)
         {
             Story = (make ?? Chapters[chapter])(this);
-            Raining = false; // every chapter starts dry; a rainy one says so
+            Sky.Clear(); // every chapter starts clear and dry; a rainy one says so
             if (checkpoint == "")
             {
                 Game.StartChapter(chapter, Story.StartPhase);
@@ -897,7 +898,12 @@ namespace Shop
                     input = false;
                 }
             }
-            if (Story is PostGame && Place && ClockRuns) TickClock(Time.deltaTime);
+            if (Story is PostGame && Place)
+            {
+                if (ClockRuns) TickClock(Time.deltaTime);
+                Sky.Show(Almanac.Mix(Game.Seed, Game.Day, Clock.Seconds), courier.Feet);
+                View.backgroundColor = Grade.Of(Place.World.Bg);
+            }
             if (Place) Place.Tick(input);
             Talk.Tick();
         }

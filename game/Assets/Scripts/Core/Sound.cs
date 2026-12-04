@@ -34,6 +34,10 @@ namespace Shop
 
         /// <summary>The mood whose music is playing, for tests.</summary>
         public static string Music => Instance ? Instance.mood : "";
+        /// <summary>The ambience playing (amb_&lt;name&gt;), for tests.</summary>
+        public static string Ambience => Instance ? Instance.amb : "";
+        bool indoorsNow;
+        string bedNow;
 
         public static Sound Create(Transform parent)
         {
@@ -88,8 +92,8 @@ namespace Shop
 
         /// <summary>
         /// Cross-fades to a mood's music (music_&lt;mood&gt;) and to the time of day's ambience, or to another bed
-        /// (amb_&lt;ambience&gt;, the coast's for fishing) when one is given and it is not raining. Indoors, the wind and the
-        /// ambience drop.
+        /// (amb_&lt;ambience&gt;, the coast's for fishing) when one is given and it is not raining, or the storm's in a
+        /// storm. Indoors, the wind and the ambience drop.
         /// </summary>
         public static void Mood(string newMood, bool indoors, string ambience = null)
         {
@@ -98,9 +102,10 @@ namespace Shop
 
         void SetMood(string newMood, bool indoors, string bedName)
         {
+            (indoorsNow, bedNow) = (indoors, bedName);
             if (!wind.isPlaying) wind.Play();
             target[2] = indoors ? IndoorWind : 1f;
-            var phase = Main.Raining ? "amb_rain" : "amb_" + (bedName ?? Game.Phase.ToString().ToLowerInvariant());
+            var phase = Sky.Stormy ? "amb_storm" : Main.Raining ? "amb_rain" : "amb_" + (bedName ?? Game.Phase.ToString().ToLowerInvariant());
             if (phase != amb)
             {
                 amb = phase;
@@ -121,6 +126,12 @@ namespace Shop
             player.volume = 0f;
             player.Play();
             target[front] = 1f;
+        }
+
+        /// <summary>The weather has turned (Sky): the ambience follows it, under the music as it was.</summary>
+        public static void Weather()
+        {
+            if (Instance && Instance.mood != "") Instance.SetMood(Instance.mood, Instance.indoorsNow, Instance.bedNow);
         }
 
         public static void Play(string name)
