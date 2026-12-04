@@ -616,7 +616,7 @@ namespace Shop
         }
 
         /// <summary>
-        /// The story moves the time of day on, where the courier stands (Game.Phase is never moved any other way).
+        /// The story moves the time of day on, where the courier stands (in the post-game, the clock and a rest move it instead).
         /// Unwatched, the place is rebuilt under the new light behind a fade, with who is out at that time. Watched,
         /// the light turns slowly round everyone as they are, as at a handover at dusk; the place takes in who is out
         /// once the courier leaves it.
@@ -636,6 +636,25 @@ namespace Shop
                 ShowPhase();
                 return;
             }
+            await Rebuild();
+        }
+
+        /// <summary>
+        /// The courier rests till a time of day in the post-game: today's if it is still to come, else tomorrow's. The
+        /// place is rebuilt under its light, behind a fade, with who is out then, and the day is saved.
+        /// </summary>
+        public async Awaitable Rest(Phase to)
+        {
+            if (Clock.Tomorrow(Game.Phase, to)) Game.Day++;
+            Game.Phase = to;
+            Clock.Seconds = Clock.Start(to);
+            await Rebuild();
+            Game.Save();
+        }
+
+        // The place rebuilt where the courier stands, under the time of day's light and with who is out then, behind a fade.
+        async Awaitable Rebuild()
+        {
             var player = courier.gameObject.activeSelf;
             var (at, facing) = (courier.Feet, courier.Facing);
             await Fade(true);

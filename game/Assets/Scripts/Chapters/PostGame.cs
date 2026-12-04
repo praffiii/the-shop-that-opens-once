@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Shop
 {
     /// <summary>
-    /// Bellwood after the ending, entered from the title's "Back to Bellwood": no story, every way open, and the bed
-    /// moves the time of day on to wherever the courier wants it.
+    /// Bellwood after the ending, entered from the title's "Back to Bellwood": no story, every way open, the day going on
+    /// by itself, and the bed resting the courier till whatever time they want, tomorrow's if it is gone today.
     /// </summary>
     public sealed class PostGame : Chapter
     {
@@ -31,7 +31,7 @@ namespace Shop
                 return;
             }
             var pick = await Choose("Morning", "Midday", "Dusk", "Night", "Not yet");
-            if (pick < Times.Length && Times[pick] != Game.Phase) await MovePhase(Times[pick], watched: true);
+            if (pick < Times.Length) await Rest(Times[pick]);
         }
     }
 }
