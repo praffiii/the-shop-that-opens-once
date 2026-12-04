@@ -68,13 +68,11 @@ namespace Shop
             ? Lang.F("Marlow's lanterns: {0} still burning.", Lanterns - Game.LanternsOut)
             : Lang.F("{0}, Day {1}. Time moves on with the story.", Lang.T(Game.Phase.ToString()), Game.Chapter);
 
-        static int StepOf(Phase p) => (12 + 4 * (int)p) % 16; // morning to the left, midday at the top, clockwise
-
         public void Tick(bool shown)
         {
             gameObject.SetActive(shown);
             if (!shown) return;
-            if (handAt < 0) Set(StepOf(Game.Phase));
+            if (handAt < 0) Set(Clock.StepOf(Game.Phase));
             if (!named) Light(Game.Phase);
             if (chapter != Game.Chapter || lang != Lang.Current)
             {
@@ -85,15 +83,15 @@ namespace Shop
                 Layout();
             }
             // the hand sweeps on clockwise to the phase the story has moved to, a tick at each step
-            if (handAt != StepOf(Game.Phase) && (stepLeft -= Time.deltaTime) <= 0)
+            if (handAt != Clock.StepOf(Game.Phase) && (stepLeft -= Time.deltaTime) <= 0)
             {
                 stepLeft = StepSeconds;
                 Set((handAt + 1) % 16);
                 Sound.Play("tick");
-                if (handAt == StepOf(Game.Phase)) hop = HopSeconds;
+                if (handAt == Clock.StepOf(Game.Phase)) hop = HopSeconds;
             }
             // the phase's name turns over once the hand is there
-            if (handAt == StepOf(Game.Phase) && lit != Game.Phase && flip <= 0) flip = FlipSeconds;
+            if (handAt == Clock.StepOf(Game.Phase) && lit != Game.Phase && flip <= 0) flip = FlipSeconds;
             if (flip > 0)
             {
                 flip -= Time.deltaTime;
