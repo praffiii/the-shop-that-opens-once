@@ -105,12 +105,16 @@ namespace Shop
 
         public bool Open => root.gameObject.activeSelf || list.gameObject.activeSelf;
 
+        /// <summary>Each line as it is said, in English as written (tests listen).</summary>
+        public event System.Action<string> Said;
+
         /// <summary>
         /// Shows one line and returns when the player moves on. <paramref name="who"/> is a character id for the
         /// portrait ("" for none); <paramref name="speakerName"/> is the name shown ("" for none).
         /// </summary>
         public async Awaitable Say(string speakerName, string who, string line, string mood = "neutral", Ant actor = null)
         {
+            Said?.Invoke(line);
             line = Lang.T(line);
             list.gameObject.SetActive(false);
             var view = Main.Size;
