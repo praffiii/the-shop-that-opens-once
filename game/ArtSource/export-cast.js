@@ -121,7 +121,7 @@
     put('phase_glyph', strip(glyphs), { frames: 4 });
   }
 
-  /* Rain (Night 4's drizzle), drawn over the world a screen pixel to the art pixel: rain_streak is three drops falling
+  /* Rain (Night 4's drizzle, the post-game's rain and storm), drawn over the world a screen pixel to the art pixel: rain_streak is three drops falling
      slant on the sea wind, short to long, pale and see-through, brightest at the head; rain_splash is a drop landing,
      a dot, its crown thrown up, the ring spreading and fading. */
   function rain(put) {
@@ -132,6 +132,13 @@
       return c;
     });
     put('rain_streak', strip(streaks), { frames: 3 });
+    // the post-game's storm: longer drops driven twice as slant
+    const storm = [10, 14, 18].map(L => {
+      const [c, x] = canvas(9, 18);
+      for (let j = 0; j < L; j++) pale(x, Math.round((L - 1 - j) / 2), 18 - L + j, 0.2 + 0.45 * (j / (L - 1)));
+      return c;
+    });
+    put('rain_streak_storm', strip(storm), { frames: 3 });
     const rings = [[[3, 3, 0.7]], [[2, 2, 0.6], [4, 2, 0.6], [3, 3, 0.4], [1, 1, 0.45], [5, 1, 0.45]], [[0, 3, 0.45], [6, 3, 0.45], [1, 2, 0.35], [5, 2, 0.35], [2, 3, 0.3], [4, 3, 0.3]], [[0, 3, 0.2], [6, 3, 0.2]]];
     put('rain_splash', strip(rings.map(r => { const [c, x] = canvas(7, 4); r.forEach(([i, j, a]) => pale(x, i, j, a)); return c; })), { frames: 4 });
   }

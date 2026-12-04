@@ -18,13 +18,33 @@ namespace Shop
         static readonly int ShadowTintId = Shader.PropertyToID("_ShadowTint");
         static readonly int LampTintId = Shader.PropertyToID("_LampTint");
         static readonly int RimId = Shader.PropertyToID("_Rim");
+        static readonly int OvercastId = Shader.PropertyToID("_Overcast");
         static Vector3 mul, add, shade;
+        static (Phase from, Phase to, bool indoors, float t) last;
+        static float overcast;
+
+        /// <summary>
+        /// How overcast it is, 0 to 1 (the post-game's weather, Sky): the cloud shadows grow thick and dark over more of
+        /// the ground, though still none at night, and the sun's shadows go faint. Changing it re-grades at once.
+        /// </summary>
+        public static float Overcast
+        {
+            get => overcast;
+            set
+            {
+                if (value == overcast) return;
+                overcast = value;
+                Blend(last.from, last.to, last.indoors, last.t);
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
             Set(Vector3.one, Vector3.zero, Vector3.zero);
             Shader.SetGlobalFloat(CloudsId, 0);
+            Shader.SetGlobalFloat(OvercastId, 0);
+            (overcast, last) = (0, (Phase.Dusk, Phase.Dusk, false, 1));
         }
 
         public static void Apply(Phase phase, bool indoors) => Blend(phase, phase, indoors, 1f);
@@ -32,16 +52,20 @@ namespace Shop
         /// <summary>The grade <paramref name="t"/> of the way from one time of day to the next, as the light turns while the courier watches.</summary>
         public static void Blend(Phase from, Phase to, bool indoors, float t)
         {
+            last = (from, to, indoors, t);
             var (a, b) = (Of(from, indoors), Of(to, indoors));
             Set(Vector3.Lerp(a.mul, b.mul, t), Vector3.Lerp(a.add, b.add, t), Vector3.Lerp(a.shade, b.shade, t));
-            Shader.SetGlobalFloat(CloudsId, Mathf.Lerp(a.clouds, b.clouds, t));
+            var clouds = Mathf.Lerp(a.clouds, b.clouds, t);
+            Shader.SetGlobalFloat(CloudsId, Mathf.Lerp(clouds, Mathf.Min(1, clouds * 2.5f), overcast));
+            Shader.SetGlobalFloat(OvercastId, overcast);
             Shader.SetGlobalColor(LampTintId, Color.Lerp(a.lamp, b.lamp, t));
             Shader.SetGlobalColor(RimId, Color.Lerp(a.rim, b.rim, t));
             var sun = RenderSettings.sun;
             if (!sun) return;
             sun.enabled = !indoors;
             sun.transform.rotation = Quaternion.Slerp(a.sun, b.sun, t);
-            Shader.SetGlobalColor(ShadowTintId, Color.Lerp(a.shadow, b.shadow, t));
+            var tint = Color.Lerp(a.shadow, b.shadow, t);
+            Shader.SetGlobalColor(ShadowTintId, Color.Lerp(tint, Color.white, .7f * overcast));
         }
 
         static (Vector3 mul, Vector3 add, Vector3 shade, float clouds, Color lamp, Color rim, Quaternion sun, Color shadow) Of(Phase phase, bool indoors)
@@ -72,12 +96,22 @@ namespace Shop
                 tint);
         }
 
-        /// <summary><paramref name="c"/> graded as the shader grades art, for colours that are not art (the backdrop).</summary>
+        /// <summary>
+        /// <paramref name="c"/> graded as the shader grades art, for colours that are not art (the backdrop), under the
+        /// post-game's weather as the shader shows it far from the courier.
+        /// </summary>
         public static Color Of(Color c)
         {
             var s = 1f - (0.299f * c.r + 0.587f * c.g + 0.114f * c.b);
             float Channel(int k) => Mathf.Clamp01(c[k] * mul[k] + (add[k] + shade[k] * s) / 255f);
-            return new Color(Channel(0), Channel(1), Channel(2), c.a);
+            var o = new Color(Channel(0), Channel(1), Channel(2), c.a);
+            var w = Sky.Now;
+            var g = 0.299f * o.r + 0.587f * o.g + 0.114f * o.b;
+            var grey = Color.Lerp(new Color(g, g, g, o.a), o, .55f) * new Color(.92f, .97f, 1.06f, 1);
+            o = Color.Lerp(o, grey, Mathf.Max(w.Rain, w.Overcast * Sky.CloudGrey));
+            o *= Color.Lerp(Color.white, new Color(.8f, .83f, .93f, 1), w.Storm);
+            o = Color.Lerp(o, new Color(.886f, .91f, .94f, o.a), .5f * w.Fog); // the veil, and a bank in half of it
+            return o;
         }
 
         static void Set(Vector3 m, Vector3 a, Vector3 s)
