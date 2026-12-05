@@ -22,6 +22,15 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void AWholeFishDrawsAsWorms()
+        {
+            foreach (var phase in Phases)
+            foreach (var raining in new[] { false, true })
+            foreach (var afk in new[] { false, true })
+                CollectionAssert.AreEqual(FishTable.Pool(Bait.Cacing, phase, raining, afk), FishTable.Pool(Bait.Ikan, phase, raining, afk), $"{phase}, rain {raining}, afk {afk}");
+        }
+
+        [Test]
         public void AfkNeverBringsARareFish()
         {
             var rng = new Random(1);

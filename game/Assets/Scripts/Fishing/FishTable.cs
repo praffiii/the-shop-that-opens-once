@@ -18,9 +18,10 @@ namespace Shop
         static readonly float[] SizeFactors = { .85f, 1f, 1.2f, 1.45f };
         static readonly float[] MorphWeights = { .55f, .15f, .15f, .15f };
 
-        /// <summary>The fish that could bite now; an idle rod draws no ★ fish.</summary>
+        /// <summary>The fish that could bite now; an idle rod draws no ★ fish. A whole fish draws as worms: it is no
+        /// shortcut to a ★ fish.</summary>
         public static List<Species> Pool(Bait bait, Phase phase, bool raining, bool afk) => FishData.All.Where(s =>
-            (s.Baits == null || Array.IndexOf(s.Baits, bait) >= 0) &&
+            (s.Baits == null || Array.IndexOf(s.Baits, bait == Bait.Ikan ? Bait.Cacing : bait) >= 0) &&
             (s.Phases == null || Array.IndexOf(s.Phases, phase) >= 0) &&
             (raining || !s.RainOnly) &&
             !(afk && s.Star > 0)).ToList();

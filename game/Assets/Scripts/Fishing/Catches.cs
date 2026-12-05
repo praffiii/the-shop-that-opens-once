@@ -83,9 +83,10 @@ namespace Shop
             Write();
         }
 
+        /// <summary>The bait on the hook; a whole fish only while a fish is kept, else worms.</summary>
         public static Bait Bait
         {
-            get => S.Bait;
+            get => S.Bait == Bait.Ikan && S.Kept == null ? Bait.Cacing : S.Bait;
             set { S.Bait = value; Write(); }
         }
 

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Shop
 {
-    public enum Bait { Cacing, Udang, Roti, Nasi, Lumut }
+    public enum Bait { Cacing, Udang, Roti, Nasi, Lumut, Ikan } // Ikan: the kept fish, whole; last, so the tackle box indexes by value
 
     public enum FishSize { Kecil, Sedang, Besar, Jumbo }
 

@@ -21,7 +21,7 @@ namespace Shop
         internal static readonly Dictionary<string, string> Names = new()
         {
             ["bambu"] = "Bamboo", ["kayu"] = "Wood", ["merah"] = "Red", [FishData.FathersRod] = "Father's old rod",
-            ["cacing"] = "Worm", ["udang"] = "Shrimp", ["roti"] = "Bread", ["nasi"] = "Rice", ["lumut"] = "Moss",
+            ["cacing"] = "Worm", ["udang"] = "Shrimp", ["roti"] = "Bread", ["nasi"] = "Rice", ["lumut"] = "Moss", ["ikan"] = "Whole fish",
             ["merahputih"] = "Red and white", ["bulu"] = "Quill", ["labu"] = "Gourd",
         };
 
@@ -87,7 +87,8 @@ namespace Shop
             return true;
         }
 
-        static string[] Choices(int r) => r switch { Rods => Catches.Rods, Baits => BaitIds, _ => FishData.Floats };
+        // the whole fish, the last bait, is offered only while a fish is kept
+        static string[] Choices(int r) => r switch { Rods => Catches.Rods, Baits => Catches.Kept != null ? BaitIds : BaitIds[..^1], _ => FishData.Floats };
 
         static int Current(int r) => r switch
         {
