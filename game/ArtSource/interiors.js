@@ -1555,6 +1555,53 @@
     oWWWWWWo
     oooooooo`, { o: 'stone3', W: 'cream0', l: 'dirt1', h: 'wood3', d: 'wood3' });
 
+  // Father's brass hook (the post-game), given back by Raja Muara: bent from a radio hinge, its barb filed down, a D
+  // scratched on its shank with Arlo's net needle, worn smooth by twenty years in the old fish's lip. Turned over in the
+  // bag: the whole hook, the D on its shank up close, and its point.
+  const HOOK_R = { o: 'ink', ol: 'brass3', h: 'brass0', b: 'brass1', s: 'brass2' };
+  const hookShape = g => {
+    disc(g, 14, 6, 5, d => (d >= 2.2 ? '#000' : null));                      // the eye
+    rect(g, 12, 10, 5, 28, '#000');                                           // the shank
+    disc(g, 9, 37, 8, (d, l, dx, dy) => (dy >= 0 && d >= 3.4 ? '#000' : null)); // the bend
+    rect(g, 1, 27, 5, 10, '#000');                                            // up to the point
+    poly(g, [[1, 27], [6, 27], [4.5, 19], [3, 19]], '#000');                  // the point, its barb filed away
+  };
+  const HOOK_D = ['##.', '#.#', '#.#', '#.#', '##.'];
+  LG.hook = (v = 'front') => {
+    const W = 20, H = 47, [c, x] = canvas(W, H);
+    x.drawImage(bevel(mask(W, H, hookShape), HOOK_R, 1, 1), 0, 0);
+    for (let j = 12; j < 34; j += 3) if (j < 20 || j > 26) dot(x, 13, j, 'white'); // worn smooth: a sheen down the shank
+    const d = v === 'shank' ? 'brass4' : 'brass2';                            // the D, faint till looked at closely
+    HOOK_D.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') dot(x, 13 + i, 21 + j, d); }));
+    if (v === 'shank') for (const [i, j] of [[13, 19], [17, 27], [14, 28]]) dot(x, i, j, 'brass3'); // the needle's slips
+    if (v === 'point') { for (let j = 21; j < 27; j++) dot(x, 4, j, 'white'); glint(x, 3, 20, 2); } // filed bright, blunt
+    return c;
+  };
+  SM.hook = () => S(`
+    ....ooo....
+    ...oabbo...
+    ...ob.bo...
+    ....obo....
+    ....oao....
+    ....obo....
+    ....oco....
+    ....obo....
+    ....obo....
+    .o..obo....
+    obo.obo....
+    oaboobo....
+    .obbbbo....
+    ..oooo.....`, { o: 'ink', a: 'brass0', b: 'brass1', c: 'brass2' });
+  XS.hook = () => S(`
+    .oo.
+    obbo
+    ob.o
+    .obo
+    .obo
+    o.bo
+    obbo
+    .oo.`, { o: 'ink', b: 'brass1' });
+
   // Day 8: Valdo's contract torn in two before the whole village, the halves apart, scraps on the wind.
   const SHEET = { o: 'stone3', ol: 'stone2', h: 'white', b: 'cream0', s: 'cream1' };
   LG.contract_torn = () => {

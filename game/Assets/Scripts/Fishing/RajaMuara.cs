@@ -67,6 +67,15 @@ namespace Shop
         /// <summary>The card Father's brass hook comes with.</summary>
         public static readonly (string Title, string Line, string Footer) HookCard = ("Father's brass hook", "Worn smooth. A D scratched on its shank.", "Into the bag · a gold page in the journal");
 
+        /// <summary>Father's brass hook in the bag, and the photo its shank opens.</summary>
+        public const string Hook = "hook", PhotoCard = "hook_photo", Caption = "Daniel & Arlo, the jetty";
+
+        /// <summary>Once he is met the hook is in the bag: given back at the meeting, and put back whenever the post-game begins.</summary>
+        public static void KeepHook()
+        {
+            if (Catches.Met(Id) != null && !Game.Bag.Contains(Hook)) Game.Bag.Add(Hook);
+        }
+
         /// <summary>
         /// Raja Muara is the next bite: in the post-game, at night under a clear sky, on Father's rod (given before today),
         /// with Arlo here and Satria awake, till he is met, and not again the night he got away.
