@@ -132,6 +132,7 @@ namespace Shop
         float subLeft;
         // Raja Muara is this cast's fish (or may be, till the held breath asks again), and the held breath is on
         bool king, breath;
+        bool gaveHook; // Raja Muara gave Father's hook back this session: it is fitted another time
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
 
@@ -204,7 +205,7 @@ namespace Shop
             caption = null; // named afresh, in the language now
             Relight();
             (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
-            (king, breath, Line) = (false, false, null);
+            (king, breath, Line, gaveHook) = (false, false, null, false);
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -285,6 +286,9 @@ namespace Shop
             await Until(ThrowSeconds + FlySeconds);
             Sound.Play("plop");
             scene.Splash(shot.Land, 8, 1);
+            while (waving != null) await Step(); // slow frames can land the float under the wave: let it pass before
+            // a card or a talk box holds the view still
+            if (!gaveHook && SiGigiBatu.FitDue) await FitHook();
             if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
 
             Enter(Beat.Waiting);
@@ -451,6 +455,7 @@ namespace Shop
             }
             Catches.Meet(RajaMuara.Id, Game.Day); // met, even if the game quits on the card
             RajaMuara.KeepHook();
+            gaveHook = true;
             var (title, words, footer) = RajaMuara.HookCard;
             await ShowGift("fish/hook", title, words, footer);
             (king, Sound.Hush) = (false, false);
@@ -472,6 +477,17 @@ namespace Shop
             (king, Sound.Hush, lost) = (false, false, true);
             Enter(Beat.Ready);
             return true;
+        }
+
+        // Father's brass hook tied back on his rod, once: the card, and Arlo's line with it when he is here. Fitted before
+        // the card shows, so a game quit on the card counts it; the float waits on the water meanwhile, as for a memory.
+        async Awaitable FitHook()
+        {
+            Enter(Beat.Telling);
+            Catches.FitHook(Game.Day);
+            if (arlo) Speak(SiGigiBatu.Fitted);
+            var (title, words, footer) = SiGigiBatu.FitCard;
+            await ShowGift("fish/hook", title, words, footer);
         }
 
         // Arlo tells the day's memory of Daniel, a line at a time in the talk box, the float on the water and nothing
