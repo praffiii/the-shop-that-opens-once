@@ -534,6 +534,27 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheFloatStandsCentredOnWhereItLands()
+        {
+            var land = new Vector2Int(262, 147);
+            var shot = new Shot();
+            shot.Clear();
+            (shot.Rod, shot.Land, shot.Dip) = (-1.15f, land, 0);
+            foreach (var id in FishData.Floats)
+            {
+                var scene = new FishingScene();
+                scene.Draw(shot, FishLight.All["midday"], "bambu", id, .1f);
+                var px = scene.Texture.GetPixels32(); // top row first
+                // the outline is the darkest thing on the water (the light shades its ink, so not its exact colour)
+                var outline = (from y in Enumerable.Range(land.y - 14, 18) from x in Enumerable.Range(land.x - 8, 17)
+                               let p = px[y * FishingScene.W + x] where p.r + p.g + p.b < 160 select (x, y)).ToList();
+                Assert.IsNotEmpty(outline, $"{id}: an outline on the water");
+                Assert.AreEqual(2 * land.x, outline.Min(p => p.x) + outline.Max(p => p.x), $"{id}: centred on its landing point");
+                Assert.AreEqual(land.y + 1, outline.Max(p => p.y), $"{id}: its foot just under the water line");
+            }
+        }
+
+        [Test]
         public void EveryLightPaintsTheWholeScene()
         {
             float Top(Color32[] px) => (float)px.Take(FishingScene.W * 20).Average(p => p.r + p.g + p.b);
