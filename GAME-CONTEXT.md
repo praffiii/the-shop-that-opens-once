@@ -250,6 +250,11 @@ Every fact carries a source tag:
   - Fog: a pale veil, thinner round Satria, with thick banks drifting through it.
 
   A room's floor keeps its own light under its roof, and the flash is fainter there. Daniel's radio plays a crackle, then gives tomorrow's forecast under the name "Radio", and a second line when tomorrow night's tide is high. The forecast is always right. Every story chapter starts clear; Night 4's drizzle is its own. (2026-12-05)
+- `[Decision]` The post-game's fishing sky, part A's third slice. The fishing view, and with it the AFK film, follows the post-game clock, weather and moon; story chapters keep their light picked from the phase and the rain.
+  - The turn: over a phase's last minute the view's light blends to the next phase's. The palettes move in sixteenths, the sun really sets into the sea and the moon rises from it, and the stars, the jetty's lantern and the lighthouse's beam come up late in the turn and go out early. What one light has and the other lacks dissolves. The light reads as the nearer phase, so the film's caption turns to "Malam" halfway through and shows again.
+  - The moon shows its day's shape (0 new to 4 full), lit from the right while waxing. Its halo and its road on the sea follow the lit part. A new moon has no disc and no road, a darker sky and more stars.
+  - Cloudy: the rain's cloud deck and clouds over a light halfway to the rain's, with no sun, moon, road or stars. Drizzle: the rain lights as on Night 4. Storm: the rain lights a step darker (toward the mock's navy), twice the drops on a higher, rougher swell, and the lightning's flash drawn into the view's own picture. Fog: a veil whole at the horizon, thinning up the sky and gone over the near water, with banks drifting through it; darker on a dark sky.
+  - A phase turn while Satria fishes holds the place's change of people till the view closes, so Arlo is not walked out of the view he is drawn in. (2026-12-05)
 
 **Carried over from the Godot build** (design choices, not engine code)
 - `[Decision]` (camera revised 2026-10-18, see the camera above) The camera is close: it shows about 320x180 art pixels of the world, each drawn 2x on a canvas of at least 640x360. The UI uses that finer canvas. (2026-09-29)
