@@ -20,7 +20,12 @@ namespace Shop
     /// </summary>
     public sealed class FishingView : MonoBehaviour
     {
-        public enum Beat { Ready, Casting, Flying, Telling, Waiting, Bite, Landing, Fighting, Card, Releasing, Stowing }
+        public enum Beat { Ready, Casting, Flying, Telling, Waiting, Bite, Landing, Fighting, Card, Releasing, Stowing, Rising, Diving }
+
+        // Raja Muara: the held breath before his bite, its window, his rise to the gaze and the hook given back (from the
+        // reel's end), and his dive when he gets away. KingDeep: his sprite's top row while he fights far under.
+        const float KingBreath = 3, KingBite = 3, KingMet = 9, KingDive = 2.5f;
+        const int KingDeep = 168, KingRisen = 114, HaulX = 158;
 
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
@@ -73,6 +78,12 @@ namespace Shop
         public string Gift { get; private set; }
         /// <summary>The fish on its way to the bait or on the line (for tests).</summary>
         public string Biting => shot.Fish;
+        /// <summary>Raja Muara is the fish now, from the wait he rises in till he is gone again.</summary>
+        public bool King => king;
+        /// <summary>The held breath before he bites: the sea stands still and the music hushes.</summary>
+        public bool Breath => breath;
+        /// <summary>Arlo's last line in the bubble (English), for tests.</summary>
+        public string Line { get; private set; }
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -117,6 +128,8 @@ namespace Shop
         FilmLayers layers;
         string caption, subText, captioned;
         float subLeft;
+        // Raja Muara is this cast's fish (or may be, till the held breath asks again), and the held breath is on
+        bool king, breath;
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
 
@@ -188,6 +201,7 @@ namespace Shop
             caption = null; // named afresh, in the language now
             Relight();
             (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
+            (king, breath, Line) = (false, false, null);
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -235,6 +249,8 @@ namespace Shop
 
         public void Close() => gameObject.SetActive(false);
 
+        void OnDisable() => Sound.Hush = false; // however the view goes, the music comes back
+
         // One cast, from Ready back to Ready (or from a throw wound up on the jetty); false when the player leaves instead.
         async Awaitable<bool> Cast(int? thrown)
         {
@@ -269,6 +285,7 @@ namespace Shop
             if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
 
             Enter(Beat.Waiting);
+            king = RajaMuara.Rises(arlo, dozing);
             Species fish = null;
             (FishSize size, int cm, Morph morph) roll = default;
             float wait;
@@ -293,6 +310,12 @@ namespace Shop
                 var before = tau;
                 await Step();
                 if (Leaving) return await Stow();
+                if (king && !breath && tau >= wait - KingBreath && (king = RajaMuara.Rises(arlo, dozing))) // asked again: the night may have turned
+                {
+                    (breath, Sound.Hush) = (true, true);
+                    twitches = Array.FindAll(twitches, t => t < tau); // nothing touches the float now
+                    Speak(RajaMuara.Hush);
+                }
                 if (woke && belowFrom != null) (fish, belowFrom) = (null, null); // woken, back to the surface: the bite rolls its own fish
                 Below = belowFrom is { } from && tau >= from ? tau - from : null;
                 foreach (var t in twitches)
@@ -301,13 +324,14 @@ namespace Shop
                         Sound.Play("tick");
                         scene.Ring(shot.Land);
                     }
-                if (!said && tau > LongWait)
+                if (!said && !king && tau > LongWait)
                 {
                     said = true;
                     Say(JettyMoment.LongWait);
                 }
             }
 
+            if (king) return await Encounter();
             if (fish == null) (fish, roll) = (NextFish(), default);
             if (belowFrom == null) roll = FishTable.Roll(fish, rng);
             var (size, cm, morph) = roll;
@@ -333,7 +357,7 @@ namespace Shop
                 scene.Ring(shot.Land); // it swims off
                 return true;
             }
-            if (!dozing && !await Fight(fish)) // dozing, the rod lands its common by itself
+            if (!dozing && !await Fight(ReelBar.KindOf(fish))) // dozing, the rod lands its common by itself
             {
                 scene.Ring(shot.Land);
                 Enter(Beat.Ready);
@@ -384,6 +408,64 @@ namespace Shop
             }
             Enter(Beat.Ready);
             Say(JettyMoment.Caught);
+            return true;
+        }
+
+        // Raja Muara's bite after the held breath: answered and reeled in, he rises to look at Satria and gives Father's
+        // brass hook back, then sinks; missed or let go, he gets away till another clear night. None of it takes input
+        // but the answer and the reel, and none of it is a catch.
+        async Awaitable<bool> Encounter()
+        {
+            (breath, shot.Fish, rare, lost) = (false, null, false, false);
+            Enter(Beat.Bite);
+            ShowPanel("kaget", 1.4f);
+            Sound.Play("rumble");
+            scene.Splash(shot.Land, 14, 1.6f, .2f);
+            var answered = false;
+            for (var left = KingBite; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep))
+            {
+                await Step();
+                answered = Pressed;
+            }
+            if (!answered || !await Fight(ReelKind.Mythic)) return await GotAway();
+
+            Enter(Beat.Rising);
+            Sound.Play("reel");
+            while (tau < KingMet)
+            {
+                var before = tau;
+                await Step();
+                bool At(float s) => before < s && tau >= s;
+                if (At(1.6f)) Speak(RajaMuara.Gaze);
+                if (At(5.3f)) Sound.Play("ting");
+                if (At(5.6f))
+                {
+                    Sound.Play("dive");
+                    scene.Ring(FishingScene.Entry, 20);
+                    Speak(RajaMuara.Kept);
+                }
+            }
+            Catches.Meet(RajaMuara.Id, Game.Day); // met, even if the game quits on the card
+            var (title, words, footer) = RajaMuara.HookCard;
+            await ShowGift("fish/hook", title, words, footer);
+            (king, Sound.Hush) = (false, false);
+            Enter(Beat.Ready);
+            return true;
+        }
+
+        // He dives with the brass hook still in his lip: a heavy ring, the line slack, and Arlo laughing it off.
+        async Awaitable<bool> GotAway()
+        {
+            Enter(Beat.Diving);
+            Sound.Play("dive");
+            scene.Ring(shot.Land, 20);
+            scene.Splash(shot.Land, 12, 1.4f);
+            ShowPanel("kecewa", 1.8f);
+            Speak(RajaMuara.Laugh);
+            Catches.Escape(Game.Day);
+            await Until(KingDive);
+            (king, Sound.Hush, lost) = (false, false, true);
+            Enter(Beat.Ready);
             return true;
         }
 
@@ -459,10 +541,10 @@ namespace Shop
         }
 
         // The fight on the catch bar, in the player's own time; the bar slides in, and out again once it is settled.
-        async Awaitable<bool> Fight(Species fish)
+        async Awaitable<bool> Fight(ReelKind kind)
         {
             Enter(Beat.Fighting);
-            (Bar, barIn) = (new ReelBar(ReelBar.KindOf(fish), rng), 0);
+            (Bar, barIn) = (new ReelBar(kind, rng), 0);
             var star = Bar.Kind == ReelKind.Star;
             (leapT, nextLeap) = (null, .9f);
             for (var t = 0f; !Bar.Landed && !Bar.Lost; t += Time.deltaTime)
@@ -472,7 +554,7 @@ namespace Shop
                 Bar.Step(Time.deltaTime, Holding);
                 if (Bar.Darted) Sound.Play("reel_fast");
                 // now and then it leaps clear of the water, a ★ fish more often and higher
-                if (leapT == null && t > nextLeap)
+                if (leapT == null && t > nextLeap && kind != ReelKind.Mythic) // he is too big to leap
                 {
                     leapT = 0;
                     leapLength = star ? .72f : .56f;
@@ -499,6 +581,7 @@ namespace Shop
         async Awaitable<bool> Stow()
         {
             film = new FishingFilm(); // leaving cuts the film: nothing of it over the wave going back
+            (king, breath, Sound.Hush) = (false, false, false);
             Enter(Beat.Stowing);
             await Until(StowSeconds);
             return false;
@@ -539,7 +622,7 @@ namespace Shop
             }
             else if (State is Beat.Ready or Beat.Waiting)
             {
-                idle += dt;
+                idle = breath ? 0 : idle + dt; // nobody dozes holding his breath
                 if (idle >= IdleSeconds) (dozing, Panel) = (true, null); // asleep, the face he last pulled goes
             }
         }
@@ -653,7 +736,8 @@ namespace Shop
                 case Beat.Waiting:
                     s.Courier = tau < SitSeconds ? "idle" : dozing ? "doze" : "sit";
                     s.Rod = dozing ? -.3f : -.55f;
-                    s.Dip = Array.Exists(twitches, t => tau > t && tau < t + .25f) ? 2 : (int)(q * 2) % 4 == 1 ? 1 : 0;
+                    s.Dip = Array.Exists(twitches, t => tau > t && tau < t + .25f) ? 2 : (int)(q * 2) % 4 == 1 && !breath ? 1 : 0;
+                    (s.Still, s.LampOut) = (breath, breath && (int)(tau * 6) % 5 == 0); // the sea stopped, the lamp guttering
                     s.Sag = dozing ? 8 : 6;
                     s.Doze = dozing;
                     break;
@@ -685,8 +769,48 @@ namespace Shop
                     (s.Courier, s.RodDown, s.Drop, s.Held) = ("crouch", true, tau, tau < .55f);
                     break;
             }
+            if (king) KingPose(s);
             if (s.Held) s.Flop = Flop();
             React(s);
+        }
+
+        // Raja Muara's beats, as mock B's frames: far under while he fights (drifting with the bar's fish) and Arlo hauling
+        // behind Satria; risen to the gaze, his eye turned up at Satria, two blinks, the brass hook shining in his lip and
+        // flying to Satria's hand; then he sinks. Getting away, he dives and the line goes slack.
+        void KingPose(Shot s)
+        {
+            var t = tau;
+            switch (State)
+            {
+                case Beat.Bite:
+                    (s.Under, s.King, s.KingHook, s.Excl) = (null, new Vector2Int(0, KingDeep), true, true);
+                    break;
+                case Beat.Fighting:
+                    var drift = Bar is { } b ? 12 - Mathf.RoundToInt(b.FishY / (ReelBar.Column - b.FishHeight) * 24) : 0;
+                    (s.Under, s.King, s.KingHook) = (null, new Vector2Int(drift, KingDeep), true);
+                    if (arlo) (s.Arlo, s.ArloX) = ("haul", HaulX);
+                    break;
+                case Beat.Rising:
+                    var sink = Mathf.Clamp01((t - 5.6f) / 2.2f);
+                    var top = t < 5.6f ? Mathf.Lerp(KingDeep, KingRisen, Ease(Mathf.Min(1, t / 1.6f))) : Mathf.Lerp(KingRisen, KingDeep + 8, sink * sink);
+                    s.King = new Vector2Int(Mathf.RoundToInt(6 * sink), Mathf.RoundToInt(top));
+                    s.KingEye = t is >= 2.8f and < 3f or >= 3.4f and < 3.6f ? 2 : t >= 1.9f ? 1 : 0;
+                    (s.KingHook, s.KingShine) = (t < 4.4f, t is >= 4f and < 4.4f);
+                    if (t is >= 4.4f and < 5.3f) s.HookFly = (t - 4.4f) / .9f;
+                    if (t < 4.4f) // still on the line, both of them on the rod
+                    {
+                        (s.Courier, s.Bend) = ("reel", .6f);
+                        if (arlo) (s.Arlo, s.ArloX) = ("haul", HaulX);
+                    }
+                    else if (t < 5.3f) s.Rod = RestRod;
+                    else (s.Courier, s.RodDown, s.HookHeld) = ("inspect", true, true);
+                    break;
+                case Beat.Diving:
+                    (s.Rod, s.Dip, s.Sag) = (RestRod, 0, 14);
+                    (s.King, s.KingHook) = (new Vector2Int(0, KingDeep + Mathf.RoundToInt(t * 12)), true);
+                    if (arlo) s.Arlo = "talk";
+                    break;
+            }
         }
 
         // How Satria and Arlo carry themselves through each beat, as the mock's frame: Satria pitched forward and dragged
@@ -881,18 +1005,24 @@ namespace Shop
             if (!arlo || Talk == null || sinceTalk < TalkGap || State == Beat.Fighting) return false;
             var line = Talk(moment);
             if (string.IsNullOrEmpty(line)) return false;
-            (spoken, typed) = (Lang.T(line), 0);
+            Speak(line);
+            return true;
+        }
+
+        // Arlo says this line now, in his bubble (or the film's subtitle while Satria dozes).
+        void Speak(string line)
+        {
+            (Line, spoken, typed) = (line, Lang.T(line), 0);
             if (dozing) // in the film his words are a subtitle, not a bubble
             {
                 (subText, subLeft, sinceTalk) = ("Arlo: " + spoken, TalkSeconds + spoken.Length / TypeSpeed, 0);
-                return true;
+                return;
             }
             words.text = Speaker + spoken; // sized for the whole line, then typed out
             Look.Place(bubble.rectTransform, new Rect(area.x + Margin, area.y + Margin, BubbleWidth, Mathf.Ceil(words.preferredHeight) + 10));
             words.text = Speaker;
             bubble.gameObject.SetActive(true);
             (sinceTalk, talkLeft) = (0, TalkSeconds + spoken.Length / TypeSpeed);
-            return true;
         }
     }
 }

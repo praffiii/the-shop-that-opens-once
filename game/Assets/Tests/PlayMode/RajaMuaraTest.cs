@@ -298,6 +298,108 @@ namespace Shop.Tests
             Assert.AreEqual(5, Catches.Told);
         }, memory: true);
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AClearNightRaisesHimAfterAHeldBreath() => ClearNight(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Breath, "the held breath");
+            Assert.AreEqual(FishingView.Beat.Waiting, main.Fishing.State);
+            Assert.IsTrue(Sound.Hush, "the music hushed");
+            Assert.AreEqual(RajaMuara.Hush, main.Fishing.Line, "Arlo whispers");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            Assert.IsTrue(main.Fishing.King, "the bite is him");
+            Assert.IsFalse(main.Fishing.Breath, "the sea moves again");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.Bar != null, "the bar");
+            Assert.AreEqual(ReelKind.Mythic, main.Fishing.Bar.Kind);
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AFullMeterGivesFathersHookBack() => ClearNight(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            Assert.AreEqual(FishingView.Beat.Rising, main.Fishing.State, "reeled in, he rises");
+            await FishingTest.Until(() => main.Fishing.Gift != null, "the hook's card");
+            Assert.AreEqual("Father's brass hook", main.Fishing.Gift);
+            Assert.AreEqual(Game.Day, Catches.Met(RajaMuara.Id)?.MetDay, "met tonight");
+            Assert.IsNull(Catches.Get(RajaMuara.Id), "never a catch");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            Assert.IsFalse(Sound.Hush, "the music back after the card");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AnEmptyMeterLetsHimGoTillAnotherNight() => ClearNight(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await Unreel(main);
+            Assert.AreEqual(FishingView.Beat.Diving, main.Fishing.State, "the meter empty, he gets away");
+            Assert.AreEqual(Game.Day, Catches.EscapedDay);
+            Assert.AreEqual(RajaMuara.Laugh, main.Fishing.Line);
+            Assert.IsNull(Catches.Met(RajaMuara.Id));
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            Assert.IsFalse(Sound.Hush, "the music back");
+            await FishingTest.Press(Key.Space);
+            var breath = false;
+            await FishingTest.Until(() => (breath |= main.Fishing.Breath) || main.Fishing.State == FishingView.Beat.Bite, "the next bite");
+            Assert.IsFalse(breath || main.Fishing.King, "not again tonight: an ordinary fish");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator NightfallRaisesHimWithoutLeaving() => ClearNight(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "a dusk bite");
+            Assert.IsFalse(main.Fishing.King, "not at dusk");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "let go");
+            Game.Phase = Phase.Night;
+            await Awaitable.NextFrameAsync();
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "a night bite");
+            Assert.IsTrue(main.Fishing.King, "night fell, and he rises");
+        }, Phase.Dusk);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator LeavingTheHeldBreathBringsTheMusicBack() => ClearNight(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Breath, "the held breath");
+            await FishingTest.Press(Key.Escape);
+            await FishingTest.Until(() => !main.Fishing.Open, "the view closed");
+            Assert.IsFalse(Sound.Hush);
+            Assert.IsNull(Catches.Met(RajaMuara.Id));
+            Assert.AreEqual(0, Catches.EscapedDay, "the night is not spent");
+        });
+
+        // Keeps the zone away from the fish till the meter runs out: up while the fish is low on the bar, down while it is high.
+        static async Awaitable Unreel(Main main)
+        {
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            var held = false;
+            while (main.Fishing.State == FishingView.Beat.Fighting)
+            {
+                var hold = main.Fishing.Bar is { } b && b.FishY + b.FishHeight / 2f < ReelBar.Column / 2f;
+                if (hold != held) FishingTest.Hold(held = hold);
+                await Awaitable.NextFrameAsync();
+            }
+            if (held) FishingTest.Hold(false);
+        }
+
+        // Seed 4's clear post-game night (or another phase of the day), Father's rod given yesterday, in real time
+        static IEnumerator ClearNight(Func<Main, Awaitable> test, Phase phase = Phase.Night) => FishingTest.Run(async main =>
+        {
+            Main.Auto = false; // the waits in real time, so the held breath is seen, and nobody dozes off
+            Catches.GiveRod(Game.Day - 1);
+            await Awaitable.NextFrameAsync();
+            Assert.IsTrue(RajaMuara.Clear(Sky.Now), "seed 4's day is clear");
+            await test(main);
+        }, phase);
+
         // Space through the memory: the first press finishes the typing, the next moves on
         static async Awaitable Through(Main main)
         {
