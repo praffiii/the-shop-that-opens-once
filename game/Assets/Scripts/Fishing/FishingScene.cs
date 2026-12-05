@@ -294,7 +294,7 @@ namespace Shop
                 if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, top + 1, LineColour);
                 else Sag(t1, new Vector2Int(s.Land.x, top), s.Sag);
             }
-            if (tip is { } t2 && (s.Under != null || s.King != null && s.Bend != null)) // taut to the fish, red while it is out of the zone
+            if (tip is { } t2 && (s.Under != null || s.King != null && s.Bend != null && s.Dip == null)) // taut to the fish (to Raja Muara once the float is gone), red while it is out of the zone
             {
                 var slack = s.Bar is { InZone: false };
                 screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
