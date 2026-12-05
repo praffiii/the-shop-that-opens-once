@@ -47,7 +47,7 @@ namespace Shop.Tests
         [Test]
         public void TheMeterFillsAndDrainsAtTheKindsRates()
         {
-            foreach (var (kind, fill, drain) in new[] { (ReelKind.Common, 1.3f, 9f), (ReelKind.Star, 2.4f, 5f), (ReelKind.Mythic, 5f, 10f) })
+            foreach (var (kind, fill, drain) in new[] { (ReelKind.Common, 1.3f, 9f), (ReelKind.Star, 2.4f, 5f), (ReelKind.Mythic, 5f, 10f), (ReelKind.Deep, 8f, 7f) })
             {
                 var b = Bar(kind, 7);
                 for (var i = 0; i < 600 && !b.Landed && !b.Lost; i++)
@@ -84,6 +84,34 @@ namespace Shop.Tests
         public void AnAttentivePlayerLandsEveryCommonQuickly()
         {
             for (var seed = 0; seed < 50; seed++) Assert.IsTrue(Play(Bar(ReelKind.Common, seed), 3), $"seed {seed}");
+        }
+
+        [Test]
+        public void AnAttentivePlayerLandsADeepFish()
+        {
+            var landed = Enumerable.Range(1, 10).Count(seed => Play(Bar(ReelKind.Deep, seed), 60));
+            Assert.GreaterOrEqual(landed, 8);
+        }
+
+        [Test]
+        public void ACarelessPlayerLosesADeepFish()
+        {
+            // never holding, always holding, and mashing at random: a mythic's bar forgives all three, the deep one none
+            foreach (var (name, careless) in new (string, Func<ReelBar, System.Random, bool>)[] { ("never", (_, _) => false), ("always", (_, _) => true), ("mashing", (_, r) => r.Next(2) == 0) })
+            {
+                var landed = 0;
+                for (var seed = 1; seed <= 10; seed++)
+                {
+                    var (b, r, hold) = (Bar(ReelKind.Deep, seed), new System.Random(seed * 31), false);
+                    for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt)
+                    {
+                        if (Mathf.Repeat(t, .3f) < Dt) hold = careless(b, r);
+                        b.Step(Dt, hold);
+                    }
+                    if (b.Landed) landed++;
+                }
+                Assert.LessOrEqual(landed, 2, name);
+            }
         }
 
         [Test]
