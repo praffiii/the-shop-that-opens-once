@@ -5,25 +5,28 @@ using UnityEngine.UI;
 
 namespace Shop
 {
-    /// <summary>The book's sections, behind its ribbon tabs: the nights, the fish of Bellwood and the rare ones.</summary>
-    public enum BookSection { Malam, Ikan, Langka }
+    /// <summary>The book's sections, behind its ribbon tabs: the nights, the fish of Bellwood, the rare ones and, once he is met, the mythic.</summary>
+    public enum BookSection { Malam, Ikan, Langka, Legenda }
 
     /// <summary>
     /// Satria's journal as a book open on his desk, opened with J when he is free (the spec's "The journal"). Malam holds
     /// the nights written so far (no spoilers: the rest are blank lines); Ikan and Langka the fish, caught in colour and
     /// the rest in pencil, with a taped sketch card of the one picked. The art (book/, from book.js) is 320 x 180 art px at
-    /// the largest whole scale, in the middle of the canvas; the words are labels laid over it. Await <see cref="Show"/>.
+    /// the largest whole scale, in the middle of the canvas; the words are labels laid over it. Once Raja Muara is met a
+    /// fourth, gold section opens behind its own tab: his Legenda page, as the journal mock's option C made richer.
+    /// Await <see cref="Show"/>.
     /// </summary>
     public sealed class Book : MonoBehaviour
     {
         const int W = 320, H = 180, TurnFrames = 6;
         const float TurnFrame = 1f / 12f;
-        static readonly string[] Ribbons = { "malam", "ikan", "langka" };
+        static readonly string[] Ribbons = { "malam", "ikan", "langka", "legenda" };
         static readonly string[] Morphs = { "normal", "albino", "emas", "bayang" };
         static readonly string[] MorphNames = { "Common", "Albino", "Golden", "Shadow" };
         static readonly Color Paper = Art.Color("#fffaf0"), Paper2 = Art.Color("#f6ead0"), Paper3 = Art.Color("#ead9b4");
         static readonly Color Pencil = Art.Color("#c9b48c"), Pencil2 = Art.Color("#8f7a58"), Blue = Art.Color("#2f6fae");
         static readonly Color Red = Art.Color("#d8503f"), Record = Art.Color("#ef9c7d");
+        static readonly Color Gold3 = Art.Color("#a8732f"), Water = Art.Color("#b6c6ea");
         // a grid of fish on the left page: columns, cell size; cells start at (20, 34)
         static readonly (int cols, int w, int h)[] Grids = { default, (3, 44, 32), (2, 66, 32) };
         static readonly Species[] Common = FishData.All.Where(s => s.Star == 0).Concat(new Species[2]).ToArray();
@@ -32,10 +35,14 @@ namespace Shop
         static readonly RectInt Card = new(172, 32, 124, 54);
         // the pixel font's line is 13 canvas px; the journal's ruled lines are 7 art px apart, 14 at the book's usual scale
         const float RuledLine = 14f / 13f;
+        // the Legenda page: its stars, and how many tally marks fit before the count
+        static readonly Vector2Int[] Stars = { new(28, 48), new(44, 56), new(63, 45), new(104, 52), new(118, 61), new(140, 66), new(36, 66), new(90, 60) };
+        const int Tallies = 30;
+        const string Guardian = "Old guardian of the estuary", Gave = "The old guardian of the estuary. He gave Father's hook back.";
 
         RectTransform book, art, words, fishArt, nightArt, fishWords, nightWords, sheet;
         Image dim, page, card, cardFish, ring, nightRing, fill, marker, markerTop, separator, ruler;
-        readonly Image[] tabs = new Image[3], stamps = new Image[4], checks = new Image[7], dashes = new Image[7];
+        readonly Image[] tabs = new Image[4], stamps = new Image[4], checks = new Image[7], dashes = new Image[7];
         readonly RectTransform[] cells = new RectTransform[12];
         readonly Image[] cellArt = new Image[12];
         readonly Image[] sheetParts = new Image[4];
@@ -43,7 +50,14 @@ namespace Shop
         readonly Text[] rowNames = new Text[4], rowValues = new Text[4], morphNames = new Text[4], nightLines = new Text[7];
         readonly List<(Text text, Rect at)> placed = new();
         readonly Dictionary<int, NightChapter> nights = new();
-        readonly int[] picked = { 6, 0, 0 }; // the last night, the first fish
+        readonly int[] picked = { 6, 0, 0, 0 }; // the last night, the first fish
+        RectTransform legendArt, legendWords;
+        Image king, notes;
+        readonly Image[] starDots = new Image[8], ripples = new Image[6], glints = new Image[2];
+        readonly RectTransform[] starCrosses = new RectTransform[8];
+        readonly List<Image> tally = new();
+        readonly List<(RectTransform node, Vector2 at)> anchors = new();
+        Text day, seen, arlo;
         Vector2 origin, laidOut;
         bool closed, turning;
 
@@ -54,6 +68,14 @@ namespace Shop
         /// <summary>How many canvas px an art px is.</summary>
         public int Scale { get; private set; } = 2;
         public bool Open => gameObject.activeSelf;
+        /// <summary>How many sections the book has: the gold Legenda only once a mythic is met.</summary>
+        public int Sections => Catches.Met(RajaMuara.Id) != null ? 4 : 3;
+        /// <summary>Every word the Legenda page writes.</summary>
+        public static readonly string[] LegendaWords =
+        {
+            "Raja Muara", Guardian, "crown fin", "Bellwood fishermen's hooks", "glowing spots", "MET", "Day {0}", RajaMuara.Caption,
+            "Father's brass hook", "Arlo: {0}", Gave, "Seen again",
+        };
 
         public static Book Create(Transform parent)
         {
@@ -71,7 +93,7 @@ namespace Shop
         {
             Look.Picture("base", art, Piece("base"));
             page = Look.Picture("page", art);
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < tabs.Length; i++)
                 tabs[i] = Look.Picture("tab_" + Ribbons[i], art);
 
             fishArt = Look.Node("fish", art);
@@ -105,6 +127,8 @@ namespace Shop
             }
             nightRing = Look.Picture("ring", nightArt, Piece("ring_night"));
 
+            BuildLegend();
+
             sheet = Look.Node("sheet", art);
             var colours = new[] { Look.Ink, Paper2, Paper, Paper3 };
             for (var i = 0; i < 4; i++) sheetParts[i] = Look.Block("sheet", sheet, default, colours[i]);
@@ -133,6 +157,82 @@ namespace Shop
             for (var i = 0; i < 7; i++) nightLines[i] = Word(nightWords, new Rect(184, NightY(i), 0, 0));
         }
 
+        // the Legenda page over the gold art (book/legenda): him swimming under the water line, the stars, the notes, the seal
+        // with its glint, the photo and the hook taped down at a slant; its words, and the tally of sightings
+        void BuildLegend()
+        {
+            legendArt = Look.Node("legenda", art);
+            king = Look.Picture("king", legendArt);
+            Look.Block("water", legendArt, new Rect(22, 101, 130, 1), Water);
+            for (var i = 0; i < ripples.Length; i++) ripples[i] = Look.Block("ripple", legendArt, new Rect(0, 0, 10, 1), Pencil);
+            notes = Look.Picture("notes", legendArt);
+            for (var i = 0; i < Stars.Length; i++)
+            {
+                var (x, y) = (Stars[i].x, Stars[i].y);
+                starCrosses[i] = Look.Node("twinkle", legendArt);
+                foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) }) Look.Block("ray", starCrosses[i], new Rect(x + dx, y + dy, 1, 1), Pencil);
+                starDots[i] = Look.Block("star", legendArt, new Rect(x, y, 1, 1), Pencil2);
+            }
+            glints[0] = Glint(new RectInt(52, 23, 70, 10));
+            glints[1] = Glint(new RectInt(180, 23, 42, 42));
+
+            var photo = Tilted("photo", legendArt, new Vector2(266, 40), .07f);
+            Look.Block("mount", photo, new Rect(-35, -24, 70, 48), Paper2);
+            Look.Block("edge", photo, new Rect(-35, 23, 70, 1), Pencil);
+            Look.Move(Look.Picture("print", photo, Art.Sprite(Art.Texture($"cards/{RajaMuara.PhotoCard}_small"))).rectTransform, new Vector2(-32, -21));
+            Look.Move(Look.Picture("tape", legendArt, Piece("tape")).rectTransform, new Vector2(257, 14));
+            var hook = Tilted("hook", legendArt, new Vector2(183, 91), .3f);
+            Look.Move(Look.Picture("brass", hook, Art.Sprite(Art.Texture("fish/hook"))).rectTransform, new Vector2(-5, -7));
+            Look.Move(Look.Picture("tape", legendArt, Piece("tape")).rectTransform, new Vector2(175, 86));
+
+            legendWords = Look.Node("legenda", words);
+            var title = Word(legendWords, new Rect(36, 23, 100, 10), Gold3, TextAnchor.UpperCenter);
+            title.fontSize = Look.FontSize * 16 / 11;
+            Look.SetText(title, "Raja Muara");
+            Look.SetText(Word(legendWords, new Rect(22, 35, 128, 8), Pencil2, TextAnchor.UpperCenter), Guardian);
+            Look.SetText(Word(legendWords, new Rect(100, 72, 0, 0), Pencil2), "crown fin");
+            Look.SetText(Word(legendWords, new Rect(22, 125, 0, 0), Pencil2), "Bellwood fishermen's hooks");
+            Look.SetText(Word(legendWords, new Rect(92, 117, 0, 0), Pencil2), "glowing spots");
+            var seal = Anchor(legendWords, new Vector2(201, 44));
+            seal.localRotation = Quaternion.Euler(0, 0, .2f * Mathf.Rad2Deg);
+            Look.SetText(Word(seal, new Rect(-20, -8, 40, 8), Gold3, TextAnchor.UpperCenter), "MET");
+            day = Word(seal, new Rect(-20, 0, 40, 8), Gold3, TextAnchor.UpperCenter);
+            day.name = "day";
+            Look.SetText(Word(legendWords, new Rect(226, 67, 80, 8), Pencil2, TextAnchor.UpperCenter), RajaMuara.Caption);
+            Look.SetText(Word(legendWords, new Rect(216, 89, 0, 0), Pencil2), "Father's brass hook");
+            arlo = Word(legendWords, new Rect(176, 110, 118, 20), Blue);
+            arlo.name = "arlo";
+            Look.SetText(Word(legendWords, new Rect(172, 132, 0, 0), Pencil2), "Seen again");
+            seen = Word(legendWords, new Rect(256, 143, 40, 8), Look.Ink, TextAnchor.UpperRight);
+            seen.name = "count";
+        }
+
+        // a band of light that sweeps over the gold inside this rect (book.js glint_<height>)
+        Image Glint(RectInt at)
+        {
+            var mask = Look.Node("glint", legendArt, new Rect(at.x, at.y, at.width, at.height));
+            mask.gameObject.AddComponent<RectMask2D>();
+            return Look.Picture("band", mask, Piece("glint_" + at.height));
+        }
+
+        // a node at an art point, turned clockwise by this many radians (as the mock's canvas rotate, y down)
+        static RectTransform Tilted(string name, Transform parent, Vector2 at, float radians)
+        {
+            var node = Look.Node(name, parent);
+            Look.Move(node, at);
+            node.localRotation = Quaternion.Euler(0, 0, -radians * Mathf.Rad2Deg);
+            return node;
+        }
+
+        // a node among the words at an art point, placed again on each Fit; its labels are laid out from it
+        RectTransform Anchor(Transform parent, Vector2 at)
+        {
+            var node = Look.Node("anchor", parent);
+            Look.Move(node, at * Scale);
+            anchors.Add((node, at));
+            return node;
+        }
+
         // a label at an art rect (no width: sized to its text), placed again on each Fit
         Text Word(Transform parent, Rect at, Color? colour = null, TextAnchor align = TextAnchor.UpperLeft)
         {
@@ -140,6 +240,19 @@ namespace Shop
             t.alignment = align;
             placed.Add((t, at));
             return t;
+        }
+
+        // moves a label to another art rect, kept for the next Fit
+        void Reword(Text t, Rect at)
+        {
+            placed[placed.FindIndex(p => p.text == t)] = (t, at);
+            Lay(t, at);
+        }
+
+        void Lay(Text t, Rect at)
+        {
+            if (at.width > 0) Look.Place(t.rectTransform, new Rect(at.position * Scale, at.size * Scale));
+            else Look.Move(t.rectTransform, at.position * Scale);
         }
 
         static Sprite Piece(string id) => Art.Sprite(Art.Texture("book/" + id));
@@ -153,9 +266,8 @@ namespace Shop
             Look.Place(dim.rectTransform, new Rect(Vector2.zero, canvas));
             Look.Place(book, new Rect(origin, new Vector2(W, H) * Scale));
             art.localScale = new Vector3(Scale, Scale, 1);
-            foreach (var (t, at) in placed)
-                if (at.width > 0) Look.Place(t.rectTransform, new Rect(at.position * Scale, at.size * Scale));
-                else Look.Move(t.rectTransform, at.position * Scale);
+            foreach (var (t, at) in placed) Lay(t, at);
+            foreach (var (node, at) in anchors) Look.Move(node, at * Scale);
         }
 
         /// <summary>The nights Satria has written up: every night before the one he is living, and all seven once the story is told.</summary>
@@ -168,6 +280,7 @@ namespace Shop
         public async Awaitable Show()
         {
             Fit(Main.Size);
+            if ((int)Section >= Sections) Section = BookSection.Ikan;
             var written = WrittenNights();
             if (written.Count > 0 && !written.Contains(picked[0] + 1)) picked[0] = written[^1] - 1;
             Refresh();
@@ -191,7 +304,7 @@ namespace Shop
             var s = (int)Section;
             var arrows = Controls.Arrows;
             if (Controls.Cancel || Controls.Journal) closed = true;
-            else if (Controls.Turn != 0) Main.Run(Turn((s + Controls.Turn + 3) % 3));
+            else if (Controls.Turn != 0) Main.Run(Turn((s + Controls.Turn + Sections) % Sections));
             else if (arrows != Vector2Int.zero) Step(arrows);
             else if (Controls.Click) Click();
             return true;
@@ -201,17 +314,17 @@ namespace Shop
         {
             var s = (int)Section;
             var tab = -1;
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < Sections; i++)
                 if (Hit(306, 19 + i * 15, 14, 13)) tab = i;
             if (tab >= 0) Main.Run(Turn(tab));
-            else if (Hit(14, 160, 12, 11)) Main.Run(Turn((s + 2) % 3));
-            else if (Hit(294, 160, 12, 11)) Main.Run(Turn((s + 1) % 3));
+            else if (Hit(14, 160, 12, 11)) Main.Run(Turn((s + Sections - 1) % Sections));
+            else if (Hit(294, 160, 12, 11)) Main.Run(Turn((s + 1) % Sections));
             else if (Section == BookSection.Malam)
             {
                 foreach (var n in WrittenNights())
                     if (Hit(172, NightY(n - 1) - 3, 124, 14)) Pick(n - 1);
             }
-            else
+            else if (Section != BookSection.Legenda)
                 for (var i = 0; i < List.Length; i++)
                     if (Hit(CellAt(i))) Pick(i);
         }
@@ -222,6 +335,7 @@ namespace Shop
         // the arrows move the pick: round the grid, or up and down the nights written
         void Step(Vector2Int d)
         {
+            if (Section == BookSection.Legenda) return;
             if (Section == BookSection.Malam)
             {
                 var written = WrittenNights();
@@ -282,20 +396,29 @@ namespace Shop
         void Refresh()
         {
             var s = (int)Section;
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < tabs.Length; i++)
             {
                 Look.SetSprite(tabs[i], Piece($"tab_{Ribbons[i]}_{(i == s ? "on" : "off")}"));
                 Look.Move(tabs[i].rectTransform, new Vector2(306, 19 + i * 15));
+                tabs[i].gameObject.SetActive(i < Sections);
             }
             Look.SetSprite(page, Piece(Ribbons[s]));
+            var numbers = Section == BookSection.Legenda ? 160 : 162; // above the gold frame
+            Reword(pageLeft, new Rect(25, numbers, 0, 0));
+            Reword(pageRight, new Rect(275, numbers, 20, 8));
             Look.SetText(pageLeft, (s * 2 + 1).ToString());
             Look.SetText(pageRight, (s * 2 + 2).ToString());
-            var fish = Section != BookSection.Malam;
+            var fish = Section is BookSection.Ikan or BookSection.Langka;
+            var legend = Section == BookSection.Legenda;
+            var night = Section == BookSection.Malam;
             fishArt.gameObject.SetActive(fish);
             fishWords.gameObject.SetActive(fish);
-            nightArt.gameObject.SetActive(!fish);
-            nightWords.gameObject.SetActive(!fish);
+            nightArt.gameObject.SetActive(night);
+            nightWords.gameObject.SetActive(night);
+            legendArt.gameObject.SetActive(legend);
+            legendWords.gameObject.SetActive(legend);
             if (fish) RefreshFish();
+            else if (legend) RefreshLegend();
             else RefreshNights();
         }
 
@@ -404,10 +527,57 @@ namespace Shop
         // the colour of the rarest morph found (the later the rarer)
         static Morph Rarest(Record r) => r.Morphs.Count > 0 ? r.Morphs.Max() : Morph.Normal;
 
+        void RefreshLegend()
+        {
+            var met = Catches.Met(RajaMuara.Id);
+            Look.SetText(heading, "");
+            Look.SetText(rightHeading, "");
+            Look.SetText(day, Lang.F("Day {0}", met.MetDay));
+            Look.SetText(seen, $"{met.SeenAgain}×");
+            Look.SetText(arlo, Lang.F("Arlo: {0}", Lang.T(Gave)));
+            while (tally.Count < Mathf.Min(met.SeenAgain, Tallies))
+                tally.Add(Look.Block("tally", legendArt, new Rect(174 + tally.Count * 3, 142, 1, 9), Look.Ink));
+            for (var i = 0; i < tally.Count; i++) tally[i].gameObject.SetActive(i < met.SeenAgain);
+            Swim();
+        }
+
+        // the Legenda page's moving parts, as the mock: he swims at 4 fps and bobs, the stars twinkle, the ripples drift,
+        // and a glint sweeps over the title and then the seal every 3.2 s
+        void Legend()
+        {
+            var t = Time.time;
+            int swim = (int)(t * 4) % 4, bob = (int)(t / .7f) % 2;
+            var strip = Art.Texture("book/king");
+            var w = strip.width / 8;
+            Look.SetSprite(king, Art.Sprite(strip, new RectInt((swim + 4 * bob) * w, 0, w, strip.height)));
+            Look.Move(king.rectTransform, new Vector2(30, 64 + bob));
+            Look.SetSprite(notes, Piece("legenda_notes_" + bob));
+            for (var i = 0; i < Stars.Length; i++)
+            {
+                var on = Mathf.FloorToInt(t / .4f + i * 1.7f) % 4 != 0;
+                starDots[i].color = on ? Pencil2 : Pencil;
+                starCrosses[i].gameObject.SetActive(on && i % 3 == 0);
+            }
+            for (var i = 0; i < ripples.Length; i++)
+                Look.Move(ripples[i].rectTransform, new Vector2(24 + i * 21 + Mathf.FloorToInt(t / .6f + i) % 3, 105 + i % 2 * 3));
+            for (var i = 0; i < glints.Length; i++)
+            {
+                var k = (t + i * 1.6f) % 3.2f / .7f;
+                var area = ((RectTransform)glints[i].transform.parent).sizeDelta;
+                glints[i].gameObject.SetActive(k <= 1);
+                Look.Move(glints[i].rectTransform, new Vector2(-10 + (area.x + 20) * k - area.y / 2, 0));
+            }
+        }
+
         // the fish on the sketch card swims at 6 fps and bobs; one not caught is a still pencil sketch
         void Swim()
         {
             if (Section == BookSection.Malam) return;
+            if (Section == BookSection.Legenda)
+            {
+                Legend();
+                return;
+            }
             var sp = List[Selected];
             cardFish.gameObject.SetActive(sp != null);
             if (sp == null) return;

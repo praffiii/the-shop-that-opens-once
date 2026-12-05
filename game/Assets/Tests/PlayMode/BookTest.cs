@@ -67,6 +67,87 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator TheGoldTabWaitsForAMythic() => FishingTest.Run(async main =>
+        {
+            await FishingTest.Press(Key.J);
+            var gold = Named<Image>(main.Book, "tab_legenda");
+            Assert.AreEqual(3, main.Book.Sections, "Three sections before he is met");
+            Assert.IsFalse(gold.gameObject.activeInHierarchy, "No gold tab before he is met");
+            await TurnTo(main, Key.D, BookSection.Langka);
+            await TurnTo(main, Key.D, BookSection.Malam);
+            await FishingTest.Press(Key.J);
+            await FishingTest.Until(() => !main.Book.Open, "the book shut");
+
+            Catches.Meet(RajaMuara.Id, 12);
+            await FishingTest.Press(Key.J);
+            Assert.AreEqual(4, main.Book.Sections, "A fourth section once he is met");
+            Assert.IsTrue(gold.gameObject.activeInHierarchy, "The gold tab shows");
+            await TurnTo(main, Key.D, BookSection.Ikan);
+            await TurnTo(main, Key.D, BookSection.Langka);
+            await TurnTo(main, Key.D, BookSection.Legenda);
+            await TurnTo(main, Key.D, BookSection.Malam);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheLegendaPageNamesTheDayAndTheSightings() => FishingTest.Run(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, 12);
+            Catches.Met(RajaMuara.Id).SeenAgain = 3;
+            await FishingTest.Press(Key.J);
+            await TurnTo(main, Key.A, BookSection.Malam);
+            await TurnTo(main, Key.A, BookSection.Legenda);
+            Assert.AreEqual(Lang.F("Day {0}", 12), Named<Text>(main.Book, "day").text, "The seal names the day he was met");
+            Assert.AreEqual("3×", Named<Text>(main.Book, "count").text, "How often he was seen again");
+            var tally = main.Book.GetComponentsInChildren<Image>().Count(i => i.name == "tally");
+            Assert.AreEqual(3, tally, "A tally mark for each sighting");
+            var king = Named<Image>(main.Book, "king");
+            var first = king.sprite;
+            await FishingTest.Until(() => king.sprite != first, "him swimming");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ArlosLegendaLineFollowsLanguage() => FishingTest.Run(async main =>
+        {
+            var language = Lang.Current;
+            try
+            {
+                Catches.Meet(RajaMuara.Id, 12);
+                Lang.Current = 1 - language; // not the language the book was built in
+                await FishingTest.Press(Key.J);
+                await TurnTo(main, Key.A, BookSection.Malam);
+                await TurnTo(main, Key.A, BookSection.Legenda);
+                var line = Lang.F("Arlo: {0}", Lang.T("The old guardian of the estuary. He gave Father's hook back."));
+                Assert.AreEqual(line, Named<Text>(main.Book, "arlo").text);
+            }
+            finally { Lang.Current = language; }
+        });
+
+        [Test]
+        public void EveryLegendaWordHasItsIndonesian()
+        {
+            var language = Lang.Current;
+            try
+            {
+                Lang.Current = 1;
+                Lang.Missing.Clear();
+                foreach (var word in Book.LegendaWords) Lang.T(word);
+                CollectionAssert.IsEmpty(Lang.Missing);
+            }
+            finally { Lang.Current = language; }
+        }
+
+        static T Named<T>(Book book, string name) where T : Component => book.GetComponentsInChildren<T>(true).First(c => c.name == name);
+
+        // a page turn with A or D, waited out
+        static async Awaitable TurnTo(Main main, Key key, BookSection to)
+        {
+            await FishingTest.Press(key);
+            Assert.AreEqual(to, main.Book.Section);
+            var words = main.Book.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "words");
+            await FishingTest.Until(() => words.gameObject.activeSelf, "the page turned");
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator BookFollowsLanguage() => FishingTest.Run(async main =>
         {
             var language = Lang.Current;
