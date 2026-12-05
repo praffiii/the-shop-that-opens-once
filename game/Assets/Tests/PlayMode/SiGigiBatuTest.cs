@@ -118,6 +118,39 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheEyeFillsTheFrame()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Storm), 4));
+            shot.Clear();
+            shot.Gigi = ("eye", 0, Vector2Int.zero);
+            scene.Draw(shot, night, "ayah", "merahputih", 0);
+            var (p, eye) = (scene.Texture.GetPixels32(), Art.Texture("fish/gigi_eye").GetPixels32()); // the scene top row first, the strip bottom row first
+            var w = Art.Texture("fish/gigi_eye").width;
+            for (var y = 0; y < FishingScene.H; y++)
+                for (var x = 0; x < FishingScene.W; x++)
+                    Assert.AreEqual(eye[(FishingScene.H - 1 - y) * w + x], p[y * FishingScene.W + x], $"({x}, {y})");
+        }
+
+        [Test]
+        public void TheJettyStandsInFrontOfHim()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
+            Color32[] Drawn((string, int, Vector2Int)? gigi)
+            {
+                shot.Clear();
+                shot.Gigi = gigi;
+                scene.Draw(shot, night, "ayah", "merahputih", 0);
+                return scene.Texture.GetPixels32();
+            }
+            var (bare, under) = (Drawn(null), Drawn(("shadow", 1, Vector2Int.zero))); // frame 1: under the jetty
+            var post = 125 * FishingScene.W + 194; // the jetty's end post, in the water, inside his shape
+            Assert.AreEqual(bare[post], under[post], "the post stands in front of him");
+            var changed = 0;
+            for (var i = 0; i < bare.Length; i++) if (!bare[i].Equals(under[i])) changed++;
+            Assert.Greater(changed, 1000, "his shape darkens the sea round it");
+        }
+
+        [Test]
         public void HisLayersAndSoundsAreExported()
         {
             foreach (var layer in new[] { "fin", "shadow", "rise", "eye", "tail" })
