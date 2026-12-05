@@ -73,6 +73,9 @@ namespace Shop
         public float? Friend;
         /// <summary>Where Arlo stands when not at his own place (feet x): behind Satria, hauling on the rod with him.</summary>
         public int? ArloX;
+        /// <summary>Si Gigi Batu's held breath and all that follows it, 0 to 1: the rain and the swell taken away, the
+        /// lightning held, the storm's own dark sky kept.</summary>
+        public float Calm;
 
         public void Clear()
         {
@@ -82,6 +85,7 @@ namespace Shop
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
+            Calm = 0;
         }
     }
 
@@ -226,7 +230,7 @@ namespace Shop
             if (s.Below is { } below) DrawUnder(s, light, floatId, below, t);
             else Surface(s, light, rod, floatId, dt, t, q, fr);
             Bloom(light);
-            if (Lightning.Glare > 0) Flash(Lightning.Glare);
+            if (Lightning.Glare > 0 && s.Calm <= 0) Flash(Lightning.Glare);
             Grade(film);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
@@ -242,13 +246,13 @@ namespace Shop
         {
             FishingSky.Draw(screen, light, t);
             var (hand, tip, held) = Props(s, light, rod, t, q, fr);
-            Sea(light, t);
+            Sea(light, t, s.Calm);
             FishingSky.Surf(screen, light, t);
             if (light.Fog > 0) Fog(light, t);
             Passing(light, t, fr);
             if (s.Friend is { } friend) Friend(friend, t);
             PostFeet(t);
-            if (light.Rain) Rain(dt, Drops(light), 2 + Pix.Round(light.Storm));
+            if (light.Rain) Rain(dt, Drops(light, s.Calm), 2 + Pix.Round(light.Storm));
             Striders(light, dt);
             Marks(light);
 
@@ -620,8 +624,8 @@ namespace Shop
         /// <summary>How hard the swell runs in a light: calmer in a drizzle, higher and rougher in a storm.</summary>
         public static float Swell(FishLight L) => L.Rain ? .6f + L.Storm : 1;
 
-        /// <summary>How many raindrops fall in a light: twice as many in a storm.</summary>
-        public static int Drops(FishLight L) => L.Rain ? Pix.Round(70 * (1 + L.Storm)) : 0;
+        /// <summary>How many raindrops fall in a light: twice as many in a storm, and none in a whole calm.</summary>
+        public static int Drops(FishLight L, float calm = 0) => L.Rain ? Pix.Round(70 * (1 + L.Storm) * (1 - calm)) : 0;
 
         /// <summary>The fog's veil in a light: pale, with the sky's horizon in it, more of it the darker the sky (no glowing fog at night).</summary>
         public static Color32 FogColour(FishLight L)
@@ -660,13 +664,13 @@ namespace Shop
             for (var i = 0; i < screen.P.Length; i++) screen.P[i] = Pix.Mix(screen.P[i], FlashColour, glare);
         }
 
-        void Sea(FishLight L, float t)
+        void Sea(FishLight L, float t, float still)
         {
             System.Array.Copy(screen.P, skyRows, skyRows.Length);
             var p = screen.P;
             var road = L.Road;
             var roadX = L.Sun?.x ?? L.Moon?.x ?? -999;
-            var calm = Swell(L);
+            var calm = Mathf.Lerp(Swell(L), 0, still); // a whole calm leaves the sea glassy
             for (var y = Horizon; y < H; y++)
             {
                 int r = y - Horizon;
