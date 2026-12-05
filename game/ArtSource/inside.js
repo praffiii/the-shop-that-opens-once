@@ -317,6 +317,18 @@
           if (lit) { px(b, 8, 2, 'light0'); px(b, 9, 2, 'light2'); px(b, 9, 1, 'stone1'); px(b, 9, 0, 'stone0'); }
         });
         T.card('coil', coil(false), 40, 34); T.card('coil_lit', coil(true), 40, 34, 0, true);
+        // the post-game: Father's brass hook home on a nail under the family's photos, glinting now and then (shown once
+        // Raja Muara has given it back)
+        const HOOK = ['.II.', 'IbbI', 'Ib.I', '.IbI', '.IbI', 'I.bI', 'IbbI', '.II.'];
+        const hung = Array.from({ length: 4 }, (_, f) => {
+          const c = document.createElement('canvas'); c.width = 9; c.height = 13; const g = c.getContext('2d');
+          const R = (x, y, w, h, k) => { g.fillStyle = PX.col(k); g.fillRect(x, y, w, h); };
+          R(3, 0, 2, 2, 'wood5'); R(3, 2, 1, 3, 'brass3');
+          HOOK.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') R(2 + i, 5 + j, 1, 1, ch === 'I' ? 'ink' : 'brass1'); }));
+          if (f === 0) { R(7, 6, 1, 3, 'white'); R(6, 7, 3, 1, 'white'); }
+          return c;
+        });
+        T.card('hook_nail', { img: hung[0], frames: hung, fps: 1, ax: 4, ay: 13 }, 129, 9, 30);
         // the wardrobe against the west wall, its doors toward the room
         T.box('wardrobe', 1, 36, 17, 62, 0, 40, (b, w, h, l, which) => {
           fill(b, 0, 0, w, h, 'wood3'); fill(b, 0, 0, w, 1, 'wood2'); fill(b, 0, h - 3, w, 3, 'wood4');

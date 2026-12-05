@@ -252,8 +252,9 @@ namespace Shop
             for (var i = 0; i < 7; i++) World.ShowItemIfAny($"shop_lantern_{i}_day", !gone);
             World.ShowItemIfAny("shop_gone", gone);
             World.ShowItemIfAny("post_board", gone && (Game.Chapter == Game.PostGame || Game.Has("board_up")));
-            // the post-game's bench on Arlo's jetty
+            // the post-game's bench on Arlo's jetty, and Father's brass hook at home once Raja Muara has given it back
             World.ShowItemIfAny("jetty_bench", Game.Chapter == Game.PostGame);
+            World.ShowItemIfAny("hook_nail", Game.Chapter == Game.PostGame && Catches.Met(RajaMuara.Id) != null);
         }
 
         /// <summary>Puts the courier at a spawn point, or else at an exported anchor of that name.</summary>

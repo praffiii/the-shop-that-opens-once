@@ -116,7 +116,7 @@ namespace Shop
         RawImage screen;
         DepthOfField focus;
         RenderTexture canvas;
-        Image logo, curtain;
+        Image logo, titleHook, curtain;
         Image[] bars;
         Ant courier;
         int held, factor;
@@ -226,6 +226,7 @@ namespace Shop
             Rain.Create(t); // under everything else on the screen
             Lightning.Create(t);
             logo = Look.Picture("Logo", t);
+            titleHook = Look.Picture("Hook", logo.transform); // drawn the title's width, its string under the E of ONCE
             bars = new[] { Look.Picture("Bar", t), Look.Picture("Bar", t) };
             foreach (var bar in bars)
             {
@@ -330,6 +331,8 @@ namespace Shop
             await Fade(false);
             Look.SetSprite(logo, Art.Sprite(Art.Texture("ui/title")), Zoom); // the title is world art: world-sized pixels
             Look.Move(logo.rectTransform, new Vector2((Size.x - logo.rectTransform.sizeDelta.x) / 2, 24));
+            titleHook.gameObject.SetActive(HookOnTitle(saved));
+            SwayHook();
             logo.gameObject.SetActive(true);
             var options = TitleOptions(saved, PlayerPrefs.GetInt(EndedKey) == 1, Application.isEditor);
             string pick;
@@ -395,6 +398,9 @@ namespace Shop
             Stand(Game.Epilogue, "bram", 388, 280, -1);
             return cast;
         }
+
+        /// <summary>Whether Father's brass hook hangs from the title: over a post-game save, once Raja Muara is met.</summary>
+        public static bool HookOnTitle(int saved) => saved == Game.PostGame && Catches.Met(RajaMuara.Id) != null;
 
         public const string BackToBellwood = "Back to Bellwood", SystemsTest = "Systems test";
         const string ChapterSelect = "Chapter...";
@@ -863,9 +869,20 @@ namespace Shop
         }
 
         // Input goes to the first one open: a card, the bag, the talk box, then the HUD and the place.
+        // the title's hook sways a pixel either way on its string, and glints now and then
+        static readonly int[] Sway = { 0, 1, 1, 0, 0, -1, -1, 0 };
+
+        void SwayHook()
+        {
+            var sway = Sway[(int)(Time.unscaledTime * 3) % Sway.Length] + 1;
+            var glint = (int)(Time.unscaledTime * 1.5f) % 4 == 0 ? "_glint" : "";
+            Look.SetSprite(titleHook, Art.Sprite(Art.Texture($"ui/title_hook_{sway}{glint}")), Zoom);
+        }
+
         void Update()
         {
             if (Screen.width != window.x || Screen.height != window.y) FitWindow();
+            if (titleHook.gameObject.activeInHierarchy) SwayHook();
             var p = (Controls.PointerScreen - offset) / factor;
             UiPoint = p;
             Controls.MouseCanvas = new Vector2(Mathf.Floor(p.x), Mathf.Floor(Size.y - p.y));

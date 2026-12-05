@@ -32,6 +32,14 @@ namespace Shop
                 await Forecast();
                 return;
             }
+            if (id == "photo")
+            {
+                // Father's brass hook hangs under it once Raja Muara has given it back
+                await ShowText(Catches.Met(RajaMuara.Id) != null
+                    ? "The family photo, and under it, on a nail, Father's brass hook. Home at last."
+                    : "The family photo over the sofa. Father squinting at the sun, Mother laughing at him for it.");
+                return;
+            }
             if (id is not ("bed" or "bench"))
             {
                 await Chat(id);
