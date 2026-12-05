@@ -571,8 +571,12 @@ namespace Shop
         /// <summary>How many raindrops fall in a light: twice as many in a storm.</summary>
         public static int Drops(FishLight L) => L.Rain ? Pix.Round(70 * (1 + L.Storm)) : 0;
 
-        /// <summary>The fog's veil in a light: pale, a little of the sky's horizon in it.</summary>
-        public static Color32 FogColour(FishLight L) => Pix.Mix(FogPale, L.Sky[^1], .35f);
+        /// <summary>The fog's veil in a light: pale, with the sky's horizon in it, more of it the darker the sky (no glowing fog at night).</summary>
+        public static Color32 FogColour(FishLight L)
+        {
+            var sky = L.Sky[^1];
+            return Pix.Mix(FogPale, sky, .35f + .5f * (1 - (sky.r * .3f + sky.g * .59f + sky.b * .11f) / 255));
+        }
 
         static readonly Color32 FogPale = Hex("#e2e8f0");
 
@@ -584,9 +588,12 @@ namespace Shop
             for (var y = 0; y < Horizon + 30; y++)
             {
                 var at = y < Horizon ? Mathf.Lerp(1, .25f, (Horizon - y) / 40f) : 1 - (y - Horizon) / 30f;
+                // the banks: long drifts in bands of rows, each its own length, place and speed
+                var band = y / 5;
+                var (len, at0, speed) = (.012f + .01f * Pix.Hash(band), Pix.Hash(band + 3) * 6.3f, .1f + .15f * Pix.Hash(band + 7));
                 for (var x = 0; x < W; x++)
                 {
-                    var bank = Mathf.Clamp01(Mathf.Sin(x * .045f + t * .25f + y * .3f) * Mathf.Sin(x * .017f - t * .12f + y * .11f) * 2);
+                    var bank = Mathf.Clamp01(Mathf.Sin(x * len + t * speed + at0) * 1.6f - .6f);
                     var a = Mathf.Round(Mathf.Clamp01(at + .25f * bank) * L.Fog * 4) / 4;
                     if (a > 0) screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], veil, a);
                 }

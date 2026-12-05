@@ -124,6 +124,8 @@ namespace Shop.Tests
                 Assert.AreEqual(1f, light.DeckCover);
                 Assert.IsFalse(light.Rain, "No rain from a cloudy sky");
                 Assert.AreEqual(phase.ToString().ToLowerInvariant(), light.Name);
+                Assert.That(light.CumulusCover ?? new[] { 1f }, Is.All.EqualTo(1f), "Whole clouds, not half dissolved");
+                Assert.That(light.StreakCover ?? new[] { 1f }, Is.All.EqualTo(1f), "Whole streaks");
             }
         }
 
@@ -139,6 +141,7 @@ namespace Shop.Tests
             Assert.AreEqual(0, FishingScene.Drops(clear));
             float Bright(Color32[] f) => f.Average(c => Luma(c));
             var dark = Bright(Frame(storm));
+            Assert.Less(dark, Bright(Frame(drizzle)) - 10, "A darker sky and sea than a drizzle's");
             try
             {
                 Lightning.Glare = .6f;
