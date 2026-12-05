@@ -95,8 +95,8 @@ How it works today:
 
 ### The bait
 
-- While a fish is kept, the Bait row has a sixth choice, "Whole fish". Its label names the kind as well, for example
-  "Whole fish · Belanak".
+- While a fish is kept, the Bait row has a sixth choice, "Whole fish". Its label does not name the kind (amended in
+  slice 2: with six baits the label has 78 px, and the approved mock's row says only "Ikan utuh").
 - Si Gigi Batu bites only on the whole fish. His bite eats it, whether he is met or gets away: `Kept` is cleared, and
   the K hint comes back so another fish can be kept.
 - If the kept fish is gone, a chosen "Whole fish" bait falls back to worms.
@@ -237,9 +237,9 @@ The behaviour was chosen in the mocks. What is left is where it lives:
 - The first cast of a session skips Ready (`Main.GoFishing` throws before the view opens), so the moment plays where
   the memory step does: after the float lands, before the wait. When `FitDue` holds, it plays first, before any
   memory or tale:
-  1. the gift card (`fish/hook`, the lines above);
+  1. `HookDay = Game.Day`;
   2. Arlo's line, if he is here;
-  3. then `HookDay = Game.Day`.
+  3. then the gift card (`fish/hook`, the lines above).
 - `HookDay` is written before the card, so a quit on the card still counts the hook as fitted.
 - `Tackle` shows `fish/hook_small` on Father's slot once `HookDay > 0`, and the picked label reads
   "Father's rod · brass hook".
@@ -320,7 +320,7 @@ The card, the page and the slot copy are my proposals.
 | Fitting card, footer | Father's rod reaches the deep sea now | Joran Ayah kini bisa ke laut dalam |
 | Arlo at the fitting | There, now it's whole. With that hook your father used to reach the deep sea. | Nah, sekarang lengkap. Dengan kail itu ayahmu dulu sampai ke laut dalam. |
 | Tackle label | Father's rod · brass hook | Joran Ayah · kail kuningan |
-| Bait label | Whole fish · {0} | Ikan utuh · {0} |
+| Bait label | Whole fish | Ikan utuh |
 | The tale | Old fishermen say Si Gigi Batu only passes when the sea is angry and the tide runs highest, from dusk into the night. Worms won't do for him. He wants a whole fish. | Kata nelayan tua, Si Gigi Batu cuma lewat kalau laut sedang marah dan air naik paling tinggi, dari senja sampai malam. Cacing tidak cukup buatnya. Dia mau ikan utuh. |
 | (a) fin | Si Gigi Batu... he only passes when the sea is angry. | Si Gigi Batu... dia cuma lewat kalau laut sedang marah. |
 | (b) held breath | ...The rain's stopped. Don't move, son. | ...Hujannya berhenti. Jangan bergerak, Nak. |
