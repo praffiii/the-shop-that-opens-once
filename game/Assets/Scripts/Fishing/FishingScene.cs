@@ -58,6 +58,19 @@ namespace Shop
         public bool WaveBack;
         /// <summary>Seconds into the AFK film's underwater shot (null on the surface): the jetty seen from under the water.</summary>
         public float? Below;
+        /// <summary>Raja Muara in the water (null when he is not): how far he has drifted from his place beside the jetty's
+        /// end (x) and the top row of his sprite (y); under the water line he takes the sea's colour.</summary>
+        public Vector2Int? King;
+        /// <summary>His eye: 0 ahead, 1 turned up at Satria, 2 shut; the brass hook still in his lip, and shining there.</summary>
+        public int KingEye;
+        public bool KingHook, KingShine;
+        /// <summary>0-1 of the brass hook's arc from his lip to Satria's hand, and the hook held there once it lands.</summary>
+        public float? HookFly;
+        public bool HookHeld;
+        /// <summary>The held breath: the sea stops (the scene's clock), and the lamp goes dark for a frame now and then.</summary>
+        public bool Still, LampOut;
+        /// <summary>Where Arlo stands when not at his own place (feet x): behind Satria, hauling on the rod with him.</summary>
+        public int? ArloX;
 
         public void Clear()
         {
@@ -66,6 +79,7 @@ namespace Shop
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below) = (null, false, null);
+            (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
         }
     }
 
@@ -115,6 +129,9 @@ namespace Shop
         static readonly Color32 ZoneIn = Hex("#9cf08f"), ZoneOut = Hex("#6fcf72"), ZoneEdge = Hex("#2f8f4e"), ZoneLight = Hex("#c9f28c"), MeterBack = Hex("#5a4636");
         static readonly Color32[] Bands = { Hex("#c9ecff"), Hex("#a6dbff"), Hex("#84c3f5"), Hex("#6aa6e6"), Hex("#5288d2"), Hex("#3d6fc0") };
         static readonly Color32[] Meter = { Hex("#f2545b"), Hex("#ffd86a"), Hex("#7fe07a") };
+        // Raja Muara: his shape in the bar and its eye; where his mouth sits beside the jetty's end (the mock's MOUTH)
+        static readonly Color32 KingShade = Hex("#1f3550"), KingEye = Hex("#d9a443");
+        const int KingMouthX = 214;
         // the fish in the bar's column, head first, as [body, belly] for a common and a ★ fish
         static readonly string[] Icon = { "..IIII.II", ".IebbbIbI", "IlllllbI.", ".IllllIbI", "..IIII.II" };
         static readonly Color32[][] IconColours = { new[] { Hex("#9fb4d8"), Hex("#e6eef8") }, new[] { Hex("#f2545b"), Hex("#ffb0b8") } };
@@ -141,6 +158,8 @@ namespace Shop
         Vector2 fly = new(96, 100), flyTo = new(96, 100);
         float flyNext, clock, lastPull;
         Vector2Int mouth; // where the line meets the fighting fish
+        bool lampOut; // the lamp dark this frame (the held breath)
+        readonly Dictionary<int, Color32[]> kingFrames = new(); // Raja Muara's frames, top row first
         Swing swing; // the fish hanging from the line as it is lifted
         // dust kicked off the boards and sweat flicked off Satria: where, how fast, how old, how long it lasts
         readonly List<(Vector2 p, Vector2 v, float age, float life, bool sweat)> bits = new();
@@ -193,6 +212,7 @@ namespace Shop
         /// </summary>
         public void Draw(Shot s, FishLight light, string rod, string floatId, float dt, float film = 0, float soft = 0)
         {
+            if (s.Still) dt = 0; // the held breath: nothing on the sea moves
             clock += dt;
             var t = clock;
             var q = Mathf.Floor(t * 8) / 8;
@@ -245,12 +265,13 @@ namespace Shop
                 }
             }
             if (s.Under is { } under) Fight(s, light, under, fr, q, t);
+            if (s.King is { } king) King(s, light, king, t);
             if (s.Lift == null) swing = null;
             if (s.Drop is { } drop) Release(s, light, drop, fr);
 
             screen.Over(props);
             Boat(t);
-            if (light.Lamp > 0) LampGlow(light.Lamp);
+            if (light.Lamp > 0 && !s.LampOut) LampGlow(light.Lamp);
             Dragonfly(t, dt);
             Bits(s, t, dt);
 
@@ -273,12 +294,13 @@ namespace Shop
                 if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, top + 1, LineColour);
                 else Sag(t1, new Vector2Int(s.Land.x, top), s.Sag);
             }
-            if (tip is { } t2 && s.Under != null) // taut to the fish, red while it is out of the zone
+            if (tip is { } t2 && (s.Under != null || s.King != null && s.Bend != null)) // taut to the fish, red while it is out of the zone
             {
                 var slack = s.Bar is { InZone: false };
                 screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
             }
             if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q, dt);
+            if (s.King != null) Hook(s, hand, t);
             if (s.Sparks && s.Held)
             {
                 var spots = new[] { (held.x - 6, held.y + 4), (held.xMax + 4, held.y + 10), (held.x + 3, held.y - 6) };
@@ -349,7 +371,8 @@ namespace Shop
                 props.Fill(x, y, 3, 2, c);
                 props.Put(x + 3, y, Ink);
             }
-            Lantern(light.Lamp >= .5f);
+            lampOut = s.LampOut;
+            Lantern(light.Lamp >= .5f && !lampOut);
 
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
@@ -359,7 +382,7 @@ namespace Shop
                 props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
                 Reel(new Vector2Int(CourierX - 9, Feet - 4)); // on top of the laid-down rod, by its grip
             }
-            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, ArloX, Feet, s.ArloLean);
+            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, s.ArloX ?? ArloX, Feet, s.ArloLean);
             var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX + Pix.Round(s.CourierStep), Feet, s.CourierLean, s.CourierSquash);
             Vector2Int? tip = null;
             if (s.Smear != null)
@@ -690,7 +713,7 @@ namespace Shop
                         }
                     }
                     // the lantern's warm streak
-                    if (L.Lamp >= .5f && y >= Water + 1)
+                    if (L.Lamp >= .5f && !lampOut && y >= Water + 1)
                     {
                         var dx = Mathf.Abs(x - LampX + Pix.Round(s * 4));
                         var w = 1 + k * 4;
@@ -1091,15 +1114,22 @@ namespace Shop
             if (b.InZone)
                 for (var i = 0; i < 3; i++)
                     if ((int)(t * 10 + i * 3) % 4 == 0) screen.Put(cx + 2 + i * 3, zy + 2 + (i * 7 + (int)(t * 10)) % (zh - 4), BarLight);
-            // the fish, wriggling, facing the way it swims
+            // the fish, wriggling, facing the way it swims; a mythic is a great dark shape, and warns of a lunge by
+            // flashing the end it is about to throw itself at
             var colours = IconColours[b.Kind == ReelKind.Star ? 1 : 0];
             var (fx, fy) = (cx + (int)(t * 8) % 2, Pix.Round(cy + ColH - b.FishY - b.FishHeight));
-            for (var r = 0; r < Icon.Length; r++)
-                for (var i = 0; i < Icon[r].Length; i++)
-                {
-                    var ch = Icon[r][b.Facing > 0 ? i : Icon[r].Length - 1 - i];
-                    if (ch != '.') screen.Put(fx + i, fy + r, ch switch { 'I' => Ink, 'b' => colours[0], 'l' => colours[1], _ => White });
-                }
+            if (b.Kind == ReelKind.Mythic)
+            {
+                if (b.Warn && (int)(t * 8) % 2 == 0) screen.Fill(cx, b.LungeTo < ColH / 2f ? cy + ColH - 3 : cy, 10, 3, Pull);
+                KingIcon(b, cx + (int)(t * 8) % 2 - 1, fy);
+            }
+            else
+                for (var r = 0; r < Icon.Length; r++)
+                    for (var i = 0; i < Icon[r].Length; i++)
+                    {
+                        var ch = Icon[r][b.Facing > 0 ? i : Icon[r].Length - 1 - i];
+                        if (ch != '.') screen.Put(fx + i, fy + r, ch switch { 'I' => Ink, 'b' => colours[0], 'l' => colours[1], _ => White });
+                    }
             // the meter, red to gold to green
             screen.Fill(mx - 1, cy - 1, 5, ColH + 2, Ink);
             screen.Fill(mx, cy, 3, ColH, MeterBack);
@@ -1107,6 +1137,82 @@ namespace Shop
             screen.Fill(mx, cy + ColH - fh, 3, fh, Meter[b.Meter < .33f ? 0 : b.Meter < .66f ? 1 : 2]);
             if (fh > 1) screen.Fill(mx, cy + ColH - fh, 3, 1, BarLight);
             Float(floatId, x + 10, y - 1);
+        }
+
+        // Raja Muara's silhouette in the bar's column, as the mock's: a great dark shape filling most of its width, its
+        // head (and its gold eye) the way he swims
+        void KingIcon(ReelBar b, int x, int y)
+        {
+            var h = b.FishHeight;
+            for (var j = 0; j < h; j++)
+            {
+                var w = Pix.Round(4 * Mathf.Sin(Mathf.Min(1, j / (h * .8f)) * Mathf.PI) + (j > h * .8f ? 2 : 0));
+                if (w > 0) screen.Fill(x + 5 - (w >> 1), y + (b.Facing > 0 ? j : h - 1 - j), w + 1, 1, KingShade);
+            }
+            screen.Put(x + 5, y + (b.Facing > 0 ? 3 : h - 4), KingEye);
+        }
+
+        // Raja Muara beside the jetty's end, as the mock's drawKing: where he is under the water he takes the sea's
+        // colour, dithered over two rows; foam where his back breaks the surface; the sea's own light round him while he is up.
+        void King(Shot s, FishLight L, Vector2Int at, float t)
+        {
+            var art = Art.Json("fish/raja_muara");
+            int w = (int)art["w"], h = (int)art["h"];
+            var tip = new Vector2Int((int)art["mouth"][0], (int)art["mouth"][1]);
+            var frame = (int)(t * 2.5f) % 4 + 4 * s.KingEye + (s.KingHook ? 0 : 12);
+            if (!kingFrames.TryGetValue(frame, out var src))
+            {
+                var tex = Art.Texture("fish/raja_muara");
+                var all = Pixels(tex);
+                kingFrames[frame] = src = new Color32[w * h];
+                for (var y = 0; y < h; y++)
+                    for (var x = 0; x < w; x++) src[y * w + x] = all[(h - 1 - y) * tex.width + frame * w + x]; // top row first
+            }
+            int gx = KingMouthX - tip.x + at.x, gy = at.y - 14;
+            mouth = new Vector2Int(gx + tip.x, gy + tip.y);
+            var water = L.Sea[3];
+            for (var y = 0; y < h; y++)
+            {
+                var under = gy + y > Water;
+                var mix = (y + gy) % 2 == 1 ? .86f : .76f;
+                for (var x = 0; x < w; x++)
+                {
+                    var c = src[y * w + x];
+                    if (c.a == 0) continue;
+                    screen.Put(gx + x, gy + y, under ? Color32.Lerp(c, water, mix) : c);
+                }
+            }
+            if (gy >= Water) return; // all under: nothing breaks the surface
+            var q8 = (int)(t * 8);
+            for (var x = 0; x < w; x++)
+            {
+                var hit = false;
+                for (var y = Water - gy - 1; y <= Water - gy + 1; y++)
+                    if (y >= 0 && y < h && src[y * w + x].a > 0) hit = true;
+                if (hit) screen.Put(gx + x, Water + 1 + ((x + q8) % 5 == 0 ? -1 : 0), (x + q8) % 4 != 0 ? GlowPale : Catch);
+            }
+            for (var i = 0; i < 16; i++)
+            {
+                var life = (t * .7f + Pix.Hash(i)) % 1;
+                if (life < .8f) screen.Put(gx + (int)(Pix.Hash(i * 3) * 100), Water + 3 + (int)(Pix.Hash(i * 7) * 14) - Pix.Round(life * 3), (q8 + i) % 3 != 0 ? GlowPale : Glow);
+            }
+            if (s.KingShine) Spark(mouth.x + 1, mouth.y + 1, new[] { 1, 2, 3, 2 }[(int)(t * 10) % 4]);
+        }
+
+        // Father's brass hook leaving Raja Muara's lip on an arc into Satria's hand, and held up there, glinting.
+        void Hook(Shot s, Vector2Int hand, float t)
+        {
+            if (s.HookFly is { } k)
+            {
+                var at = new Vector2Int(Pix.Round(Mathf.Lerp(mouth.x, hand.x, k)), Pix.Round(Mathf.Lerp(mouth.y, hand.y, k) - Mathf.Sin(k * Mathf.PI) * 26));
+                Mark("hook_small", at.x, at.y);
+                Spark(at.x + 3, at.y - 2, new[] { 1, 2, 1, 0 }[(int)(t * 10) % 4]);
+            }
+            if (s.HookHeld)
+            {
+                Mark("hook_small", hand.x, hand.y - 4);
+                Spark(hand.x + 4, hand.y - 6, new[] { 0, 1, 2, 1 }[(int)(t * 8) % 4]);
+            }
         }
 
         // A soft bloom: the brightest pixels at a quarter size, softened, and laid back over the scene as light.
