@@ -47,7 +47,7 @@ What it writes, under `Assets/Resources/Art/`:
   game grades it for morning, dusk and night in its shader. Lights (lit windows, lamps, fireflies) are separate items
   that show at dusk and night and are never graded.
 - `chars/`: one sheet per ant, their portraits, and `chars.json` (poses, frames, hand positions).
-- `items/`, `icons/`, `ui/`: keepsakes at three sizes, icons, and the UI pieces with `ui.json`.
+- `items/`, `icons/`, `ui/`, `cards/`: keepsakes at three sizes, icons, the UI pieces with `ui.json`, and the photo cards a keepsake opens.
 - `sound/`: OGG files.
 
 Unity imports the images unfiltered, unscaled and uncompressed (`Assets/Scripts/Editor/PixelArtImport.cs`).

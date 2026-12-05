@@ -16,7 +16,7 @@ namespace Shop
         RectTransform panel, contents, closer, notes;
         readonly List<RectTransform> slots = new();
         readonly RectTransform[] arrows = new RectTransform[2];
-        Text itemName, sideText, closerHint;
+        Text itemName, sideText, closerHint, lookCloser;
         Image big;
         string looking = ""; // the keepsake being looked at, or ""
         int side, pick; // the side turned up, and the slot picked in the bag
@@ -41,6 +41,9 @@ namespace Shop
             for (var i = 0; i < 2; i++)
                 bag.arrows[i] = Look.Label(i == 0 ? "<" : ">", bag.closer, new Rect(110 + i * 170, 84, 12, 12)).rectTransform;
             bag.closerHint = Look.Label("", bag.closer, new Rect(12, 208, 300, 12), Look.Soft);
+            // under what is seen on a side with a photo behind it
+            bag.lookCloser = Look.Label("I to look closer", bag.closer, new Rect(30, 186, 340, 12), Look.Soft);
+            bag.lookCloser.alignment = TextAnchor.UpperCenter;
             bag.gameObject.SetActive(false);
             return bag;
         }
@@ -83,6 +86,7 @@ namespace Shop
                         break;
                     }
             }
+            else if (looking != "" && Controls.Inspect && Keepsakes.All[looking].Sides[side].Card is { } photo) Main.Run(Main.Instance.Cards.Photo(photo));
             else if (looking != "" && (Controls.Left || (Controls.Click && Look.Hit(arrows[0])))) Turn(-1);
             else if (looking != "" && (Controls.Right || (Controls.Click && Look.Hit(arrows[1])))) Turn(1);
             return true;
@@ -119,6 +123,7 @@ namespace Shop
                 // only something with another side to it can be turned over
                 foreach (var a in arrows) a.gameObject.SetActive(sides.Length > 1);
                 Look.SetText(closerHint, sides.Length > 1 ? "A / D to turn it over. Esc to put it back." : "Esc to put it back.");
+                lookCloser.gameObject.SetActive(s.Card != null);
                 Look.SetSprite(big, Keepsakes.Art(looking, "lg", s.Variant), 2);
                 Look.Move(big.rectTransform, new Vector2(200, 80) - big.rectTransform.sizeDelta / 2);
                 Look.SetText(sideText, s.Seen);
