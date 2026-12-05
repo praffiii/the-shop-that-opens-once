@@ -69,6 +69,8 @@ namespace Shop
         public bool HookHeld;
         /// <summary>The held breath: the sea stops (the scene's clock), and the lamp goes dark for a frame now and then.</summary>
         public bool Still, LampOut;
+        /// <summary>How far Raja Muara has passed under the jetty as a friend (0 to 1), or null.</summary>
+        public float? Friend;
         /// <summary>Where Arlo stands when not at his own place (feet x): behind Satria, hauling on the rod with him.</summary>
         public int? ArloX;
 
@@ -78,7 +80,7 @@ namespace Shop
             (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
-            (Wave, WaveBack, Below) = (null, false, null);
+            (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
         }
     }
@@ -131,6 +133,9 @@ namespace Shop
         static readonly Color32[] Meter = { Hex("#f2545b"), Hex("#ffd86a"), Hex("#7fe07a") };
         // Raja Muara: his shape in the bar and its eye; where his mouth sits beside the jetty's end (the mock's MOUTH)
         static readonly Color32 KingShade = Hex("#1f3550"), KingEye = Hex("#d9a443");
+        // his pass as a friend: how deep, his shadow, his spots (mock B section 5)
+        const int FriendY = 156;
+        static readonly Color32 FriendShade = Hex("#1b2350"), FriendGlow = Hex("#7fe8ff"), FriendGlowPale = Hex("#d8fbff");
         const int KingMouthX = 214;
         // the fish in the bar's column, head first, as [body, belly] for a common and a ★ fish
         static readonly string[] Icon = { "..IIII.II", ".IebbbIbI", "IlllllbI.", ".IllllIbI", "..IIII.II" };
@@ -241,6 +246,7 @@ namespace Shop
             FishingSky.Surf(screen, light, t);
             if (light.Fog > 0) Fog(light, t);
             Passing(light, t, fr);
+            if (s.Friend is { } friend) Friend(friend, t);
             PostFeet(t);
             if (light.Rain) Rain(dt, Drops(light), 2 + Pix.Round(light.Storm));
             Striders(light, dt);
@@ -1152,22 +1158,42 @@ namespace Shop
             screen.Put(x + 5, y + (b.Facing > 0 ? 3 : h - 4), KingEye);
         }
 
-        // Raja Muara beside the jetty's end, as the mock's drawKing: where he is under the water he takes the sea's
-        // colour, dithered over two rows; foam where his back breaks the surface; the sea's own light round him while he is up.
-        void King(Shot s, FishLight L, Vector2Int at, float t)
+        // Raja Muara passing deep under the jetty as a friend, as mock B's friend(): his shadow in the night's blue, faint,
+        // right to left, and the glowing spots along his flank twinkling
+        void Friend(float k, float t)
+        {
+            var (src, w, h) = KingFrame((int)(t * 2.5f) % 4 + 12);
+            int x0 = Pix.Round(Mathf.Lerp(340, 60, k)), top = FriendY - 30;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    if (src[y * w + x].a > 0) screen.Mix(x0 + x, top + y, FriendShade, .28f);
+            for (var i = 0; i < 12; i++)
+                screen.Put(x0 + 20 + i * 6, FriendY - 1 + i % 2, ((int)(t * 4) + i) % 3 != 0 ? FriendGlow : FriendGlowPale);
+        }
+
+        // frame f of his strip (fish/raja_muara), top row first
+        (Color32[] src, int w, int h) KingFrame(int frame)
         {
             var art = Art.Json("fish/raja_muara");
             int w = (int)art["w"], h = (int)art["h"];
-            var tip = new Vector2Int((int)art["mouth"][0], (int)art["mouth"][1]);
-            var frame = (int)(t * 2.5f) % 4 + 4 * s.KingEye + (s.KingHook ? 0 : 12);
             if (!kingFrames.TryGetValue(frame, out var src))
             {
                 var tex = Art.Texture("fish/raja_muara");
                 var all = Pixels(tex);
                 kingFrames[frame] = src = new Color32[w * h];
                 for (var y = 0; y < h; y++)
-                    for (var x = 0; x < w; x++) src[y * w + x] = all[(h - 1 - y) * tex.width + frame * w + x]; // top row first
+                    for (var x = 0; x < w; x++) src[y * w + x] = all[(h - 1 - y) * tex.width + frame * w + x];
             }
+            return (src, w, h);
+        }
+
+        // Raja Muara beside the jetty's end, as the mock's drawKing: where he is under the water he takes the sea's
+        // colour, dithered over two rows; foam where his back breaks the surface; the sea's own light round him while he is up.
+        void King(Shot s, FishLight L, Vector2Int at, float t)
+        {
+            var art = Art.Json("fish/raja_muara");
+            var tip = new Vector2Int((int)art["mouth"][0], (int)art["mouth"][1]);
+            var (src, w, h) = KingFrame((int)(t * 2.5f) % 4 + 4 * s.KingEye + (s.KingHook ? 0 : 12));
             int gx = KingMouthX - tip.x + at.x, gy = at.y - 14;
             mouth = new Vector2Int(gx + tip.x, gy + tip.y);
             var water = L.Sea[3];

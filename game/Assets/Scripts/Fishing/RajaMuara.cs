@@ -64,6 +64,18 @@ namespace Shop
             Kept = "The D's still on the shank. Kept his word, that old fish.",
             Laugh = "Ha! He beat your father too. He'll be back another clear night.";
 
+        /// <summary>Arlo, as Raja Muara passes under the jetty once he is met; and how long the pass takes.</summary>
+        public const string Hello = "Look, there he goes again. Come to say hello.";
+        public const float PassSeconds = 14;
+
+        /// <summary>The night allows his pass: the post-game, night, a clear sky, and him met.</summary>
+        public static bool CanPass =>
+            Game.Chapter == Game.PostGame && Game.Phase == Phase.Night && Clear(Sky.Now) && Catches.Met(Id) != null;
+
+        /// <summary>He passes under the jetty this session: on such a night, one session in three. The die is cast only
+        /// when the night allows it, so other sessions keep their dice.</summary>
+        public static bool Passes(System.Random rng) => CanPass && rng.Next(3) == 0;
+
         /// <summary>The card Father's brass hook comes with.</summary>
         public static readonly (string Title, string Line, string Footer) HookCard = ("Father's brass hook", "Worn smooth. A D scratched on its shank.", "Into the bag · a gold page in the journal");
 
