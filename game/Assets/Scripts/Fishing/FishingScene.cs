@@ -73,6 +73,14 @@ namespace Shop
         public float? Friend;
         /// <summary>Where Arlo stands when not at his own place (feet x): behind Satria, hauling on the rod with him.</summary>
         public int? ArloX;
+        /// <summary>Si Gigi Batu's held breath and all that follows it, 0 to 1: the rain and the swell taken away, the
+        /// lightning held, the storm's own dark sky kept.</summary>
+        public float Calm;
+        /// <summary>Si Gigi Batu, or null: one of his layers (fin, shadow, rise, eye, tail), its frame, and how far it is
+        /// moved from where it was drawn. The fin rides on its shadow; the eye covers the whole frame.</summary>
+        public (string Layer, int Frame, Vector2Int At)? Gigi;
+        /// <summary>How much of Si Gigi Batu's layer shows (0 to 1): the eye fades in and out over the scene.</summary>
+        public float GigiCover = 1;
 
         public void Clear()
         {
@@ -82,6 +90,7 @@ namespace Shop
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
+            (Calm, Gigi, GigiCover) = (0, null, 1);
         }
     }
 
@@ -226,10 +235,11 @@ namespace Shop
             if (s.Below is { } below) DrawUnder(s, light, floatId, below, t);
             else Surface(s, light, rod, floatId, dt, t, q, fr);
             Bloom(light);
-            if (Lightning.Glare > 0) Flash(Lightning.Glare);
+            if (Lightning.Glare > 0 && s.Calm <= 0) Flash(Lightning.Glare);
             Grade(film);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
+            if (s.Gigi is { Layer: "eye" } eye) Gigi(eye, s.GigiCover); // over everything: the frame cannot hold him
             if (s.Wave is { } wave) Wave(wave, s.WaveBack);
 
             Texture.SetPixels32(screen.P);
@@ -242,15 +252,20 @@ namespace Shop
         {
             FishingSky.Draw(screen, light, t);
             var (hand, tip, held) = Props(s, light, rod, t, q, fr);
-            Sea(light, t);
+            Sea(light, t, s.Calm);
             FishingSky.Surf(screen, light, t);
             if (light.Fog > 0) Fog(light, t);
             Passing(light, t, fr);
             if (s.Friend is { } friend) Friend(friend, t);
             PostFeet(t);
-            if (light.Rain) Rain(dt, Drops(light), 2 + Pix.Round(light.Storm));
+            if (light.Rain) Rain(dt, Drops(light, s.Calm), 2 + Pix.Round(light.Storm));
             Striders(light, dt);
             Marks(light);
+
+            // Si Gigi Batu under the float, the jetty and the lamp's glow; while the eye fades in or out over the frame, he is
+            // risen under it
+            var gigi = s.Gigi is { Layer: "eye" } ? s.GigiCover < 1 ? Risen : null : s.Gigi;
+            if (gigi is { } g0) Gigi(g0, s.Gigi is { Layer: "eye" } ? 1 : s.GigiCover);
 
             // the float, its rings, the bite and the fight on the water
             if (s.Dip is { } dip)
@@ -305,6 +320,13 @@ namespace Shop
                 var slack = s.Bar is { InZone: false };
                 screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
             }
+            if (tip is { } t3 && gigi is { Layer: "rise" or "tail" } g)
+                if (g.Layer == "rise") // taut into his jaw's corner, Father's brass hook there
+                {
+                    screen.Line(t3.x, t3.y, mouth.x, mouth.y, LineColour);
+                    Mark("hook_small", mouth.x - 1, mouth.y - 1);
+                }
+                else Sag(t3, mouth, s.Sag); // slack, the hook hanging free on it
             if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q, dt);
             if (s.King != null) Hook(s, hand, t);
             if (s.Sparks && s.Held)
@@ -620,8 +642,8 @@ namespace Shop
         /// <summary>How hard the swell runs in a light: calmer in a drizzle, higher and rougher in a storm.</summary>
         public static float Swell(FishLight L) => L.Rain ? .6f + L.Storm : 1;
 
-        /// <summary>How many raindrops fall in a light: twice as many in a storm.</summary>
-        public static int Drops(FishLight L) => L.Rain ? Pix.Round(70 * (1 + L.Storm)) : 0;
+        /// <summary>How many raindrops fall in a light: twice as many in a storm, and none in a whole calm.</summary>
+        public static int Drops(FishLight L, float calm = 0) => L.Rain ? Pix.Round(70 * (1 + L.Storm) * (1 - calm)) : 0;
 
         /// <summary>The fog's veil in a light: pale, with the sky's horizon in it, more of it the darker the sky (no glowing fog at night).</summary>
         public static Color32 FogColour(FishLight L)
@@ -660,13 +682,13 @@ namespace Shop
             for (var i = 0; i < screen.P.Length; i++) screen.P[i] = Pix.Mix(screen.P[i], FlashColour, glare);
         }
 
-        void Sea(FishLight L, float t)
+        void Sea(FishLight L, float t, float still)
         {
             System.Array.Copy(screen.P, skyRows, skyRows.Length);
             var p = screen.P;
             var road = L.Road;
             var roadX = L.Sun?.x ?? L.Moon?.x ?? -999;
-            var calm = Swell(L);
+            var calm = Mathf.Lerp(Swell(L), 0, still); // a whole calm leaves the sea glassy
             for (var y = Horizon; y < H; y++)
             {
                 int r = y - Horizon;
@@ -1124,7 +1146,7 @@ namespace Shop
             // flashing the end it is about to throw itself at
             var colours = IconColours[b.Kind == ReelKind.Star ? 1 : 0];
             var (fx, fy) = (cx + (int)(t * 8) % 2, Pix.Round(cy + ColH - b.FishY - b.FishHeight));
-            if (b.Kind == ReelKind.Mythic)
+            if (b.Mythical)
             {
                 if (b.Warn && (int)(t * 8) % 2 == 0) screen.Fill(cx, b.LungeTo < ColH / 2f ? cy + ColH - 3 : cy, 10, 3, Pull);
                 KingIcon(b, cx + (int)(t * 8) % 2 - 1, fy);
@@ -1223,6 +1245,30 @@ namespace Shop
                 if (life < .8f) screen.Put(gx + (int)(Pix.Hash(i * 3) * 100), Water + 3 + (int)(Pix.Hash(i * 7) * 14) - Pix.Round(life * 3), (q8 + i) % 3 != 0 ? GlowPale : Glow);
             }
             if (s.KingShine) Spark(mouth.x + 1, mouth.y + 1, new[] { 1, 2, 3, 2 }[(int)(t * 10) % 4]);
+        }
+
+        // Si Gigi Batu: frame f of fish/gigi_<layer>, drawn where Neon drew it, moved by At; the line ends at the rise's
+        // jaw corner or at the tail's free hook
+        static readonly (string Layer, int Frame, Vector2Int At)? Risen = ("rise", 0, Vector2Int.zero);
+
+        void Gigi((string Layer, int Frame, Vector2Int At) g, float cover)
+        {
+            if (g.Layer == "fin") GigiLayer("shadow", 0, g.At, cover);
+            var (art, x, y) = GigiLayer(g.Layer, g.Frame, g.At, cover);
+            if (art[g.Layer == "rise" ? "corner" : "hook"] is { } end) mouth = new Vector2Int(x + (int)end[0], y + (int)end[1]);
+            if (g.Layer == "tail" && cover < 1 && art["hook"] is { } hook) // Father's hook stays on the slack line as the tail fades into the sea
+            {
+                int hx = (int)hook[0], hy = (int)hook[1], w = (int)art["w"], h = (int)art["h"];
+                Blit(screen, Art.Texture("fish/gigi_tail"), new RectInt(g.Frame * w + hx - 4, h - hy - 7, 7, 6), x + hx - 4, y + hy + 1);
+            }
+        }
+
+        (JObject art, int x, int y) GigiLayer(string layer, int frame, Vector2Int at, float cover)
+        {
+            var art = Art.Json("fish/gigi_" + layer);
+            int w = (int)art["w"], x = (int)art["x"] + at.x, y = (int)art["y"] + at.y;
+            Blit(screen, Art.Texture("fish/gigi_" + layer), new RectInt(frame * w, 0, w, (int)art["h"]), x, y, cover: cover);
+            return (art, x, y);
         }
 
         // Father's brass hook leaving Raja Muara's lip on an arc into Satria's hand, and held up there, glinting.

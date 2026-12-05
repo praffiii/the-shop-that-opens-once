@@ -19,12 +19,14 @@ namespace Shop
         public static int Flashes, Rolls;
         /// <summary>The flash's strength on screen this frame, 0-1 (the fishing view draws it into its own picture).</summary>
         public static float Glare;
+        /// <summary>Si Gigi Batu's calm: the storm holds its lightning and its thunder.</summary>
+        public static bool Held;
 
         Image sheet;
         float next = -1, age = 99, thunder = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => (Strength, Flashes, Rolls, Glare) = (0, 0, 0, 0);
+        static void Reset() => (Strength, Flashes, Rolls, Glare, Held) = (0, 0, 0, 0, false);
 
         public static Lightning Create(Transform parent)
         {
@@ -37,7 +39,7 @@ namespace Shop
         void Update()
         {
             var main = Main.Instance;
-            if (Strength < .5f || !main || !main.Place)
+            if (Strength < .5f || Held || !main || !main.Place)
             {
                 (next, thunder, age, Glare) = (-1, -1, 99, 0);
                 sheet.enabled = false;

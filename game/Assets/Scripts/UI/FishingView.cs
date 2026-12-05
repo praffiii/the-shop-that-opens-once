@@ -26,6 +26,11 @@ namespace Shop
         // reel's end), and his dive when he gets away. KingDeep: his sprite's top row while he fights far under.
         const float KingBreath = 3, KingBite = 3, KingMet = 9, KingDive = 2.5f;
         const int KingDeep = 168, KingRisen = 114, HaulX = 158;
+        // Si Gigi Batu: his fin's pass before the held breath, the breath, his bite's window, his rise to the eye and the
+        // leaving (from the reel's end), his dive when he gets away; the calm coming in over the storm, and going back.
+        const float GigiFin = 6, GigiBreath = 3, GigiBite = 3, GigiMet = 10, GigiDive = 2.5f, CalmIn = .5f, CalmBack = 2;
+        // the met sequence's cuts: the eye fading in over him risen, and out again as the jaws shut; the tail's sweep
+        const float EyeFrom = 3.4f, EyeTo = 6, EyeFade = .3f, TailFrom = 7.2f, TailFade = 1.2f;
 
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
@@ -82,6 +87,10 @@ namespace Shop
         public bool King => king;
         /// <summary>The held breath before he bites: the sea stands still and the music hushes.</summary>
         public bool Breath => breath;
+        /// <summary>Si Gigi Batu is the fish now, from the wait he rises in till he is met or gone again.</summary>
+        public bool Gigi => gigi;
+        /// <summary>The calm his held breath lays over the storm (0 to 1): no rain, no swell, no lightning, no storm sound.</summary>
+        public float Calm => calm;
         /// <summary>Arlo's last line in the bubble (English), for tests.</summary>
         public string Line { get; private set; }
         /// <summary>Seconds into Raja Muara's pass under the jetty, or null while he is not passing.</summary>
@@ -133,6 +142,12 @@ namespace Shop
         // Raja Muara is this cast's fish (or may be, till the held breath asks again), and the held breath is on
         bool king, breath;
         bool gaveHook; // Raja Muara gave Father's hook back this session: it is fitted another time
+        // Si Gigi Batu is this cast's fish (or may be, till each re-ask), when in the wait his fin came, and the calm with
+        // the way it is going (1 in, -1 back to the storm, 0 still)
+        bool gigi;
+        float? finFrom;
+        float calm;
+        int calming;
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
 
@@ -206,6 +221,7 @@ namespace Shop
             Relight();
             (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
             (king, breath, Line, gaveHook) = (false, false, null, false);
+            (gigi, finFrom, calm, calming) = (false, null, 0, 0);
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -253,7 +269,13 @@ namespace Shop
 
         public void Close() => gameObject.SetActive(false);
 
-        void OnDisable() => Sound.Hush = false; // however the view goes, the music comes back
+        void OnDisable() // however the view goes, the music, the storm's sound and its lightning come back
+        {
+            (gigi, calm, calming) = (false, 0, 0);
+            Unstill();
+        }
+
+        static void Unstill() => (Sound.Hush, Sound.Still, Lightning.Held) = (false, false, false);
 
         // One cast, from Ready back to Ready (or from a throw wound up on the jetty); false when the player leaves instead.
         async Awaitable<bool> Cast(int? thrown)
@@ -294,6 +316,7 @@ namespace Shop
 
             Enter(Beat.Waiting);
             king = RajaMuara.Rises(arlo, dozing);
+            (gigi, finFrom) = (SiGigiBatu.Rises(dozing), null);
             Species fish = null;
             (FishSize size, int cm, Morph morph) roll = default;
             float wait;
@@ -312,6 +335,7 @@ namespace Shop
                 wait = Range(WaitRange);
                 twitches = rng.Next(2) == 0 ? new[] { Range(new Vector2(1, wait - .5f)) } : new[] { Range(new Vector2(1, wait / 2)), Range(new Vector2(wait / 2, wait - .5f)) };
             }
+            if (gigi) (wait, twitches) = (Mathf.Max(wait, GigiFin + GigiBreath + 1), Array.Empty<float>()); // nothing touches the float: he is coming
             var said = false;
             while (tau < wait)
             {
@@ -325,6 +349,19 @@ namespace Shop
                     twitches = Array.FindAll(twitches, t => t < tau); // nothing touches the float now
                     Speak(RajaMuara.Hush);
                 }
+                // his fin, then the held breath, each asked again: the storm may have passed
+                if (gigi && finFrom == null && tau >= wait - GigiBreath - GigiFin && (gigi = SiGigiBatu.Rises(dozing)))
+                {
+                    finFrom = tau;
+                    Sound.Play("gigi_thrum");
+                    if (arlo) Speak(SiGigiBatu.Fin);
+                }
+                if (gigi && !breath && tau >= wait - GigiBreath && (gigi = SiGigiBatu.Rises(dozing)))
+                {
+                    (breath, calming) = (true, 1);
+                    (Sound.Hush, Sound.Still, Lightning.Held) = (true, true, true);
+                    if (arlo) Speak(SiGigiBatu.Breath);
+                }
                 if (woke && belowFrom != null) (fish, belowFrom) = (null, null); // woken, back to the surface: the bite rolls its own fish
                 Below = belowFrom is { } from && tau >= from ? tau - from : null;
                 foreach (var t in twitches)
@@ -333,7 +370,7 @@ namespace Shop
                         Sound.Play("tick");
                         scene.Ring(shot.Land);
                     }
-                if (!said && !king && tau > LongWait)
+                if (!said && !king && !gigi && tau > LongWait)
                 {
                     said = true;
                     Say(JettyMoment.LongWait);
@@ -341,6 +378,7 @@ namespace Shop
             }
 
             if (king) return await Encounter();
+            if (gigi) return await GigiEncounter();
             if (fish == null) (fish, roll) = (NextFish(), default);
             if (belowFrom == null) roll = FishTable.Roll(fish, rng);
             var (size, cm, morph) = roll;
@@ -480,6 +518,68 @@ namespace Shop
             return true;
         }
 
+        // Si Gigi Batu's bite after the held breath, the whole fish on the hook taken first: answered and reeled in on the
+        // Deep bar, he rises out of the sea with the brass hook in his jaw, looks at Satria with one eye, and sinks away;
+        // missed or let go, he is gone till another storm. None of it is a catch, and the calm holds till it is over.
+        async Awaitable<bool> GigiEncounter()
+        {
+            // eaten, however it ends; the hook back on worms, so a fish kept later is not on it without the player choosing
+            Catches.Keep(null);
+            Catches.Bait = Bait.Cacing;
+            (breath, shot.Fish, rare, lost) = (false, null, false, false);
+            Enter(Beat.Bite);
+            ShowPanel("kaget", 1.4f);
+            Sound.Play("rumble");
+            scene.Splash(shot.Land, 14, 1.6f, .2f);
+            var answered = false;
+            for (var left = GigiBite; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep))
+            {
+                await Step();
+                answered = Pressed;
+            }
+            if (!answered || !await Fight(ReelKind.Deep)) return await GigiAway();
+
+            Enter(Beat.Rising);
+            Sound.Play("gigi_surge");
+            scene.Splash(shot.Land, 16, 1.8f);
+            while (tau < GigiMet)
+            {
+                var before = tau;
+                await Step();
+                bool At(float s) => before < s && tau >= s;
+                if (At(.6f) && arlo) Speak(SiGigiBatu.Jaws);
+                if (At(EyeTo)) Sound.Play("gigi_jaws");
+                if (At(6.4f) && arlo) Speak(SiGigiBatu.Leaving);
+                if (At(TailFrom)) // he turns under in a burst of foam, and the tail sweeps up out of it
+                {
+                    Sound.Play("dive");
+                    scene.Splash(new Vector2Int(270, 150), 24, 2.2f);
+                    scene.Ring(shot.Land, 20);
+                }
+            }
+            Catches.Meet(SiGigiBatu.Id, Game.Day); // met, even if the game quits on the card
+            var (title, words, footer) = SiGigiBatu.MetCard;
+            await ShowGift("fish/gigi_tooth", title, words, footer);
+            (gigi, calming) = (false, -1);
+            Enter(Beat.Ready);
+            return true;
+        }
+
+        // He dives with the hook let go, the line slack and the fish he took with him; Arlo says nothing.
+        async Awaitable<bool> GigiAway()
+        {
+            Enter(Beat.Diving);
+            Sound.Play("dive");
+            scene.Ring(shot.Land, 20);
+            scene.Splash(shot.Land, 12, 1.4f);
+            ShowPanel("kecewa", 1.8f);
+            Catches.Escape(Game.Day);
+            await Until(GigiDive);
+            (gigi, calming, lost) = (false, -1, true);
+            Enter(Beat.Ready);
+            return true;
+        }
+
         // Father's brass hook tied back on his rod, once: the card, and Arlo's line with it when he is here. Fitted before
         // the card shows, so a game quit on the card counts it; the float waits on the water meanwhile, as for a memory.
         async Awaitable FitHook()
@@ -586,7 +686,7 @@ namespace Shop
                 Bar.Step(Time.deltaTime, Holding);
                 if (Bar.Darted) Sound.Play("reel_fast");
                 // now and then it leaps clear of the water, a ★ fish more often and higher
-                if (leapT == null && t > nextLeap && kind != ReelKind.Mythic) // he is too big to leap
+                if (leapT == null && t > nextLeap && !Bar.Mythical) // he is too big to leap
                 {
                     leapT = 0;
                     leapLength = star ? .72f : .56f;
@@ -613,7 +713,8 @@ namespace Shop
         async Awaitable<bool> Stow()
         {
             film = new FishingFilm(); // leaving cuts the film: nothing of it over the wave going back
-            (king, breath, Sound.Hush) = (false, false, false);
+            (king, breath, gigi, calm, calming) = (false, false, false, 0, 0);
+            Unstill();
             Enter(Beat.Stowing);
             await Until(StowSeconds);
             return false;
@@ -638,6 +739,15 @@ namespace Shop
             tau += dt;
             sinceTalk += dt;
             if (Friend is { } f) Friend = f + dt < RajaMuara.PassSeconds ? f + dt : null; // on his own clock, whatever the float does
+            if (calming != 0) // the calm comes in quickly, and goes back slowly; once it is gone the storm is whole again
+            {
+                calm = Mathf.Clamp01(calm + calming * dt / (calming > 0 ? CalmIn : CalmBack));
+                if (calming < 0 && calm == 0)
+                {
+                    calming = 0;
+                    Unstill();
+                }
+            }
             if (waving is { } w && !waveBack) // the wave in, on the beats' clock so it is gone before the float lands
             {
                 waving = w + Mathf.Min(Time.deltaTime, WaveFrame) * Speed / WaveSeconds;
@@ -814,6 +924,8 @@ namespace Shop
                     break;
             }
             if (king) KingPose(s);
+            if (gigi) GigiPose(s);
+            s.Calm = calm;
             if (s.Held) s.Flop = Flop();
             React(s);
         }
@@ -853,6 +965,51 @@ namespace Shop
                     (s.Rod, s.Dip, s.Sag) = (RestRod, 0, 14);
                     (s.King, s.KingHook) = (new Vector2Int(0, KingDeep + Mathf.RoundToInt(t * 12)), true);
                     if (arlo) s.Arlo = "talk";
+                    break;
+            }
+        }
+
+        // Si Gigi Batu's beats, as Neon's frames: the torn fin coming in from the right to the float, then his shadow passing
+        // under the jetty as the float is pulled under; the rise, open-jawed with the line in its corner; the eye cut, its
+        // membrane sliding across; the jaws shut and sinking; the tail's sweep under, the hook hanging free on the slack line.
+        void GigiPose(Shot s)
+        {
+            var t = tau;
+            if (arlo && talkLeft > 0 && State is Beat.Waiting or Beat.Rising) s.Arlo = "talk"; // at his place, saying it
+            switch (State)
+            {
+                case Beat.Waiting when breath: // the float pulled under, the shadow passing on under the jetty
+                    var k = Mathf.Clamp01((t - (finFrom ?? t) - GigiFin) / GigiBreath);
+                    (s.Dip, s.Sag, s.Gigi) = (3, 0, ("shadow", 1, new Vector2Int(Mathf.RoundToInt(Mathf.Lerp(36, 0, Ease(k))), 0)));
+                    s.GigiCover = Mathf.Clamp01(k * 3);
+                    break;
+                case Beat.Waiting when finFrom is { } came: // the fin cutting in from the right edge toward the float
+                    var f = Mathf.Clamp01((t - came) / GigiFin);
+                    s.Gigi = ("fin", (int)(Time.time * 6) % 3, new Vector2Int(Mathf.RoundToInt(Mathf.Lerp(84, 0, Ease(f))), 0));
+                    break;
+                case Beat.Bite or Beat.Fighting: // held down far under, the line taut to the float
+                    (s.Under, s.Dip, s.Sag, s.Gigi) = (null, 3, 0, ("shadow", 1, Vector2Int.zero));
+                    break;
+                case Beat.Rising when t < EyeFrom + EyeFade: // out of the sea, jaws open, the hook in their corner
+                    s.Gigi = ("rise", 0, new Vector2Int(0, Mathf.RoundToInt(Mathf.Lerp(120, 0, Ease(Mathf.Min(1, t / 1.4f))))));
+                    if (t >= EyeFrom) (s.Gigi, s.GigiCover) = (("eye", 0, Vector2Int.zero), (t - EyeFrom) / EyeFade);
+                    (s.Courier, s.Bend) = ("reel", .6f);
+                    break;
+                case Beat.Rising when t < EyeTo: // the eye, and the membrane across it
+                    s.Gigi = ("eye", Mathf.Clamp((int)((t - 4.4f) / .3f) + 1, 0, 4), Vector2Int.zero);
+                    s.GigiCover = Mathf.Clamp01((EyeTo - t) / EyeFade);
+                    (s.Courier, s.Bend) = ("reel", .6f);
+                    break;
+                case Beat.Rising when t < TailFrom: // the jaws shut on the hook's corner (his head runs off the frame's top, so
+                    // he does not sink as he is: he turns, and the tail goes under)
+                    (s.Gigi, s.Rod) = (("rise", 1, Vector2Int.zero), RestRod);
+                    break;
+                case Beat.Rising: // the tail's sweep and its slipping under, fading into the sea; the hook free on the slack line
+                    (s.Gigi, s.Rod, s.Sag) = (("tail", 3 - Mathf.Min(3, (int)((t - TailFrom) / .5f)), Vector2Int.zero), RestRod, 14);
+                    s.GigiCover = Mathf.Clamp01((GigiMet - t) / TailFade);
+                    break;
+                case Beat.Diving: // gone under, the line slack
+                    (s.Rod, s.Dip, s.Sag) = (RestRod, 0, 14);
                     break;
             }
         }
