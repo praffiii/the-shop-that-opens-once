@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace Shop
@@ -126,6 +127,9 @@ namespace Shop
         /// <summary>The AFK film's blurred copy of the finished frame, under its focus band (filled only when asked for).</summary>
         public readonly Texture2D Soft;
         readonly Pixmap screen = new(W, H), props = new(W, H);
+        // the rod's reel this frame (only Father's rod has one) and its lit pixel
+        Color32? reel;
+        Color32 reelLight;
         readonly Color32[] skyRows = new Color32[W * Horizon];
         readonly Dictionary<Texture2D, Color32[]> pixels = new();
         readonly List<(Vector2Int at, float start, int n, float power)> splashes = new();
@@ -349,7 +353,12 @@ namespace Shop
 
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
-            if (s.RodDown) props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
+            (reel, reelLight) = (rodColours is JArray { Count: > 2 } ? Hex((string)rodColours[2]) : null, node);
+            if (s.RodDown)
+            {
+                props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
+                Reel(new Vector2Int(CourierX - 9, Feet - 4)); // on top of the laid-down rod, by its grip
+            }
             if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, ArloX, Feet, s.ArloLean);
             var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX + Pix.Round(s.CourierStep), Feet, s.CourierLean, s.CourierSquash);
             Vector2Int? tip = null;
@@ -518,8 +527,20 @@ namespace Shop
         {
             var tip = new Vector2Int(Pix.Round(hand.x + Mathf.Cos(theta) * RodLength), Pix.Round(hand.y + Mathf.Sin(theta) * RodLength));
             props.Line(hand.x, hand.y, tip.x, tip.y, cane, node, 7);
+            Reel(UnderRod(hand, new Vector2(Mathf.Cos(theta), Mathf.Sin(theta))));
             return tip;
         }
+
+        // A rod's reel, if it has one (Father's): 2 x 2 in brass, lit at its top left as the tackle box's icon draws it.
+        void Reel(Vector2Int at)
+        {
+            if (reel is not { } c) return;
+            props.Fill(at.x, at.y, 2, 2, c);
+            props.Put(at.x, at.y, reelLight);
+        }
+
+        // where the reel hangs: a few px up the rod from the hand, under it
+        static Vector2Int UnderRod(Vector2Int hand, Vector2 dir) => Vector2Int.RoundToInt((Vector2)hand + dir * 4) + new Vector2Int(0, 1);
 
         // The rod bowed toward what pulls it: the harder, the deeper the bend and the lower the tip.
         Vector2Int RodBent(Vector2Int hand, Vector2 target, float tens, Color32 cane, Color32 node)
@@ -537,6 +558,7 @@ namespace Shop
                 if (p != last) props.Put(p.x, p.y, i % 12 == 11 ? node : cane);
                 last = p;
             }
+            Reel(UnderRod(hand, (c - (Vector2)hand).normalized));
             return Vector2Int.RoundToInt(tip);
         }
 

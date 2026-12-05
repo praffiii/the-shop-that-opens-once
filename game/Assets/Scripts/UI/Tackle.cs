@@ -19,7 +19,7 @@ namespace Shop
         static readonly string[] BaitIds = Array.ConvertAll((Bait[])Enum.GetValues(typeof(Bait)), b => b.ToString().ToLowerInvariant());
         internal static readonly Dictionary<string, string> Names = new()
         {
-            ["bambu"] = "Bamboo", ["kayu"] = "Wood", ["merah"] = "Red",
+            ["bambu"] = "Bamboo", ["kayu"] = "Wood", ["merah"] = "Red", [FishData.FathersRod] = "Father's old rod",
             ["cacing"] = "Worm", ["udang"] = "Shrimp", ["roti"] = "Bread", ["nasi"] = "Rice", ["lumut"] = "Moss",
             ["merahputih"] = "Red and white", ["bulu"] = "Quill", ["labu"] = "Gourd",
         };
@@ -123,6 +123,7 @@ namespace Shop
                     slots[r].Add(slot);
                 }
                 labels[r].color = r == row ? Look.Ink : Look.Soft;
+                Look.Move(picked[r].rectTransform, new Vector2(SlotX + choices.Length * Slot + 6, RowTop + r * RowGap + 5)); // after the row's last slot
                 Look.SetText(picked[r], Names[choices[current]]);
                 picked[r].color = labels[r].color;
             }

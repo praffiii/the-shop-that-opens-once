@@ -117,8 +117,9 @@
         shell: '#1f2446', glint: '#c4cbe0', rays: [[226, 5, 60]] },
     },
   };
-  // each rod: its cane and its nodes
-  const RODS = { bambu: ['#eeb06e', '#a8643a'], kayu: ['#b07a4a', '#6e4326'], merah: ['#e2574c', '#8e2f2a'] };
+  // each rod: its cane and its nodes, and a reel if it has one (Father's old rod: dark teak, brass rings, a brass reel)
+  const RODS = { bambu: ['#eeb06e', '#a8643a'], kayu: ['#b07a4a', '#6e4326'], merah: ['#e2574c', '#8e2f2a'],
+    ayah: ['#6b4128', '#f7cf6a', '#c9952f'] };
 
   // The tackle box's icons, 12 x 12: each bait, and each rod with its line.
   const BAITS = {
@@ -143,10 +144,11 @@
     rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') R(g, x, y, 1, 1, BC[ch]); }));
     return c;
   }
-  function rodIcon([cane, node]) {
+  function rodIcon([cane, node, reel]) {
     const [c, g] = canvas(12, 12);
     for (let i = 0; i <= 9; i++) R(g, 1 + i, 10 - i, 1, 1, i % 3 === 2 ? node : cane);
     R(g, 1, 10, 1, 1, INK); R(g, 2, 9, 1, 1, INK);
+    if (reel) { R(g, 3, 9, 2, 2, reel); R(g, 3, 9, 1, 1, node); } // the reel under the rod, just up from the grip
     for (let y = 2; y <= 7; y++) R(g, 10, y, 1, 1, '#8a95dc');
     R(g, 9, 8, 3, 1, '#f2545b');
     return c;
