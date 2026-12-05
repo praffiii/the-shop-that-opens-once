@@ -200,7 +200,7 @@ namespace Shop.Tests
                 var (title, line, footer) = SiGigiBatu.FitCard;
                 foreach (var words in new[] { title, line, footer, SiGigiBatu.Fitted, SiGigiBatu.HookedRod }) Lang.T(words);
                 foreach (var words in SiGigiBatu.Tale) Lang.T(words);
-                foreach (var words in new[] { SiGigiBatu.Fin, SiGigiBatu.Breath, SiGigiBatu.Jaws, SiGigiBatu.Leaving, SiGigiBatu.MetCard.Line, SiGigiBatu.MetCard.Footer }) Lang.T(words);
+                foreach (var words in new[] { SiGigiBatu.Fin, SiGigiBatu.Breath, SiGigiBatu.Jaws, SiGigiBatu.Leaving, SiGigiBatu.MetCard.Title, SiGigiBatu.MetCard.Line, SiGigiBatu.MetCard.Footer }) Lang.T(words);
                 CollectionAssert.IsEmpty(Lang.Missing);
             }
             finally { Lang.Current = language; }
