@@ -118,6 +118,18 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void AWholeFishWithoutAKeptFishIsWorms() => Fresh(() =>
+        {
+            Catches.Keep("belanak");
+            Catches.Bait = Bait.Ikan;
+            Assert.AreEqual(Bait.Ikan, Catches.Bait);
+            Catches.Keep(null);
+            Assert.AreEqual(Bait.Cacing, Catches.Bait, "the kept fish was let go");
+            Catches.Reload();
+            Assert.AreEqual(Bait.Cacing, Catches.Bait, "saved as a whole fish, with no fish kept");
+        });
+
+        [Test]
         public void FathersRodIsGivenAndChosen() => Fresh(() =>
         {
             CollectionAssert.AreEqual(new[] { "bambu", "kayu", "merah" }, Catches.Rods);

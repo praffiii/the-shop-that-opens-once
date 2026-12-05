@@ -33,6 +33,8 @@ namespace Shop.Tests
             {
                 Catches.GiveRod(Game.Day); // the longest row: four rods, and Father's rod's name
                 Catches.FitHook(Game.Day); // at its longest: "Joran Ayah · kail kuningan"
+                Catches.Keep("belanak"); // the longest bait row: six baits, and "Ikan utuh"
+                Catches.Bait = Bait.Ikan;
                 Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
                 await Until(() => main.Tackle.Open, "the tackle box");
                 foreach (var lang in new[] { 0, 1 })
@@ -74,6 +76,25 @@ namespace Shop.Tests
                 .Where(r => r.name is "slot" or "choice" && Mathf.Abs(r.anchoredPosition.y - name.anchoredPosition.y) <= 6); // its own row; the next is 34 px away
             Assert.AreEqual(4, rodSlots.Count());
             Assert.GreaterOrEqual(name.anchoredPosition.x, rodSlots.Max(r => r.anchoredPosition.x + r.rect.width), "its name sits right of the fourth slot");
+            await Press(Key.Escape);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheWholeFishIsABaitWhileAFishIsKept() => Run(async main =>
+        {
+            int Slots() => main.Tackle.GetComponentsInChildren<RectTransform>().Count(r => r.name is "slot" or "choice");
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
+            await Until(() => main.Tackle.Open, "the tackle box");
+            Assert.AreEqual(3 + 5 + 3, Slots(), "no whole fish without a kept fish");
+            await Press(Key.Escape);
+            await Until(() => !main.Tackle.Open && main.Place.Controls, "the jetty again");
+            Catches.Keep("belanak");
+            Catches.Bait = Bait.Ikan;
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box again");
+            await Until(() => main.Tackle.Open, "the tackle box again");
+            await Awaitable.NextFrameAsync(); // the last opening's slots go at the end of the frame they are replaced in
+            Assert.AreEqual(3 + 6 + 3, Slots());
+            Assert.IsTrue(main.Tackle.GetComponentsInChildren<Text>().Any(t => t.text == Lang.T("Whole fish")), "the whole fish is picked");
             await Press(Key.Escape);
         });
 
