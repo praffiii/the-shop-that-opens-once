@@ -226,7 +226,7 @@ namespace Shop
             if (s.Dip is { } dip)
             {
                 for (var k = 0; k < 2; k++) Ring(s.Land.x, s.Land.y + 1, 3 + (int)((q * 3 + k * 2.5f) % 7), k > 0 ? light.Hi : Foam);
-                Blit(screen, Art.Texture("fish/float_" + floatId), s.Land.x - 2, s.Land.y + dip - 6);
+                Float(floatId, s.Land.x, s.Land.y + dip);
                 Plankton(light, s.Land.x, s.Land.y + 1, t * .7f % 1.6f, 4, (int)(t * .7f / 1.6f), 12);
             }
             for (var i = splashes.Count - 1; i >= 0; i--)
@@ -261,12 +261,13 @@ namespace Shop
                 }
                 var fp = At(k1);
                 screen.Line(t0.x, t0.y, fp.x, fp.y, LineColour);
-                Blit(screen, Art.Texture("fish/float_" + floatId), fp.x - 2, fp.y - 6);
+                Float(floatId, fp.x, fp.y);
             }
             if (tip is { } t1 && s.Dip != null)
             {
-                if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, s.Land.y - 5, LineColour);
-                else Sag(t1, new Vector2Int(s.Land.x, s.Land.y - 6), s.Sag);
+                var top = FloatTop(floatId, s.Land.y);
+                if (s.Sag <= 0) screen.Line(t1.x, t1.y, s.Land.x, top + 1, LineColour);
+                else Sag(t1, new Vector2Int(s.Land.x, top), s.Sag);
             }
             if (tip is { } t2 && s.Under != null) // taut to the fish, red while it is out of the zone
             {
@@ -1083,7 +1084,7 @@ namespace Shop
             var fh = Pix.Round(b.Meter * ColH);
             screen.Fill(mx, cy + ColH - fh, 3, fh, Meter[b.Meter < .33f ? 0 : b.Meter < .66f ? 1 : 2]);
             if (fh > 1) screen.Fill(mx, cy + ColH - fh, 3, 1, BarLight);
-            Blit(screen, Art.Texture("fish/float_" + floatId), x + 8, y - 7);
+            Float(floatId, x + 10, y - 1);
         }
 
         // A soft bloom: the brightest pixels at a quarter size, softened, and laid back over the scene as light.
@@ -1257,6 +1258,14 @@ namespace Shop
             if (!pixels.TryGetValue(tex, out var p)) pixels[tex] = p = tex.GetPixels32();
             return p;
         }
+
+        // A float stands on (x, y): its middle column over x, its foot one row under the water line, whatever its size.
+        void Float(string id, int x, int y)
+        {
+            var tex = Art.Texture("fish/float_" + id);
+            Blit(screen, tex, x - tex.width / 2, FloatTop(id, y));
+        }
+        static int FloatTop(string id, int y) => y + 2 - Art.Texture("fish/float_" + id).height;
 
         void Blit(Pixmap to, Texture2D tex, int x, int y) => Blit(to, tex, new RectInt(0, 0, tex.width, tex.height), x, y);
 

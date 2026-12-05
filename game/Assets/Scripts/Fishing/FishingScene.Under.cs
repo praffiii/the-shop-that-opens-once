@@ -137,7 +137,7 @@ namespace Shop
             const int fx = Underwater.FloatX;
             // the float dips on a nibble and goes under once the fish is on
             var fy = S - 4 + fish.Bob;
-            if (fish.Bob < 10) Blit(screen, Art.Texture("fish/float_" + floatId), fx, fy);
+            if (fish.Bob < 10) Float(floatId, fx + 2, fy + 6);
             else screen.Fill(fx - 1, S - 1, 7, 1, light.Hi); // a ring where it went under
             screen.Line(fx + 2, fish.Hooked ? S - 2 : fy, Deck + 6, -2, LineColour);
             if (fish.Hooked) screen.Line(fx + 2, S + 1, mouthAt.x, mouthAt.y, L.Glint);
