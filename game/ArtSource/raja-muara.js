@@ -3,7 +3,8 @@
    draws him in makeKing, and Father's brass hook. Writes under fish/ in game/Assets/Resources/Art:
    - raja_muara.png: 24 frames in a row, frame = swim (0-3) + 4 * eye (0 ahead, 1 at Satria, 2 shut) + 12 * (hook gone);
    - raja_muara.json: a frame's size, and where the brass hook sits in his lip (frame-local, top row 0);
-   - hook.png: the brass hook, for its card; hook_small.png: the same in Satria's hand and in flight.
+   - hook.png: the brass hook, for its card; hook_small.png: the same in Satria's hand and in flight;
+   - book/king.png: the journal's Legenda page, 8 frames in a row, frame = swim (0-3) + 4 * bob (0-1), hook gone.
    FishingScene tints the part of him under the water with the sea's colour (the mock's drawKing). */
 (() => {
   const { canvas, png, json } = BAKE;
@@ -101,5 +102,15 @@
     json('fish/raja_muara.json', { w, h, frames: frames.length, mouth });
     png('fish/hook.png', rows(HOOK));
     png('fish/hook_small.png', rows(SMALL));
+    // the journal's Legenda page: him without the hook, swimming (frame f) at two bobs (b), drawn at (30, 64 + b) on a
+    // page whose water line is y 101; under it he is mixed with the water's blue, by row as the scene does
+    const [kc, kg] = canvas(w * 8, h);
+    for (let b = 0; b < 2; b++) for (let f = 0; f < 4; f++) frames[12 + f].grid.forEach((row, y) => row.forEach((col, x) => {
+      if (!col) return;
+      const page = 64 + b + y, m = page < 101 ? 0 : page % 2 ? .62 : .5;
+      const c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)), to = [206, 218, 240];
+      R(kg, (f + 4 * b) * w + x, y, 1, 1, `rgb(${c.map((v, i) => Math.round(v + (to[i] - v) * m)).join(',')})`);
+    }));
+    png('book/king.png', kc);
   };
 })();

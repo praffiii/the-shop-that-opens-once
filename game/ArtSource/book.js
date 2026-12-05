@@ -35,7 +35,9 @@
   function disc(g, cx, cy, r, c) {
     for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); R(g, cx - w, cy + dy, w * 2 + 1, 1, c); }
   }
+  const GOLD1 = '#f7cf6a', GOLD2 = '#d9a443', GOLD3 = '#a8732f';
   const ICON = {
+    crown: ['#.#.#', '#####', '.###.'],
     moon: ['.##.', '#...', '#...', '.##.'], fish: ['.##.#', '#####', '.##.#'], star: ['..#..', '.###.', '#####', '.#.#.'],
     check: ['.....#', '....#.', '#..#..', '.##...'],
   };
@@ -114,7 +116,7 @@
   }
 
   // a ribbon tab on the right edge, 14 x 13 pulled out (the section open) or 10 x 13 tucked in
-  const TABS = [['malam', 'moon', '#8a9be6', '#5060b0'], ['ikan', 'fish', '#5cc9a3', '#2b7a6c'], ['langka', 'star', '#c7a6e6', '#633f8f']];
+  const TABS = [['malam', 'moon', '#8a9be6', '#5060b0'], ['ikan', 'fish', '#5cc9a3', '#2b7a6c'], ['langka', 'star', '#c7a6e6', '#633f8f'], ['legenda', 'crown', GOLD1, GOLD3]];
   function tab(on, ico, c0, c1) {
     const w = on ? 12 : 8;
     return piece(w + 2, 13, g => {
@@ -133,6 +135,64 @@
       R(g, Math.round(7 + Math.cos(t) * 7), Math.round(7 + Math.sin(t) * 7), 1, 1, PENCIL);
     }
   });
+
+  // Legenda: a mythic's gold spread (the journal mock's option C made richer). What stays still is drawn here: a gold
+  // wash and gold page edges, a double gold frame with a flourish in each corner, the crown over his name, the pencil
+  // moon, the seal's rings and its ribbons, the thread to the D tag, the rule and Arlo's quote mark. Book lays the rest
+  // over it: him swimming, the water line and ripples, the stars, the photo, the hook, the glints and every word.
+  const LEFT = [17, 13, 139, 155], RIGHT = [165, 13, 139, 155];
+  function gildFrame(g, [x, y, w, h]) {
+    R(g, x, y, w, 1, GOLD2); R(g, x, y + h - 1, w, 1, GOLD2); R(g, x, y, 1, h, GOLD2); R(g, x + w - 1, y, 1, h, GOLD2);
+    R(g, x + 2, y + 2, w - 4, 1, GOLD1); R(g, x + 2, y + h - 3, w - 4, 1, GOLD1); R(g, x + 2, y + 2, 1, h - 4, GOLD1); R(g, x + w - 3, y + 2, 1, h - 4, GOLD1);
+    for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w - 1, y, -1, 1], [x, y + h - 1, 1, -1], [x + w - 1, y + h - 1, -1, -1]]) {
+      R(g, cx + dx * 4, cy + dy * 4, 1, 1, GOLD3); R(g, cx + dx * 5, cy + dy * 4, 1, 1, GOLD2); R(g, cx + dx * 4, cy + dy * 5, 1, 1, GOLD2);
+      R(g, cx + dx * 6, cy + dy * 6, 1, 1, GOLD3); R(g, cx, cy, 1, 1, GOLD3);
+    }
+  }
+  function goldWash(g, [x, y, w, h]) {
+    R(g, x, y, w, h, 'rgba(247,207,106,.16)');
+    for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w - 1, y, -1, 1], [x, y + h - 1, 1, -1], [x + w - 1, y + h - 1, -1, -1]])
+      for (let i = 0; i < 6; i++) { R(g, cx + dx * i, cy, 1, 1, GOLD2); R(g, cx, cy + dy * i, 1, 1, GOLD2); }
+  }
+  // a ribbon tail hanging from the seal, cut in a swallowtail
+  function ribbon(g, x, y, len, c0, c1) {
+    for (let j = 0; j < len; j++) { const dx = x + Math.round(j * .25); R(g, dx, y + j, 5, 1, c0); R(g, dx + 4, y + j, 1, 1, c1); }
+    const end = x + Math.round((len - 1) * .25); R(g, end + 1, y + len - 1, 3, 1, PAPER); R(g, end + 2, y + len - 2, 1, 1, PAPER);
+  }
+  function legenda(g) {
+    for (let k = 0; k < 3; k++) { R(g, 12 + k, 171 + k, 148 - k, 1, k % 2 ? GOLD2 : GOLD1); R(g, 160, 171 + k, 148 - k * 2, 1, k % 2 ? GOLD2 : GOLD1); }
+    goldWash(g, PL); goldWash(g, PR);
+    gildFrame(g, LEFT); gildFrame(g, RIGHT);
+    // the crown over his name, a ruby in its middle
+    ['#..#..#', '#######', '#.#.#.#', '#######'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') R(g, 83 + i, 18 + j, 1, 1, j % 2 ? GOLD3 : GOLD1); }));
+    R(g, 86, 20, 1, 1, RED);
+    // the pencil crescent moon over his night
+    for (let j = 0; j < 7; j++) R(g, 132 + [1, 0, 0, 0, 0, 0, 1][j], 46 + j, [2, 1, 1, 1, 1, 1, 2][j], 1, PENCIL2);
+    R(g, 135, 46, 1, 1, PENCIL); R(g, 135, 52, 1, 1, PENCIL);
+    // the seal: its ribbons under it, its two gold rings
+    ribbon(g, 189, 64, 18, GOLD2, GOLD3); ribbon(g, 201, 64, 14, GOLD1, GOLD3);
+    for (const [r, c] of [[21, GOLD3], [18, GOLD2]]) for (let a = 0; a < 360; a += 1) {
+      const t = a / 180 * Math.PI; R(g, Math.round(201 + Math.cos(t) * r), Math.round(44 + Math.sin(t) * r), 1, 1, c);
+    }
+    // the photo's mount is Book's (it hangs at a slant); the thread from the taped hook to its tag with a D
+    for (let i = 0; i < 14; i++) R(g, 189 + i, 92 + Math.round(Math.sin(i / 3) * 1.5), 1, 1, PENCIL2);
+    R(g, 203, 88, 9, 8, INK); R(g, 204, 89, 7, 6, PAPER2); R(g, 203, 91, 1, 2, PAPER);
+    ['##.', '#.#', '#.#', '##.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') R(g, 206 + i, 90 + j, 1, 1, GOLD3); }));
+    R(g, 172, 104, 124, 1, PENCIL);
+    // Arlo's quote mark, in his blue
+    for (const x of [170, 173]) { R(g, x, 109, 2, 2, BLUE); R(g, x + 1, 111, 1, 1, BLUE); }
+  }
+  // the pencil notes' dotted leaders, from each word to him, for each bob of his swim (Book writes the words)
+  const NOTES = [[99, 76, 76, 70], [30, 124, 41, 98], [100, 116, 88, 97]];
+  function notes(g, bob) {
+    for (const [x0, y0, x1, y] of NOTES) {
+      const y1 = y + bob, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i += 2) R(g, Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1, PENCIL2);
+      R(g, x1 - 1, y1, 3, 1, PENCIL2); R(g, x1, y1 - 1, 1, 3, PENCIL2);
+    }
+  }
+  // a band of light leaning right, for Book to sweep over the gold: as tall as what it sweeps
+  const glint = h => piece(4 + Math.ceil(h / 2), h, g => { for (let j = 0; j < h; j++) R(g, Math.round((h - 1 - j) / 2), j, 4, 1, 'rgba(255,240,190,.38)'); });
 
   const prev = PARTS.fishing;
   PARTS.fishing = () => {
@@ -153,6 +213,10 @@
     for (const m in MORPHS) png(`book/stamp_${m}.png`, stamp(MORPHS[m]));
     png('book/stamp_none.png', stamp(null));
     png('book/check.png', piece(6, 4, g => icon(g, 'check', 0, 0, BLUE)));
+    png('book/legenda.png', layer(legenda));
+    for (const bob of [0, 1]) png(`book/legenda_notes_${bob}.png`, layer(g => notes(g, bob)));
+    for (const h of [10, 42]) png(`book/glint_${h}.png`, glint(h));
+    png('book/tape.png', piece(18, 5, g => tape(g, 1, 0, 16, 5, '#ffe9b0')));
     png('book/dash.png', piece(94, 1, g => { for (let x = 0; x < 94; x += 4) R(g, x, 0, 2, 1, PENCIL); }));
     // a fish no one has told Satria of yet: a pencil question mark
     png('book/unknown.png', piece(3, 6, g => { R(g, 0, 0, 3, 1, PENCIL); R(g, 2, 1, 1, 2, PENCIL); R(g, 1, 3, 1, 1, PENCIL); R(g, 1, 5, 1, 1, PENCIL); }));
