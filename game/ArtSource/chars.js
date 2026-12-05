@@ -614,9 +614,9 @@
 
   /* ---------------- poses ---------------- */
   const POSES = { cast: 4, reel: 4, idle: 4, walk: 6, talk: 2, give: 2, receive: 2, carry: 2, carryWalk: 6, inspect: 2, wave: 2, sit: 2, moved: 2, run: 6, brew: 4, hammer: 4, look: 4, lift: 2, polish: 4, sweep: 4, weave: 4, water: 4, tend: 4, peer: 2, photo: 2, fish: 4, rake: 4, lie: 2, wake: 2, write: 4, drink: 2, crouch: 2, strike: 2, wash: 2, knead: 4, tinker: 4, crank: 4, unchain: 2, stretch: 2,
-    climb: 4, balance: 2, slip: 2, pick: 2, sitCross: 2, doze: 2, pump: 4, jump: 2, tumble: 2, tired: 2, read: 2, hug: 2, tear: 2, bow: 2, cheer: 2, laugh: 2, stamp: 2, shocked: 2, panic: 2, whistle: 2, agitate: 4 };
+    climb: 4, balance: 2, slip: 2, pick: 2, sitCross: 2, doze: 2, pump: 4, jump: 2, tumble: 2, tired: 2, read: 2, hug: 2, tear: 2, bow: 2, cheer: 2, laugh: 2, stamp: 2, shocked: 2, panic: 2, whistle: 2, agitate: 4, haul: 2 };
   const FPS = { cast: 8, reel: 6, idle: 4, walk: 10, run: 12, carryWalk: 9, talk: 6, give: 3, receive: 3, carry: 4, inspect: 3, wave: 5, sit: 2, moved: 2, brew: 3, hammer: 6, look: 2, lift: 2, polish: 4, sweep: 4, weave: 3, water: 4, tend: 3, peer: 1, photo: 1, fish: 2, rake: 3, lie: 1, wake: 1, write: 4, drink: 1, crouch: 3, strike: 2, wash: 1, knead: 4, tinker: 3, crank: 6, unchain: 3, stretch: 1,
-    climb: 4, balance: 2, slip: 4, pick: 3, sitCross: 1, doze: 1, pump: 4, jump: 3, tumble: 3, tired: 3, read: 1, hug: 2, tear: 2, bow: 2, cheer: 4, laugh: 5, stamp: 4, shocked: 5, panic: 5, whistle: 2, agitate: 5 };
+    climb: 4, balance: 2, slip: 4, pick: 3, sitCross: 1, doze: 1, pump: 4, jump: 3, tumble: 3, tired: 3, read: 1, hug: 2, tear: 2, bow: 2, cheer: 4, laugh: 5, stamp: 4, shocked: 5, panic: 5, whistle: 2, agitate: 5, haul: 4 };
   // Those in TURN also face the camera (pose_front) and turn away from it (pose_back) as they stand, walk, run and carry.
   const TURNS = ['idle', 'walk', 'run', 'carry', 'carryWalk'], VIEWS = ['front', 'back'];
   for (const p of TURNS) for (const v of VIEWS) { POSES[`${p}_${v}`] = POSES[p]; FPS[`${p}_${v}`] = FPS[p]; }
@@ -669,7 +669,7 @@
     // Day 8: the whole village gathered in the square cheers
     if (!['valdo', 'marlow', 'marcus', 'daniel', 'mother'].includes(id) && !id.startsWith('young_')) s.push('cheer');
     if (id === 'courier') s.push('cast', 'reel');   // casting and reeling at the end of Arlo's jetty
-    if (id === 'arlo') s.push('fish', 'tend', 'sit', 'shocked');
+    if (id === 'arlo') s.push('fish', 'tend', 'sit', 'shocked', 'haul');   // hauling on Satria's rod with him (Raja Muara)
     if (id === 'neighbour_a' || id === 'neighbour_b') s.push('sit');
     if (id === 'neighbour_a') s.push('look');
     if (id === 'shopper') s.push('look', 'sit');
@@ -773,6 +773,11 @@
         r.dx = -1; r.hx -= 2; r.hy -= 1; r.eye = 'squint';
         armN = [[3, 1], [7, -1]];
         armF = [[2, 2], [[5, 0], [7, 1], [5, 3], [3, 1]][f]];
+        break;
+      case 'haul':   // behind Satria at the jetty's end, both hands on his rod, braced and heaving with him
+        r.dx = -1 + f; r.hx += 2 - f; r.hy += 1; r.eye = 'squint'; r.mouth = f ? 'closed' : 'open';
+        legs = leg3(4, 0, -3, 0);
+        armN = [[4, 1], [10, f]]; armF = [[4, 2], [11, 1 + f]];
         break;
       case 'inspect':
         armN = [[4, 1], [10, -5 + f]]; r.hold = [15, -6 + f]; r.hy -= 1; r.eye = f ? 'squint' : 'open';

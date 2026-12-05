@@ -72,6 +72,23 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void HisArtAndArlosHaulAreExported()
+        {
+            Assert.IsTrue(Art.HasJson("fish/raja_muara"), "his frames' size and where the hook sits");
+            var strip = Art.Texture("fish/raja_muara");
+            Assert.IsNotNull(strip);
+            Assert.AreEqual(0, strip.width % 24, "24 frames in a row");
+            Assert.Greater(strip.width / 24, strip.height, "each longer than he is tall");
+            Assert.IsNotNull(Art.Texture("fish/hook"));
+            Assert.IsNotNull(Art.Texture("fish/hook_small"));
+            var arlo = Ant.Create("arlo", null);
+            try { Assert.IsTrue(arlo.Has("haul"), "Arlo hauls on the rod with Satria"); }
+            finally { UnityEngine.Object.DestroyImmediate(arlo.gameObject); }
+            Assert.IsNotNull(Resources.Load<AudioClip>("Art/sound/rumble"));
+            Assert.IsNotNull(Resources.Load<AudioClip>("Art/sound/dive"));
+        }
+
+        [Test]
         public void AClearNightIsTheSkySeen()
         {
             Assert.IsTrue(RajaMuara.Clear(default));
