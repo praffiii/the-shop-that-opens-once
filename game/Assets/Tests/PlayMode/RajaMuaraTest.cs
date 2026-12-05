@@ -1,7 +1,10 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
 namespace Shop.Tests
@@ -73,6 +76,69 @@ namespace Shop.Tests
             }
             finally { Lang.Current = language; }
         });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheDaysFirstCastTellsAMemoryAndNothingBites() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false; // the talk box waits for Space
+            var said = new List<string>();
+            main.Talk.Said += said.Add;
+            try
+            {
+                await FishingTest.Open(main);
+                await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Telling && main.Talk.Open, "Arlo telling");
+                Clock.Speed = 1;
+                var clock = Clock.Seconds;
+                for (var i = 0; i < 60; i++) await Awaitable.NextFrameAsync();
+                Assert.AreEqual(clock, Clock.Seconds, "the clock stops while he talks");
+                Clock.Speed = 0; // still again, so the rest of the test crosses no phase
+                Assert.IsNull(main.Fishing.Biting, "no fish comes while he talks");
+                Assert.AreEqual(FishingView.Beat.Telling, main.Fishing.State);
+                await FishingTest.Press(Key.Escape);
+                Assert.IsTrue(main.Fishing.Open && main.Fishing.State == FishingView.Beat.Telling, "Esc waits for the memory's end");
+                await Through(main);
+                CollectionAssert.AreEqual(RajaMuara.Memories[0], said);
+                Assert.AreEqual(1, Catches.Told);
+                Assert.AreEqual(Game.Day, Catches.ToldDay);
+                Assert.IsFalse(main.Talk.Open);
+                await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the wait after it");
+            }
+            finally { main.Talk.Said -= said.Add; }
+        }, memory: true);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ASecondCastTheSameDayTellsNothing() => FishingTest.Run(async main =>
+        {
+            FishingView.NextBite = "belanak";
+            await FishingTest.Open(main); // Main.Auto: the memory goes by a line a frame
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite after the memory");
+            Assert.AreEqual(1, Catches.Told);
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            await FishingTest.Press(Key.Space);
+            var told = false;
+            await FishingTest.Until(() => (told |= main.Fishing.State == FishingView.Beat.Telling) || main.Fishing.State == FishingView.Beat.Waiting, "the second wait");
+            Assert.IsFalse(told, "one memory a day");
+            Assert.AreEqual(1, Catches.Told);
+        }, memory: true);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AMemoryLeftUnfinishedIsToldAgain() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Talk.Open, "Arlo telling");
+            Catches.Reload();
+            Assert.AreEqual(0, Catches.Told, "nothing is kept till its last line, so a game quit here retells it whole");
+        }, memory: true);
+
+        // Space through the memory: the first press finishes the typing, the next moves on
+        static async Awaitable Through(Main main)
+        {
+            while (main.Fishing.State == FishingView.Beat.Telling)
+                await FishingTest.Press(Key.Space);
+        }
 
         // every line Arlo says in the memories
         static string[] Lines => RajaMuara.Memories.SelectMany(m => m).Where(l => l != RajaMuara.Gift).ToArray();
