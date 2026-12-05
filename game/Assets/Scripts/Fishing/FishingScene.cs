@@ -1124,7 +1124,7 @@ namespace Shop
             // flashing the end it is about to throw itself at
             var colours = IconColours[b.Kind == ReelKind.Star ? 1 : 0];
             var (fx, fy) = (cx + (int)(t * 8) % 2, Pix.Round(cy + ColH - b.FishY - b.FishHeight));
-            if (b.Kind == ReelKind.Mythic)
+            if (b.Mythical)
             {
                 if (b.Warn && (int)(t * 8) % 2 == 0) screen.Fill(cx, b.LungeTo < ColH / 2f ? cy + ColH - 3 : cy, 10, 3, Pull);
                 KingIcon(b, cx + (int)(t * 8) % 2 - 1, fy);

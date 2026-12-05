@@ -586,7 +586,7 @@ namespace Shop
                 Bar.Step(Time.deltaTime, Holding);
                 if (Bar.Darted) Sound.Play("reel_fast");
                 // now and then it leaps clear of the water, a ★ fish more often and higher
-                if (leapT == null && t > nextLeap && kind != ReelKind.Mythic) // he is too big to leap
+                if (leapT == null && t > nextLeap && !Bar.Mythical) // he is too big to leap
                 {
                     leapT = 0;
                     leapLength = star ? .72f : .56f;

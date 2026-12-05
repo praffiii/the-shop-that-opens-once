@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace Shop
 {
-    public enum ReelKind { Common, Star, Mythic }
+    public enum ReelKind { Common, Star, Mythic, Deep }
 
     /// <summary>
     /// The catch bar beside the fishing scene, as the mock fishing-reel draws it: a column of water with a zone the player
     /// pushes up by holding and lets sink by letting go, and the fish moving in it. The meter fills while the fish's middle
     /// is in the zone and drains while it is out; full lands it, empty loses it. A ★ fish darts in a smaller zone; a mythic
-    /// throws itself to the far end now and then, warned 0.8 s ahead. Positions are px up from the column's floor.
+    /// throws itself to the far end now and then, warned 0.8 s ahead; a deep-sea mythic is heavier and faster still. Positions are px up from the column's floor.
     /// </summary>
     public sealed class ReelBar
     {
@@ -27,6 +27,7 @@ namespace Shop
         static readonly Settings Common = new() { Zone = 34, Fill = 1.3f, Drain = 9, Rate = .9f, Reach = 14, Every = new(1.2f, 2.2f), Height = 5 };
         static readonly Settings Star = new() { Zone = 24, Fill = 2.4f, Drain = 5, Rate = 2.2f, Reach = 30, Dart = .25f, Every = new(.7f, 1.5f), Height = 5 };
         static readonly Settings Mythic = new() { Zone = 30, Fill = 5, Drain = 10, Rate = 1.1f, Reach = 16, Every = new(1.2f, 2.2f), Lunge = new(2.6f, 4.2f), Height = 20 };
+        static readonly Settings Deep = new() { Zone = 26, Fill = 8, Drain = 7, Rate = 1.5f, Reach = 34, Every = new(1, 1.8f), Lunge = new(1.8f, 3), Height = 20 };
 
         readonly Settings k;
         readonly System.Random rng;
@@ -35,13 +36,15 @@ namespace Shop
         public ReelBar(ReelKind kind, System.Random rng)
         {
             (Kind, this.rng) = (kind, rng);
-            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, _ => Common };
+            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, ReelKind.Deep => Deep, _ => Common };
         }
 
         /// <summary>A ★ fish fights on the bar as a ★; every other fish that bites is a common.</summary>
         public static ReelKind KindOf(Species fish) => fish.Star > 0 ? ReelKind.Star : ReelKind.Common;
 
         public ReelKind Kind { get; }
+        /// <summary>A mythic of the estuary or the deep: too big to leap, drawn as the mythic silhouette.</summary>
+        public bool Mythical => Kind is ReelKind.Mythic or ReelKind.Deep;
         public int Zone => k.Zone;
         public int FishHeight => k.Height;
         public float ZoneY { get; private set; } = 18;
