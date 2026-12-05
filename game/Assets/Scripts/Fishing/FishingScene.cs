@@ -79,6 +79,8 @@ namespace Shop
         /// <summary>Si Gigi Batu, or null: one of his layers (fin, shadow, rise, eye, tail), its frame, and how far it is
         /// moved from where it was drawn. The fin rides on its shadow; the eye covers the whole frame.</summary>
         public (string Layer, int Frame, Vector2Int At)? Gigi;
+        /// <summary>How much of Si Gigi Batu's layer shows (0 to 1): the eye fades in and out over the scene.</summary>
+        public float GigiCover = 1;
 
         public void Clear()
         {
@@ -88,7 +90,7 @@ namespace Shop
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
-            (Calm, Gigi) = (0, null);
+            (Calm, Gigi, GigiCover) = (0, null, 1);
         }
     }
 
@@ -237,7 +239,7 @@ namespace Shop
             Grade(film);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
-            if (s.Gigi is { Layer: "eye" } eye) Gigi(eye); // over everything: the frame cannot hold him
+            if (s.Gigi is { Layer: "eye" } eye) Gigi(eye, s.GigiCover); // over everything: the frame cannot hold him
             if (s.Wave is { } wave) Wave(wave, s.WaveBack);
 
             Texture.SetPixels32(screen.P);
@@ -260,6 +262,11 @@ namespace Shop
             Striders(light, dt);
             Marks(light);
 
+            // Si Gigi Batu under the float, the jetty and the lamp's glow; while the eye fades in or out over the frame, he is
+            // risen under it
+            var gigi = s.Gigi is { Layer: "eye" } ? s.GigiCover < 1 ? Risen : null : s.Gigi;
+            if (gigi is { } g0) Gigi(g0, s.Gigi is { Layer: "eye" } ? 1 : s.GigiCover);
+
             // the float, its rings, the bite and the fight on the water
             if (s.Dip is { } dip)
             {
@@ -280,7 +287,6 @@ namespace Shop
             }
             if (s.Under is { } under) Fight(s, light, under, fr, q, t);
             if (s.King is { } king) King(s, light, king, t);
-            if (s.Gigi is { Layer: not "eye" } gigi) Gigi(gigi); // under the jetty and the lamp's glow
             if (s.Lift == null) swing = null;
             if (s.Drop is { } drop) Release(s, light, drop, fr);
 
@@ -314,7 +320,7 @@ namespace Shop
                 var slack = s.Bar is { InZone: false };
                 screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
             }
-            if (tip is { } t3 && s.Gigi is { Layer: "rise" or "tail" } g)
+            if (tip is { } t3 && gigi is { Layer: "rise" or "tail" } g)
                 if (g.Layer == "rise") // taut into his jaw's corner, Father's brass hook there
                 {
                     screen.Line(t3.x, t3.y, mouth.x, mouth.y, LineColour);
@@ -1243,18 +1249,20 @@ namespace Shop
 
         // Si Gigi Batu: frame f of fish/gigi_<layer>, drawn where Neon drew it, moved by At; the line ends at the rise's
         // jaw corner or at the tail's free hook
-        void Gigi((string Layer, int Frame, Vector2Int At) g)
+        static readonly (string Layer, int Frame, Vector2Int At)? Risen = ("rise", 0, Vector2Int.zero);
+
+        void Gigi((string Layer, int Frame, Vector2Int At) g, float cover)
         {
-            if (g.Layer == "fin") GigiLayer("shadow", 0, g.At);
-            var (art, x, y) = GigiLayer(g.Layer, g.Frame, g.At);
+            if (g.Layer == "fin") GigiLayer("shadow", 0, g.At, cover);
+            var (art, x, y) = GigiLayer(g.Layer, g.Frame, g.At, cover);
             if (art[g.Layer == "rise" ? "corner" : "hook"] is { } end) mouth = new Vector2Int(x + (int)end[0], y + (int)end[1]);
         }
 
-        (JObject art, int x, int y) GigiLayer(string layer, int frame, Vector2Int at)
+        (JObject art, int x, int y) GigiLayer(string layer, int frame, Vector2Int at, float cover)
         {
             var art = Art.Json("fish/gigi_" + layer);
             int w = (int)art["w"], x = (int)art["x"] + at.x, y = (int)art["y"] + at.y;
-            Blit(screen, Art.Texture("fish/gigi_" + layer), new RectInt(frame * w, 0, w, (int)art["h"]), x, y);
+            Blit(screen, Art.Texture("fish/gigi_" + layer), new RectInt(frame * w, 0, w, (int)art["h"]), x, y, cover: cover);
             return (art, x, y);
         }
 
