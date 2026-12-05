@@ -68,6 +68,9 @@ namespace Shop.Tests
             Assert.IsTrue(main.Place.World.Shows("post_board"), "Satria's board stays up");
         });
 
+        /// <summary>A seed whose days 9 to 11 are clear, so no test meets the weather by chance.</summary>
+        internal const int ClearSeed = 4;
+
         /// <summary>Runs a test in the post-game, entered from the title as a finished player would (also the fishing tests').</summary>
         internal static IEnumerator Run(Func<Main, Awaitable> test)
         {
@@ -103,6 +106,7 @@ namespace Shop.Tests
         {
             while (main.Talk.Picks.Count > 0) await Awaitable.NextFrameAsync();
             Game.NewGame();
+            Game.Seed = ClearSeed;
             await main.Begin(Game.PostGame);
             main.Talk.Close();
             main.Place.Controls = true;
