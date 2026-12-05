@@ -136,6 +136,19 @@ namespace Shop.Tests
             Assert.AreEqual(0, Catches.ToldDay);
             Assert.AreEqual(0, Catches.RodDay);
             Assert.AreEqual("bambu", Catches.Rod);
+            Assert.IsNull(Catches.Met(RajaMuara.Id));
+            Assert.AreEqual(0, Catches.EscapedDay);
+        });
+
+        [Test]
+        public void AMythicMetAndANightEscapedAreKept() => Fresh(() =>
+        {
+            Catches.Escape(11);
+            Catches.Meet(RajaMuara.Id, 12);
+            Catches.Reload();
+            Assert.AreEqual(12, Catches.Met(RajaMuara.Id).MetDay);
+            Assert.AreEqual(0, Catches.Met(RajaMuara.Id).SeenAgain);
+            Assert.AreEqual(11, Catches.EscapedDay);
         });
 
         [Test]
