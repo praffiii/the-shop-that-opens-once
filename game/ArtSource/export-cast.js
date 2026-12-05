@@ -2121,6 +2121,7 @@
     tuning(put);
     ledger(put);
     put('title', TITLE.render(10 * 60 + 17));   // the clock in the O stopped at 10:17, the hour the station's watch stopped
+    for (const sway of [-1, 0, 1]) { put(`title_hook_${sway + 1}`, TITLE.hook(sway, false)); put(`title_hook_${sway + 1}_glint`, TITLE.hook(sway, true)); }
     json('ui/ui.json', spec);
     // Every PAL colour as #rrggbb; the translucent cast shadow becomes #rrggbbaa.
     const hex = v => (v[0] === '#' ? v : '#' + v.match(/[\d.]+/g).map((n, i) => Math.round(i < 3 ? n : n * 255).toString(16).padStart(2, '0')).join(''));

@@ -371,6 +371,38 @@ namespace Shop.Tests
         static bool Says(Component view, string words) =>
             view.GetComponentsInChildren<UnityEngine.UI.Text>().Any(t => t.text.Contains(Lang.T(words)));
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheHookHangsAtHomeOnceMet() => FishingTest.Run(async main =>
+        {
+            var said = new List<string>();
+            main.Talk.Said += said.Add;
+            await main.Go("satria_home", "bed");
+            main.Place.Controls = true;
+            Assert.IsFalse(main.Place.World.Shows("hook_nail"), "nothing under the photo yet");
+            await PostGameTest.Use(main, "photo");
+            CollectionAssert.Contains(said, FamilyPhoto);
+
+            Catches.Meet(RajaMuara.Id, Game.Day);
+            await main.Go("satria_home", "bed");
+            main.Place.Controls = true;
+            Assert.IsTrue(main.Place.World.Shows("hook_nail"), "the hook on its nail");
+            said.Clear();
+            await PostGameTest.Use(main, "photo");
+            CollectionAssert.Contains(said, "The family photo, and under it, on a nail, Father's brass hook. Home at last.");
+        });
+
+        const string FamilyPhoto = "The family photo over the sofa. Father squinting at the sun, Mother laughing at him for it.";
+
+        [Test]
+        public void TheTitleHookNeedsAPostGameSaveAndHim() => Saved(() =>
+        {
+            Assert.IsFalse(Main.HookOnTitle(Game.PostGame), "not before he is met");
+            Catches.Meet(RajaMuara.Id, 12);
+            Assert.IsTrue(Main.HookOnTitle(Game.PostGame));
+            Assert.IsFalse(Main.HookOnTitle(3), "not over a new playthrough's save");
+            Assert.IsFalse(Main.HookOnTitle(-1), "not with no save");
+        });
+
         [Test]
         public void TheHooksSidesAreDrawnAndSaid()
         {
