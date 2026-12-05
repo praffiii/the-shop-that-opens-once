@@ -89,6 +89,50 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void StillHoldsTheSea()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, default, 4));
+            shot.Clear();
+            Color32[] Draw(float dt)
+            {
+                scene.Draw(shot, night, "bambu", "merahputih", dt);
+                return scene.Texture.GetPixels32();
+            }
+            Draw(.5f);
+            shot.Still = true;
+            var held = Draw(.5f);
+            CollectionAssert.AreEqual(held, Draw(.5f), "the held breath: nothing on the sea moves");
+            shot.Still = false;
+            CollectionAssert.AreNotEqual(held, Draw(.5f), "and then it moves again");
+        }
+
+        [Test]
+        public void HeIsTheSeasColourUnderTheWater()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, default, 4));
+            shot.Clear();
+            scene.Draw(shot, night, "ayah", "merahputih", 0);
+            var without = scene.Texture.GetPixels32();
+            (shot.King, shot.KingHook) = (new Vector2Int(0, 114), true); // risen to gaze, as the mock's frame
+            scene.Draw(shot, night, "ayah", "merahputih", 0);
+            var with = scene.Texture.GetPixels32();
+            float above = 0, below = 0;
+            int nAbove = 0, nBelow = 0;
+            for (var i = 0; i < with.Length; i++)
+            {
+                var (w, o) = (with[i], without[i]);
+                if (Mathf.Abs(w.r - o.r) + Mathf.Abs(w.g - o.g) + Mathf.Abs(w.b - o.b) < 30) continue; // his pixels, not the faint glow round him
+                var row = i / FishingScene.W; // the scene is drawn top row first
+                if (row < 133) (above, nAbove) = (above + with[i].g - with[i].b, nAbove + 1);
+                else if (row > 135) (below, nBelow) = (below + with[i].g - with[i].b, nBelow + 1);
+            }
+            Assert.Greater(nAbove, 200, "his back and head above the water");
+            Assert.Greater(nBelow, 200, "the rest of him under it");
+            Assert.Greater(above / nAbove, 10, "green above the water, his own colours (the night sky round him is near -65)");
+            Assert.Less(below / nBelow, above / nAbove - 30, "under it, the sea's own blue");
+        }
+
+        [Test]
         public void AClearNightIsTheSkySeen()
         {
             Assert.IsTrue(RajaMuara.Clear(default));
