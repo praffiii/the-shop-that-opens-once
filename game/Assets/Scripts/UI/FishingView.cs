@@ -63,6 +63,8 @@ namespace Shop
         public bool Dozing => dozing;
         /// <summary>The AFK film's director (for tests); a new one each time the view opens.</summary>
         public FishingFilm Film => film;
+        /// <summary>The light the view is drawn in this frame.</summary>
+        public FishLight Light => light;
         /// <summary>Seconds into the underwater sequence of a dozing cast (<see cref="Underwater"/>), or null on the surface.</summary>
         public float? Below { get; private set; }
         /// <summary>The fish on its way to the bait or on the line (for tests).</summary>
@@ -102,7 +104,7 @@ namespace Shop
         // the AFK film: its director and layers, its caption, and the line in its bottom bar and how long it stays
         FishingFilm film = new();
         FilmLayers layers;
-        string caption, subText;
+        string caption, subText, captioned;
         float subLeft;
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
@@ -163,10 +165,9 @@ namespace Shop
             (arlo, rng) = (arloHere, random);
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
             (lean, squash, step, arloLean, lost) = (default, new Spring { Value = 1 }, default, default, false);
-            light = FishLight.All[Main.Raining ? Game.Phase == Phase.Night ? "rain_night" : "rain" : Game.Phase.ToString().ToLowerInvariant()];
+            caption = null; // named afresh, in the language now
+            Relight();
             (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
-            var when = Lang.T(light.Rain ? "rain" : light.Id);
-            caption = Lang.T("Arlo's Jetty") + "\n" + (Game.Chapter is >= 1 and <= 7 ? when + " · " + Lang.F("Night {0}", Game.Chapter) : when);
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -478,6 +479,7 @@ namespace Shop
             if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
             Pose();
             if (waving is { } w) (shot.Wave, shot.WaveBack) = (Mathf.Min(1, w), waveBack);
+            Relight();
             film.Step(Time.deltaTime, dozing, Cue());
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed, film.Amount, film.Amount > 0 ? SoftRadius(film.Now.Zoom) * film.Amount : 0);
             var shake = State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
@@ -488,10 +490,21 @@ namespace Shop
             if (bubble.gameObject.activeSelf && typed < spoken.Length) Type();
         }
 
+        // The light now (it follows the post-game's clock), and the film's caption naming it.
+        void Relight()
+        {
+            light = FishLight.Now();
+            var named = light.Rain ? "rain" : light.Name;
+            if (named == captioned && caption != null) return;
+            captioned = named;
+            var when = Lang.T(named);
+            caption = Lang.T("Arlo's Jetty") + "\n" + (Game.Chapter is >= 1 and <= 7 ? when + " · " + Lang.F("Night {0}", Game.Chapter) : when);
+        }
+
         // What the film's director is told this frame.
         Cue Cue() => new()
         {
-            Beat = State, Tau = tau, Arlo = arlo, Land = shot.Land, Light = light.Id, Sun = light.Sun, Moon = light.Moon,
+            Beat = State, Tau = tau, Arlo = arlo, Land = shot.Land, Light = light.Name, Sun = light.Sun, Moon = light.Moon,
             Below = Below, Mouth = shot.Fish != null ? scene.Mouth(shot) : default,
         };
 

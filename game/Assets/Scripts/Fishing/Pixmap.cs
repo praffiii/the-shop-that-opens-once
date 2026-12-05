@@ -147,14 +147,18 @@ namespace Shop
             }
         }
 
-        /// <summary>Lays a smaller picture over this one with its top-left at (x, y).</summary>
-        public void Over(Pixmap sprite, int x, int y)
+        /// <summary>
+        /// Lays a smaller picture over this one with its top-left at (x, y); with <paramref name="cover"/> under 1 only that
+        /// share of its pixels, in an ordered dissolve that travels with it.
+        /// </summary>
+        public void Over(Pixmap sprite, int x, int y, float cover = 1)
         {
+            if (cover <= 0) return;
             for (var j = 0; j < sprite.H; j++)
                 for (var i = 0; i < sprite.W; i++)
                 {
                     var p = sprite.P[j * sprite.W + i];
-                    if (p.a > 0) Put(x + i, y + j, p);
+                    if (p.a > 0 && (cover >= 1 || Pix.Dither(i, j) < cover)) Put(x + i, y + j, p);
                 }
         }
     }
@@ -175,5 +179,10 @@ namespace Shop
         public static Color32 Mix(Color32 a, Color32 b, float k) => new((byte)Mathf.Clamp(Mathf.Round(a.r + (b.r - a.r) * k), 0, 255), (byte)Mathf.Clamp(Mathf.Round(a.g + (b.g - a.g) * k), 0, 255), (byte)Mathf.Clamp(Mathf.Round(a.b + (b.b - a.b) * k), 0, 255), 255);
 
         public static Color32 Hex(string hex) => Art.Color(hex);
+
+        static readonly float[] Bayer = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+        /// <summary>A 4 x 4 ordered dither's threshold at a pixel, 0-1: a pixel shows in a dissolve while it is under the cover.</summary>
+        public static float Dither(int x, int y) => (Bayer[(y & 3) * 4 + (x & 3)] + .5f) / 16;
     }
 }

@@ -42,7 +42,7 @@ namespace Shop
             var q = Mathf.Floor(t * 6) / 6; // the water moves at 6 steps a second
             // above the water: the sky's lowest bands, stars at night
             for (var i = 0; i < 4; i++) screen.Fill(0, i * 10, W, 10, light.Sky[light.Sky.Length - 4 + i]);
-            if (light.Stars)
+            if (light.Stars >= .5f)
                 for (var i = 0; i < 14; i++) screen.Put((int)(Pix.Hash(i) * W), (int)(Pix.Hash(i + 50) * 24), Pix.Hash(i + 9) > .5f ? Star : StarBlue);
             // under it: depth in hard steps, the deck's shadow a step darker, a far ridge a step lighter
             for (var y = S; y < H; y++) screen.Fill(0, y, W, 1, L.Deep[DepthBand(y)]);
@@ -74,7 +74,7 @@ namespace Shop
                 }
             }
             // the lantern's warm pool on the surface
-            if (light.Lamp)
+            if (light.Lamp >= .5f)
             {
                 screen.Fill(166, S + 1, 30, 2, PoolLit);
                 screen.Fill(170, S + 3, 20, 1, PoolMid);
@@ -193,7 +193,7 @@ namespace Shop
             screen.Fill(0, 30, Deck, 4, wood[1]);
             screen.Fill(0, 34, Deck, 2, wood[2]);
             for (var x = 6; x < Deck; x += 9) screen.Fill(x, 28, 1, 8, wood[2]); // plank ends
-            if (!light.Lamp) return;
+            if (light.Lamp < .5f) return;
             screen.Fill(168, 12, 1, 15, Ink);
             screen.Fill(165, 16, 7, 7, Ink);
             screen.Fill(166, 17, 5, 5, PoolLit);

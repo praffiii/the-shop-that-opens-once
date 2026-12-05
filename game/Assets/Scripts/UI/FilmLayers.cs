@@ -34,6 +34,7 @@ namespace Shop
         Rect area;
         int scale = 1;
         string lastSub, lastCaption;
+        float captionFrom; // the film's clock when the caption last changed
         float subAge, subGone = SubOut;
 
         public static FilmLayers Create(Transform parent, RawImage picture, Texture sharp, Texture soft)
@@ -158,17 +159,19 @@ namespace Shop
             Look.Place(top.rectTransform, new Rect(area.x, area.y, area.width, bar));
             Look.Place(foot.rectTransform, new Rect(area.x, area.yMax - bar, area.width, bar));
 
-            // the caption in the film's first seconds, over the bottom bar
-            var c = film.Amount < .95f ? 0 : Mathf.Min(1, Mathf.Min(film.Clock, FishingFilm.CaptionSeconds - film.Clock)); // not the params overload, which allocates
+            // the caption in the film's first seconds, and again when the light turns, over the bottom bar
+            if (film.Clock < captionFrom) captionFrom = 0; // a new film
             if (caption != lastCaption) // the view's words, already in the player's language: a title, then its line
             {
-                lastCaption = caption;
+                (lastCaption, captionFrom) = (caption, lastCaption == null ? 0 : film.Clock); // a new caption (the light turned) shows again
                 var parts = (caption ?? "").Split('\n');
                 Say(this.caption, parts[0]);
                 Say(line, parts.Length > 1 ? parts[1] : "");
             }
             Look.Move(this.caption.rectTransform, new Vector2(area.x + 14 * scale, area.yMax - bar - 16 * scale - this.caption.fontSize));
             Look.Move(line.rectTransform, new Vector2(area.x + 14 * scale, area.yMax - bar - 8 * scale - line.fontSize));
+            var age = film.Clock - captionFrom;
+            var c = film.Amount < .95f ? 0 : Mathf.Min(1, Mathf.Min(age, FishingFilm.CaptionSeconds - age)); // not the params overload, which allocates
             Fade(this.caption, Mathf.Clamp01(c));
             Fade(line, Mathf.Clamp01(c));
 
@@ -188,7 +191,7 @@ namespace Shop
         /// <summary>The film off: the whole picture, sharp, and nothing over it.</summary>
         public void Hide()
         {
-            (lastSub, lastCaption, subAge, subGone) = (null, null, 0, SubOut);
+            (lastSub, lastCaption, captionFrom, subAge, subGone) = (null, null, 0, 0, SubOut);
             Aim(now, null, 0, 0);
             was.Root.gameObject.SetActive(false);
             foreach (var part in overlays) part.gameObject.SetActive(false);
