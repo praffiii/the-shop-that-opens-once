@@ -447,6 +447,8 @@ namespace Shop.Tests
             await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Diving, "him gone");
             Assert.AreEqual(Game.Day, Catches.EscapedDay);
             Assert.IsNull(Catches.Kept);
+            Catches.Keep("belanak");
+            Assert.AreEqual(Bait.Cacing, Catches.Bait, "the hook is back on worms: a fish kept later is not baited by itself");
         });
 
         [UnityTest, Timeout(180000)]
