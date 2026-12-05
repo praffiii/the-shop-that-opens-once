@@ -33,8 +33,8 @@ jurnal masuk di potongan keempat.
     bawah, dan bayangannya lewat di bawah dermaga. Arlo: "...Hujannya berhenti. Jangan bergerak, Nak."
   - **Ditanya lagi.** Di sirip dan di napas tertahan, aturannya dicek ulang. Kalau badai sudah lewat, lemparan itu
     jadi lemparan biasa.
-  - **Gigitan.** Ikan utuh di kail dimakan dulu, lalu ada tiga detik untuk menyambut gigitan, lalu tarikan di bar
-    Deep.
+  - **Gigitan.** Ikan utuh di kail dimakan dulu, dan umpan kembali ke cacing. Lalu ada tiga detik untuk menyambut
+    gigitan, lalu tarikan di bar Deep.
   - **Bertemu.** Sepuluh detik tanpa input: dia naik dengan rahang terbuka dan senar di sudut rahangnya ("Tahan,
     Satria! Jangan lepaskan!"); potongan ke matanya dengan selaput yang menutup; rahangnya menutup; lalu dia berbalik
     ke bawah dalam buih, ekornya menyapu dan memudar ke laut ("Dia sudah melihatmu. Itu cukup buatnya."). Lalu kartu
@@ -68,9 +68,13 @@ jurnal masuk di potongan keempat.
 - **Rahang yang menutup tidak tenggelam.** Layer rahang terpotong di atas layar, jadi kalau diturunkan, bagian atas
   kepalanya terlihat terpotong datar. Rahang menutup dan diam sebentar, lalu dia berbalik ke bawah dalam buih besar
   dan ekornya muncul. Kalau Praffi mau gerakan tenggelam, perlu satu frame baru.
-- **Ekor memudar di detik terakhir**, supaya kartu tampil di atas laut yang bersih.
+- **Ekor memudar di detik terakhir**, supaya kartu tampil di atas laut yang bersih. Kail Ayah tidak ikut memudar:
+  kail tetap tergantung di senar yang kendur (temuan dari review akhir).
 - **Saat gigitan dan tarikan, yang terlihat adalah bayangannya di bawah pelampung.** Neon tidak menggambar frame
   untuk tarikan. Arlo tetap di tempatnya, dengan pose bicara selama gelembungnya tampil.
+- **Umpan kembali ke cacing setelah ikannya dimakan.** Ini catatan tertunda dari potongan kedua. Tanpa ini, umpan
+  yang tersimpan tetap "Ikan utuh", jadi ikan berikutnya yang disimpan langsung terpasang di kail tanpa dipilih
+  pemain.
 - **Judul kartu "Si Gigi Batu" sekarang punya entri bahasa Indonesia** (namanya sendiri), seperti "Raja Muara".
 
 ## Cara dicek
@@ -81,12 +85,13 @@ jurnal masuk di potongan keempat.
   - `AFullMeterMeetsHimWithoutACatch`: dia naik, kartunya, catatan bertemu tanpa tangkapan, lalu badai kembali dalam
     tiga detik waktu game;
   - `AnEmptyMeterLetsHimGo`: dia lepas, Arlo diam, dan lemparan berikutnya ikan biasa;
-  - `AMissedBiteIsAnEscape`;
+  - `AMissedBiteIsAnEscape`: dia lepas, ikannya dimakan, dan ikan yang disimpan sesudahnya tidak otomatis jadi umpan;
   - `WormsBringAnOrdinaryFish`;
   - `AStormThatPassesBeforeTheBreathBringsAFish`;
   - `LeavingTheHeldBreathPutsTheStormBack`;
-  - `TheEyeFadesOverHimRisen` (gagal kalau aturan "dia naik di bawah mata" dihapus).
+  - `TheEyeFadesOverHimRisen` (gagal kalau aturan "dia naik di bawah mata" dihapus);
+  - `TheHookStaysOnTheSlackLine` (gagal kalau kail ikut memudar bersama ekor).
 - `EveryHookLineHasItsIndonesian` sekarang juga mengecek judul kartu.
-- Suite PlayMode lengkap: 236 dari 236 lulus (tanpa test capture sementara).
+- Suite PlayMode lengkap: 237 dari 237 lulus (tanpa test capture sementara).
 - Capture tiap adegan diambil dengan test capture sementara yang tidak di-commit, dalam bahasa Indonesia, lalu
   dicocokkan dengan `neon-fin`, `neon-breath`, `neon-rise-2`, `neon-gaze` / `neon-gaze-lid`, dan `neon-leave`.
