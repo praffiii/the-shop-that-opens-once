@@ -156,7 +156,7 @@
     lantern_out: 'A lantern going out, one low warm note', waves: 'Waves breaking on the rocks', chain: 'A chain and padlock coming off a door', tea: 'Tea poured into a clay cup', projector: 'An 8mm projector rattling', shutter: 'An 8mm camera cranked and clicking', thunder: 'Thunder rolling', drip: 'Water dripping into a tin bucket', vault: 'A vault door unbolted and swinging open', ledger: 'A ledger page turned', seal: 'A wax seal cracking', unfold: 'A letter unfolded', run: 'Running feet', start_whistle: 'A starting whistle', radio_static: 'Radio static', radio_hum: 'A radio humming, tuned in', musicbox: "Mother's music box playing", tear: 'Paper tearing', flutter: 'Paper scraps fluttering away', train: 'The old engine steaming down the line', cheer: 'The village cheering', stamp: 'A stamp thumped down',
     crank: 'A music box crank winding a notch', mbox_1: 'A music-box note', mbox_2: 'A music-box note', mbox_3: 'A music-box note', mbox_4: 'Two quick music-box notes', klangg: 'A spring twanging loose', stall: 'A music box running down', drawer: 'A hidden catch clicking, a drawer sliding out', rip: 'Paper ripping', crumple: 'Paper crumpling',
     radio_crackle: 'Radio static crackling', radio_howl: 'A radio howling', radio_tone: 'A clean tone on the radio', keroncong: 'Keroncong on an old radio', ink_spill: 'Ink spilling', wax_press: 'A wax seal pressed',
-    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
+    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', rumble: 'A deep rumble under the water', dive: 'Something huge diving with a heavy ring of water', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
   };
 
   const FX = {
@@ -656,6 +656,18 @@
       s._noise(t, { type: 'lowpass', f: 380, vol: 0.4, dur: 0.07, atk: 0.003 });
       s._noise(t + 0.02, { f: 1800, f2: 3200, q: 0.9, vol: 0.14, atk: 0.01, dur: 0.22 });
       [0.24, 0.42, 0.56].forEach((d, k) => s._noise(t + d, { type: 'lowpass', f: 520, vol: 0.22 - 0.05 * k, dur: 0.05, atk: 0.002 }));
+    },
+    // Raja Muara: the deep rumble of his bite, and the heavy ring of water as he dives or sinks back
+    rumble: (s, t) => {
+      s._noise(t, { type: 'lowpass', f: 260, f2: 90, vol: 0.6, atk: 0.04, dur: 1.4 });
+      s._noise(t + 0.02, { f: 900, f2: 300, q: 0.7, vol: 0.3, atk: 0.01, dur: 0.45 });
+      s._note(t, 55, { vol: 0.1, dec: 1.6, atk: 0.05, glide: 0.7 });
+    },
+    dive: (s, t) => {
+      s._noise(t, { type: 'lowpass', f: 700, f2: 240, vol: 0.5, atk: 0.01, dur: 0.35 });
+      s._noise(t + 0.05, { f: 1600, f2: 600, q: 0.8, vol: 0.22, atk: 0.03, dur: 0.6 });
+      s._note(t + 0.04, 92, { vol: 0.07, dec: 1.4, atk: 0.02, glide: 0.6 });
+      s._noise(t + 0.4, { type: 'lowpass', f: 300, f2: 120, vol: 0.3, atk: 0.2, dur: 1.2 });
     },
     book_open: (s, t) => {
       s._noise(t, { f: 1800, f2: 3600, q: 0.8, vol: 0.2, atk: 0.04, dur: 0.22 });
