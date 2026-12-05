@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Shop
@@ -20,12 +21,20 @@ namespace Shop
         static readonly Color32 StarWhite = Pix.Hex("#ffffff"), StarCross = Pix.Hex("#c2cdf5"), StarWarm = Pix.Hex("#fffbe6"), StarCool = Pix.Hex("#9aa6e0");
         static readonly Color32 MoonShade = Pix.Hex("#f6f0d8"), Crater = Pix.Hex("#e4dcc0");
         static readonly Color32[] Meteor = { Pix.Hex("#ffffff"), Pix.Hex("#e6ecff"), Pix.Hex("#c2cdf5"), Pix.Hex("#8a95dc"), Pix.Hex("#6a7fd6") };
+        // what does not move, painted once per light: keyed "{part}|{light id}|...", and a blend's dropped when the next comes
         static readonly Dictionary<string, Pixmap> cache = new();
+        static string blend;
 
         public static void Draw(Pixmap screen, FishLight L, float t)
         {
-            Copy(Cached("sky-" + L.Id, () => Gradient(L)), screen);
-            if (L.Stars) Night(screen, L, t);
+            if (L.Id.Contains('@') && L.Id != blend)
+            {
+                if (blend != null)
+                    foreach (var key in cache.Keys.Where(k => k.Contains("|" + blend + "|")).ToList()) cache.Remove(key);
+                blend = L.Id;
+            }
+            Copy(Cached($"sky|{L.Id}|", () => Gradient(L)), screen);
+            if (L.Stars > 0) Night(screen, L, t);
             if (L.Sun is { } sun)
             {
                 screen.Disc(sun.x, sun.y, L.SunRadius + 13, new Color32(255, 240, 210, 255), .08f);
@@ -33,33 +42,35 @@ namespace Shop
                 screen.Disc(sun.x, sun.y, L.SunRadius + 4, new Color32(255, 244, 220, 255), .18f);
                 for (var i = 0; i < 3; i++) screen.Disc(sun.x, sun.y, L.SunRadius - i * 3, L.SunRings[i]);
             }
-            if (L.Deck != null) Overcast(screen, L, t);
-            if (L.Cirrus)
+            if (L.Deck != null && L.DeckCover > 0) Overcast(screen, L, t);
+            if (L.Cirrus > 0)
                 for (var i = 0; i < 3; i++)
                 {
                     var x0 = (Pix.Hash(i + 20) * W + t * .8f) % (W + 60) - 50;
                     for (var s = 0; s < 46; s++)
-                        if (Pix.Hash(s * 1.3 + i) > .3f) screen.Mix(Pix.Round(x0 + s), Pix.Round(6 + i * 7 + Mathf.Sin(s * .14f + i) * 2.2f), L.Cloud[0], .45f);
+                        if (Pix.Hash(s * 1.3 + i) > .3f) screen.Mix(Pix.Round(x0 + s), Pix.Round(6 + i * 7 + Mathf.Sin(s * .14f + i) * 2.2f), L.Cloud[0], .45f * L.Cirrus);
                 }
-            foreach (var st in L.Streaks) // long thin streaks low over the sea, one across the setting sun
+            for (var k = 0; k < L.Streaks.Length; k++) // long thin streaks low over the sea, one across the setting sun
             {
-                var (y, len) = (st[0], st[2]);
+                var st = L.Streaks[k];
+                var (y, len, cover) = (st[0], st[2], L.StreakCover?[k] ?? 1);
                 var x0 = (st[1] + t * .5f) % (W + len) - len * .5f;
                 for (var s = 0; s < len; s++)
                 {
-                    screen.Put(Pix.Round(x0 + s), y, L.Cloud[0]);
-                    if (s > 3 && s < len - 4) screen.Put(Pix.Round(x0 + s), y + 1, L.Cloud[1]);
+                    if (Pix.Dither(s, 0) < cover) screen.Put(Pix.Round(x0 + s), y, L.Cloud[0]);
+                    if (s > 3 && s < len - 4 && Pix.Dither(s, 1) < cover) screen.Put(Pix.Round(x0 + s), y + 1, L.Cloud[1]);
                 }
             }
-            foreach (var cu in L.Cumulus)
+            for (var k = 0; k < L.Cumulus.Length; k++)
             {
+                var cu = L.Cumulus[k];
                 var (seed, w, h) = ((int)cu[0], (int)cu[1], (int)cu[2]);
                 var span = W + w + 40;
-                screen.Over(Cached($"cu-{L.Id}-{seed}", () => Cumulus(L, seed, w, h)), Mathf.RoundToInt((Pix.Hash(seed) * span + t * cu[4]) % span) - w - 20, (int)cu[3]);
+                screen.Over(Cached($"cu|{L.Id}|{seed}-{w}x{h}", () => Cumulus(L, seed, w, h)), Mathf.RoundToInt((Pix.Hash(seed) * span + t * cu[4]) % span) - w - 20, (int)cu[3], L.CumulusCover?[k] ?? 1);
             }
-            if (L.Curtains != null) Curtains(screen, L, t);
-            screen.Over(Cached("coast-" + L.Id, () => Coast(L)), 0, 0);
-            if (L.Beam) Lighthouse(screen, t);
+            if (L.Curtains != null && L.CurtainCover > 0) Curtains(screen, L, t);
+            screen.Over(Cached($"coast|{L.Id}|", () => Coast(L)), 0, 0);
+            if (L.Beam > 0) Lighthouse(screen, t, L.Beam);
         }
 
         /// <summary>The surf at the foot of the point, drawn over the sea.</summary>
@@ -99,7 +110,7 @@ namespace Shop
                 {
                     var j = Mathf.Sin(x * .043f + y * .21f) * 1.1f + Mathf.Sin(x * .127f + y * .07f) * .6f;
                     var c = bands[Mathf.Clamp(Mathf.FloorToInt((y + j) / bh), 0, n - 1)];
-                    if (L.Stars)
+                    if (L.Stars > 0)
                     {
                         var m = Mathf.Abs(x - (40 + y * 2.6f)) - 10 - Mathf.Sin(y * .3f + x * .05f) * 4;
                         if (m < 0 && Pix.Hash(x * .31 + y * 1.7) > .55f) c = Pix.Mix(c, milk, .28f);
@@ -161,8 +172,11 @@ namespace Shop
                 {
                     var u = x + t * (1.2f + k * .5f);
                     var e = Pix.Round(edge + Mathf.Sin(u * .045f + k) * 3 + Mathf.Sin(u * .13f + k * 2) * 1.5f + (Pix.Hash(Mathf.Floor(u / 3) + k * 50) > .7f ? 1 : 0));
-                    screen.Fill(x, 0, 1, e, col);
-                    screen.Put(x, e, lip);
+                    if (L.DeckCover >= 1) screen.Fill(x, 0, 1, e, col);
+                    else
+                        for (var y = 0; y < e; y++)
+                            if (Pix.Dither(x, y) < L.DeckCover) screen.Put(x, y, col);
+                    if (Pix.Dither(x, e) < L.DeckCover) screen.Put(x, e, lip);
                 }
             }
         }
@@ -189,7 +203,7 @@ namespace Shop
                         var fade = (1 - e * e) * Mathf.Min(1, (y - Top) / 6f) * (1 - f * .45f);
                         var sx = Pix.Round(x - (y - Top) * .35f); // streaks follow the slant
                         var line = Pix.Hash(sx * 1.37 + k * 9) > .55f && (y + Mathf.FloorToInt(t * 26) + Mathf.FloorToInt(Pix.Hash(sx * 2.1) * 9)) % 9 < 4;
-                        screen.Mix(x, y, line ? streak : veil, (line ? .3f : .2f) * fade);
+                        screen.Mix(x, y, line ? streak : veil, (line ? .3f : .2f) * fade * L.CurtainCover);
                     }
                 }
             }
@@ -325,7 +339,7 @@ namespace Shop
         }
 
         // The lamp's beam sweeps round, a wedge of light across the sky, flaring when it turns to us.
-        static void Lighthouse(Pixmap screen, float t)
+        static void Lighthouse(Pixmap screen, float t, float on)
         {
             var a = t * .9f;
             float s = Mathf.Sin(a), c = Mathf.Cos(a), len = 130 * Mathf.Abs(s);
@@ -339,9 +353,9 @@ namespace Shop
                     var hw = .8f + along * .07f;
                     var dy = Mathf.Abs(y - ly - along * .015f);
                     if (dy >= hw) continue;
-                    screen.Mix(x, y, Beam, (dy < hw * .45f ? .24f : .12f) * (1 - along / len * .7f));
+                    screen.Mix(x, y, Beam, (dy < hw * .45f ? .24f : .12f) * (1 - along / len * .7f) * on);
                 }
-            if (c <= .9f) return;
+            if (c <= .9f || on < .5f) return;
             var f = (c - .9f) / .1f;
             screen.Disc(lx, ly, 2 + Pix.Round(f * 3), new Color32(255, 246, 200, 255), .35f + f * .4f);
             screen.Fill(lx - 4 - Pix.Round(f * 4), ly, 9 + Pix.Round(f * 8), 1, Flare);

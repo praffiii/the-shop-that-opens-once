@@ -244,7 +244,7 @@ namespace Shop
 
             screen.Over(props);
             Boat(t);
-            if (light.Lamp) LampGlow();
+            if (light.Lamp > 0) LampGlow(light.Lamp);
             Dragonfly(t, dt);
             Bits(s, t, dt);
 
@@ -342,7 +342,7 @@ namespace Shop
                 props.Fill(x, y, 3, 2, c);
                 props.Put(x + 3, y, Ink);
             }
-            Lantern(light.Lamp);
+            Lantern(light.Lamp >= .5f);
 
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
@@ -441,13 +441,13 @@ namespace Shop
         }
 
         // The lamp's warm glow on the air round it, laid on the picture after the props so the sea does not mirror it.
-        void LampGlow()
+        void LampGlow(float lit)
         {
             const float r = 14, cx = LampX + .5f, cy = Feet - 19.5f;
             for (var y = (int)(cy - r); y <= cy + r; y++)
                 for (var x = (int)(cx - r); x <= cx + r; x++)
                 {
-                    var a = .55f * (1 - Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r);
+                    var a = .55f * lit * (1 - Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r);
                     if (a <= 0 || (uint)x >= W || (uint)y >= H) continue;
                     var p = screen.P[y * W + x];
                     screen.P[y * W + x] = new Color32((byte)Mathf.Min(255, p.r + Lamp.r * a), (byte)Mathf.Min(255, p.g + Lamp.g * a), (byte)Mathf.Min(255, p.b + Lamp.b * a), p.a);
@@ -611,7 +611,7 @@ namespace Shop
                     if (road != null)
                     {
                         var dx = Mathf.Abs(x - roadX + Pix.Round(s * 3));
-                        var w = 2.5f + k * 16 + (L.Stars ? 0 : 2);
+                        var w = 2.5f + k * 16 + (L.Stars > 0 ? 0 : 2);
                         if (dx < w)
                         {
                             var edge = dx / w;
@@ -622,13 +622,13 @@ namespace Shop
                         }
                     }
                     // the lantern's warm streak
-                    if (L.Lamp && y >= Water + 1)
+                    if (L.Lamp >= .5f && y >= Water + 1)
                     {
                         var dx = Mathf.Abs(x - LampX + Pix.Round(s * 4));
                         var w = 1 + k * 4;
                         if (dx < w && s > -.2f && ((y + Mathf.FloorToInt(t * 4)) % 3 != 0 || s > .3f)) c = Color32.Lerp(c, Lamp, dx < w / 2 ? .75f : .4f);
                     }
-                    if (L.Stars && k < .5f && s > .35f && Pix.Hash(x * 1.7 + y * 3.3) > .992f) c = new Color32(255, 255, 230, 255); // a star caught on a wave
+                    if (L.Stars >= .5f && k < .5f && s > .35f && Pix.Hash(x * 1.7 + y * 3.3) > .992f) c = new Color32(255, 255, 230, 255); // a star caught on a wave
                     c.a = 255;
                     p[y * W + x] = c;
                 }

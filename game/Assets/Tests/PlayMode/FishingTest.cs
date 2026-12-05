@@ -274,7 +274,7 @@ namespace Shop.Tests
         // ---- the AFK film
         static readonly Rect Whole = new(0, 1, 1, -1); // the scene's uvRect with the film off: all of it, top row first
 
-        static RectTransform Node(Main main, string name) => main.Fishing.GetComponentsInChildren<RectTransform>(true).First(n => n.name == name);
+        internal static RectTransform Node(Main main, string name) => main.Fishing.GetComponentsInChildren<RectTransform>(true).First(n => n.name == name);
 
         static RawImage Picture(Main main) => main.Fishing.GetComponentsInChildren<RawImage>(true).First(r => r.name == "scene");
 
@@ -282,13 +282,13 @@ namespace Shop.Tests
 
         static bool Barred(RectTransform bar) => bar.gameObject.activeInHierarchy && bar.sizeDelta.y > 0;
 
-        static async Awaitable Frames(float seconds)
+        internal static async Awaitable Frames(float seconds)
         {
             for (var i = 0; i < Mathf.RoundToInt(seconds * 60); i++) await Awaitable.NextFrameAsync();
         }
 
         // Satria asleep on the jetty (sped up till then), then the game at its own pace, a frame a 60th of a second
-        static async Awaitable Doze(Main main)
+        internal static async Awaitable Doze(Main main)
         {
             await Open(main);
             await Until(() => main.Fishing.Dozing, "Satria dozing off");
