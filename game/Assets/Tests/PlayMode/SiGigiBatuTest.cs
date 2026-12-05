@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -46,6 +47,7 @@ namespace Shop.Tests
                 Lang.Missing.Clear();
                 var (title, line, footer) = SiGigiBatu.FitCard;
                 foreach (var words in new[] { title, line, footer, SiGigiBatu.Fitted, SiGigiBatu.HookedRod }) Lang.T(words);
+                foreach (var words in SiGigiBatu.Tale) Lang.T(words);
                 CollectionAssert.IsEmpty(Lang.Missing);
             }
             finally { Lang.Current = language; }
@@ -113,6 +115,92 @@ namespace Shop.Tests
             await FishingTest.Open(main);
             await FishingTest.Until(() => main.Fishing.Gift != null, "the fitting card");
             Assert.IsTrue(FishingTest.Node(main, "shade").GetComponent<UnityEngine.UI.Image>().enabled, "the wave has gone before the card holds the view still");
+        });
+
+        [Test]
+        public void TheTaleIsDueTheDayAfterTheFitting() => RajaMuaraTest.Saved(() =>
+        {
+            void Ready()
+            {
+                Catches.Raw = null;
+                Game.StartChapter(Game.PostGame, Phase.Dusk);
+                Catches.FitHook(Game.Day - 1);
+            }
+            void Breaks(string what, System.Action change, bool arlo = true, bool dozing = false)
+            {
+                Ready();
+                change();
+                Assert.IsFalse(SiGigiBatu.TaleDue(arlo, dozing), what);
+            }
+            Ready();
+            Assert.IsTrue(SiGigiBatu.TaleDue(true, false), "the day after the fitting, Arlo here, Satria awake");
+            Breaks("not without Arlo", () => { }, arlo: false);
+            Breaks("not while Satria dozes", () => { }, dozing: true);
+            Breaks("not on the fitting day", () => { Catches.Raw = null; Catches.FitHook(Game.Day); });
+            Breaks("not before the hook is fitted", () => Catches.Raw = null);
+            Breaks("only in the post-game", () => Game.StartChapter(7, Phase.Dusk));
+            Breaks("once", Catches.TellTale);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheTaleIsToldAfterTheFirstCast() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false; // the talk box waits for Space
+            var said = new List<string>();
+            main.Talk.Said += said.Add;
+            try
+            {
+                Hooked();
+                Catches.FitHook(Game.Day - 1);
+                await FishingTest.Open(main);
+                await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Telling && main.Talk.Open, "Arlo telling the tale");
+                Assert.IsNull(main.Fishing.Biting, "no fish comes while he talks");
+                await FishingTest.Press(Key.Escape);
+                Assert.IsTrue(main.Fishing.Open, "Esc waits for the tale's end");
+                await RajaMuaraTest.Through(main);
+                CollectionAssert.AreEqual(SiGigiBatu.Tale, said);
+                Assert.IsTrue(Catches.ToldGigi);
+                await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the wait after it");
+            }
+            finally { main.Talk.Said -= said.Add; }
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheTaleIsToldOnce() => FishingTest.Run(async main =>
+        {
+            Hooked();
+            Catches.FitHook(Game.Day - 1);
+            Catches.TellTale();
+            var telling = false;
+            await FishingTest.Open(main);
+            while (main.Fishing.State is not FishingView.Beat.Waiting)
+            {
+                telling |= main.Fishing.State == FishingView.Beat.Telling;
+                await Awaitable.NextFrameAsync();
+            }
+            Assert.IsFalse(telling, "told already");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheTaleFitsTheTalkBox() => FishingTest.Run(async main =>
+        {
+            var language = Lang.Current;
+            try
+            {
+                await main.Talk.Say("Arlo", "arlo", "Hm."); // Main.Auto: each Say returns after a frame
+                var twoLines = main.Talk.BoxRect.height; // the box's least height holds two lines
+                foreach (var lang in new[] { 0, 1 })
+                {
+                    Lang.Current = lang;
+                    foreach (var line in SiGigiBatu.Tale)
+                    {
+                        await main.Talk.Say("Arlo", "arlo", line);
+                        Assert.AreEqual(twoLines, main.Talk.BoxRect.height, $"{Lang.Names[lang]}: \"{Lang.T(line)}\" needs a third line");
+                    }
+                }
+                main.Talk.Close();
+            }
+            finally { Lang.Current = language; }
         });
     }
 }

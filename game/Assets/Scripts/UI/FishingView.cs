@@ -290,6 +290,7 @@ namespace Shop
             // a card or a talk box holds the view still
             if (!gaveHook && SiGigiBatu.FitDue) await FitHook();
             if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
+            if (SiGigiBatu.TaleDue(arlo, dozing)) await TellTale();
 
             Enter(Beat.Waiting);
             king = RajaMuara.Rises(arlo, dozing);
@@ -508,6 +509,16 @@ namespace Shop
                 }
             talk.Close();
             Catches.Tell(Game.Day);
+        }
+
+        // Arlo tells the tale of Si Gigi Batu, as he tells a memory: told only once its last line is said.
+        async Awaitable TellTale()
+        {
+            Enter(Beat.Telling);
+            var talk = Main.Instance.Talk;
+            foreach (var line in SiGigiBatu.Tale) await talk.Say("Arlo", "arlo", line);
+            talk.Close();
+            Catches.TellTale();
         }
 
         /// <summary>

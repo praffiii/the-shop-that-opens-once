@@ -45,6 +45,7 @@ namespace Shop
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
             public int Told, ToldDay, RodDay, EscapedDay, HookDay;
+            public bool ToldGigi;
             public Dictionary<string, Mythic> Mythics = new();
         }
 
@@ -109,6 +110,16 @@ namespace Shop
         {
             S.Told++;
             S.ToldDay = day;
+            Write();
+        }
+
+        /// <summary>Arlo has told the tale of Si Gigi Batu.</summary>
+        public static bool ToldGigi => S.ToldGigi;
+
+        /// <summary>Arlo has told the tale, to its last line.</summary>
+        public static void TellTale()
+        {
+            S.ToldGigi = true;
             Write();
         }
 
