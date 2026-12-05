@@ -116,5 +116,36 @@ namespace Shop.Tests
             Assert.AreEqual("merah", Catches.Rod);
             Assert.AreEqual("belanak", Catches.Kept);
         });
+
+        [Test]
+        public void FathersRodIsGivenAndChosen() => Fresh(() =>
+        {
+            CollectionAssert.AreEqual(new[] { "bambu", "kayu", "merah" }, Catches.Rods);
+            Catches.GiveRod(12);
+            Catches.Reload();
+            Assert.AreEqual(12, Catches.RodDay);
+            Assert.AreEqual("ayah", Catches.Rod);
+            CollectionAssert.AreEqual(new[] { "bambu", "kayu", "merah", "ayah" }, Catches.Rods);
+        });
+
+        [Test]
+        public void AnOldKeyHasNoMemoriesAndNoRod() => Fresh(() =>
+        {
+            Catches.Raw = "{\"Fish\":{},\"Rod\":\"ayah\"}"; // a key from before the memories, or a rod chosen it never got
+            Assert.AreEqual(0, Catches.Told);
+            Assert.AreEqual(0, Catches.ToldDay);
+            Assert.AreEqual(0, Catches.RodDay);
+            Assert.AreEqual("bambu", Catches.Rod);
+        });
+
+        [Test]
+        public void TellingCountsAndKeepsTheDay() => Fresh(() =>
+        {
+            Catches.Tell(10);
+            Catches.Tell(11);
+            Catches.Reload();
+            Assert.AreEqual(2, Catches.Told);
+            Assert.AreEqual(11, Catches.ToldDay);
+        });
     }
 }

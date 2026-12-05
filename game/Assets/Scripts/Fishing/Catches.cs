@@ -37,6 +37,7 @@ namespace Shop
             public string Kept;
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
+            public int Told, ToldDay, RodDay;
         }
 
         static readonly JsonSerializerSettings Json = new() { Converters = { new StringEnumConverter() }, Error = Unknown };
@@ -91,6 +92,35 @@ namespace Shop
             set { S.Float = value; Write(); }
         }
 
+        /// <summary>How many of Arlo's memories he has told (0 to <see cref="RajaMuara.MemoryCount"/>), and on which day the last.</summary>
+        public static int Told => S.Told;
+        public static int ToldDay => S.ToldDay;
+
+        /// <summary>Arlo has told the next memory today.</summary>
+        public static void Tell(int day)
+        {
+            S.Told++;
+            S.ToldDay = day;
+            Write();
+        }
+
+        /// <summary>The day Father's rod was given, or 0 while it is not Satria's.</summary>
+        public static int RodDay => S.RodDay;
+
+        /// <summary>Father's rod is Satria's from this day, and in his hand at once.</summary>
+        public static void GiveRod(int day)
+        {
+            S.RodDay = day;
+            S.Rod = FishData.FathersRod;
+            Write();
+        }
+
+        /// <summary>Whether Satria has this rod: every rod but Father's, which only once it is given.</summary>
+        public static bool Owns(string rod) => rod != FishData.FathersRod || S.RodDay > 0;
+
+        /// <summary>The rods in the tackle box, in order.</summary>
+        public static string[] Rods => FishData.Rods.Where(Owns).ToArray();
+
         /// <summary>Reads the key again.</summary>
         public static void Reload() => state = Read();
 
@@ -144,7 +174,8 @@ namespace Shop
                 if (!Enum.IsDefined(typeof(FishSize), r.BestSize)) r.BestSize = FishSize.Kecil;
             }
             if (!Enum.IsDefined(typeof(Bait), read.Bait)) read.Bait = Bait.Cacing;
-            if (!FishData.Rods.Contains(read.Rod)) read.Rod = FishData.Rods[0];
+            read.Told = Mathf.Clamp(read.Told, 0, RajaMuara.MemoryCount);
+            if (!FishData.Rods.Contains(read.Rod) || read.Rod == FishData.FathersRod && read.RodDay <= 0) read.Rod = FishData.Rods[0];
             if (!FishData.Floats.Contains(read.Float)) read.Float = FishData.Floats[0];
             return read;
         }

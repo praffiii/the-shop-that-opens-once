@@ -34,7 +34,9 @@ namespace Shop
         const Phase M = Phase.Morning, D = Phase.Midday, S = Phase.Dusk, N = Phase.Night;
         const Bait Cacing = Bait.Cacing, Udang = Bait.Udang, Roti = Bait.Roti, Nasi = Bait.Nasi, Lumut = Bait.Lumut;
 
-        public static readonly string[] Rods = { "bambu", "kayu", "merah" };
+        /// <summary>Father's old rod, the fourth: Arlo's fifth memory gives it (<see cref="Catches.GiveRod"/>).</summary>
+        public const string FathersRod = "ayah";
+        public static readonly string[] Rods = { "bambu", "kayu", "merah", FathersRod };
         public static readonly string[] Floats = { "merahputih", "bulu", "labu" };
 
         public static readonly IReadOnlyList<Species> All = new[]
