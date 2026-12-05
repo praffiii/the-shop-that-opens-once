@@ -15,6 +15,7 @@ namespace Shop
         static readonly Vector2 Size = new(330, 162);
         const float RowTop = 30, RowGap = 34, SlotX = 78, Slot = 26, Box = 22;
         const int Rods = 0, Baits = 1, Floats = 2;
+        static readonly Vector2 HookAt = new(16, 9); // the small hook's corner in Father's slot
         static readonly string[] RowNames = { "Rod", "Bait", "Float" };
         static readonly string[] BaitIds = Array.ConvertAll((Bait[])Enum.GetValues(typeof(Bait)), b => b.ToString().ToLowerInvariant());
         internal static readonly Dictionary<string, string> Names = new()
@@ -104,6 +105,9 @@ namespace Shop
             Refresh();
         }
 
+        // Father's rod, once it carries the brass hook
+        static bool Hooked(int r, string id) => r == Rods && id == FishData.FathersRod && Catches.HookDay > 0;
+
         static Sprite Icon(int r, string id) =>
             Art.Sprite(Art.Texture(r switch { Rods => "fish/tackle_rod_" + id, Baits => "fish/tackle_" + id, _ => "fish/float_" + id }));
 
@@ -120,11 +124,14 @@ namespace Shop
                     var slot = (RectTransform)Look.Panel(i == current ? "choice" : "slot", panel, new Rect(SlotX + i * Slot, RowTop + r * RowGap, Box, Box)).transform;
                     var art = Look.Picture("art", slot, Icon(r, choices[i]), r == Floats ? 2 : 1);
                     Look.Move(art.rectTransform, (new Vector2(Box, Box) - art.rectTransform.sizeDelta) / 2);
+                    if (Hooked(r, choices[i])) // Father's brass hook tied on, hanging off the rod's tip as mock A draws it
+                        Look.Move(Look.Picture("hook", slot, Art.Sprite(Art.Texture("fish/hook_small"))).rectTransform, HookAt);
                     slots[r].Add(slot);
                 }
                 labels[r].color = r == row ? Look.Ink : Look.Soft;
-                Look.Move(picked[r].rectTransform, new Vector2(SlotX + choices.Length * Slot + 6, RowTop + r * RowGap + 5)); // after the row's last slot
-                Look.SetText(picked[r], Names[choices[current]]);
+                var x = SlotX + choices.Length * Slot + 6; // after the row's last slot, as wide as the card leaves
+                Look.Place(picked[r].rectTransform, new Rect(x, RowTop + r * RowGap + 5, Size.x - 12 - x, 12));
+                Look.SetText(picked[r], Hooked(r, choices[current]) ? SiGigiBatu.HookedRod : Names[choices[current]]);
                 picked[r].color = labels[r].color;
             }
         }

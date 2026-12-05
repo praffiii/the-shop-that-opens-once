@@ -31,7 +31,8 @@ namespace Shop.Tests
             var language = Lang.Current;
             try
             {
-                Catches.GiveRod(Game.Day); // the longest row: four rods, and "Joran tua Ayah"
+                Catches.GiveRod(Game.Day); // the longest row: four rods, and Father's rod's name
+                Catches.FitHook(Game.Day); // at its longest: "Joran Ayah · kail kuningan"
                 Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
                 await Until(() => main.Tackle.Open, "the tackle box");
                 foreach (var lang in new[] { 0, 1 })
@@ -73,6 +74,27 @@ namespace Shop.Tests
                 .Where(r => r.name is "slot" or "choice" && Mathf.Abs(r.anchoredPosition.y - name.anchoredPosition.y) <= 6); // its own row; the next is 34 px away
             Assert.AreEqual(4, rodSlots.Count());
             Assert.GreaterOrEqual(name.anchoredPosition.x, rodSlots.Max(r => r.anchoredPosition.x + r.rect.width), "its name sits right of the fourth slot");
+            await Press(Key.Escape);
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FathersRodCarriesTheHookOnceFitted() => Run(async main =>
+        {
+            Image[] Hooks() => main.Tackle.GetComponentsInChildren<Image>().Where(i => i.name == "hook").ToArray();
+            Catches.GiveRod(Game.Day);
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
+            await Until(() => main.Tackle.Open, "the tackle box");
+            CollectionAssert.IsEmpty(Hooks(), "no hook before it is fitted");
+            await Press(Key.Escape);
+            await Until(() => !main.Tackle.Open && main.Place.Controls, "the jetty again");
+            Catches.FitHook(Game.Day);
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box again");
+            await Until(() => main.Tackle.Open, "the tackle box again");
+            await Awaitable.NextFrameAsync(); // the last opening's slots go at the end of the frame they are replaced in
+            var hooks = Hooks();
+            Assert.AreEqual(1, hooks.Length, "one hook, on Father's rod");
+            Assert.AreEqual("hook_small", hooks[0].sprite.texture.name);
+            Assert.IsTrue(main.Tackle.GetComponentsInChildren<Text>().Any(t => t.text == Lang.T(SiGigiBatu.HookedRod)), "named for its hook");
             await Press(Key.Escape);
         });
     }
