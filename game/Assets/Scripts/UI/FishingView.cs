@@ -14,11 +14,13 @@ namespace Shop
     /// into <see cref="Catches"/> at once; a new or ★ fish is held up with a tag, any other rises as a line, and then
     /// it goes back to the sea by itself (Space sooner, or K keeps one).
     /// Left alone for 30 s, Satria dozes and the rod lands commons by itself. Nothing here moves the story or costs
-    /// anything; Esc leaves while no fish is on the line. While open it takes the keys and reads them itself.
+    /// anything; Esc leaves while no fish is on the line. In the post-game, once a day, Arlo tells a memory of Daniel
+    /// as the float lands (<see cref="RajaMuara"/>). While open it takes the keys and reads them itself, but for a talk
+    /// box over it, which takes its own.
     /// </summary>
     public sealed class FishingView : MonoBehaviour
     {
-        public enum Beat { Ready, Casting, Flying, Waiting, Bite, Landing, Fighting, Card, Releasing, Stowing }
+        public enum Beat { Ready, Casting, Flying, Telling, Waiting, Bite, Landing, Fighting, Card, Releasing, Stowing }
 
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
@@ -152,8 +154,8 @@ namespace Shop
             return v;
         }
 
-        /// <summary>While open the view takes the keys; it reads them itself.</summary>
-        public bool Handle() => Open;
+        /// <summary>While open the view takes the keys and reads them itself; a talk box over it (Arlo's memories) takes its own.</summary>
+        public bool Handle() => Open && !Main.Instance.Talk.Open;
 
         /// <summary>
         /// Fishes till the player leaves (Esc while nothing is on the line), from the first throw: its reach (0-2, see
@@ -246,6 +248,7 @@ namespace Shop
             await Until(ThrowSeconds + FlySeconds);
             Sound.Play("plop");
             scene.Splash(shot.Land, 8, 1);
+            if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
 
             Enter(Beat.Waiting);
             Species fish = null;
@@ -364,6 +367,19 @@ namespace Shop
             Enter(Beat.Ready);
             Say(JettyMoment.Caught);
             return true;
+        }
+
+        // Arlo tells the day's memory of Daniel, a line at a time in the talk box, the float on the water and nothing
+        // coming to it. It counts as told only after its last line, so one cut short (the game quit) is told whole next time.
+        async Awaitable Tell()
+        {
+            Enter(Beat.Telling);
+            var talk = Main.Instance.Talk;
+            foreach (var line in RajaMuara.Memories[Catches.Told])
+                if (line != RajaMuara.Gift)
+                    await talk.Say("Arlo", "arlo", line);
+            talk.Close();
+            Catches.Tell(Game.Day);
         }
 
         // The fight on the catch bar, in the player's own time; the bar slides in, and out again once it is settled.
@@ -529,7 +545,7 @@ namespace Shop
             s.Clear();
             (s.Tau, s.Below) = (tau, Below);
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
-            if (arlo) s.Arlo = State is Beat.Card ? "cheer" : "fish";
+            if (arlo) s.Arlo = State switch { Beat.Card => "cheer", Beat.Telling => "talk", _ => "fish" };
             var q = Mathf.Floor(Time.time * 8) / 8;
             switch (State)
             {
@@ -553,6 +569,9 @@ namespace Shop
                 case Beat.Flying:
                     s.Rod = -.45f;
                     s.Flight = Mathf.Min(1, (tau - ThrowSeconds) / FlySeconds);
+                    break;
+                case Beat.Telling: // sat down to the wait, listening, the float still on the water
+                    (s.Courier, s.Rod, s.Dip) = ("sit", -.55f, 0);
                     break;
                 case Beat.Waiting:
                     s.Courier = tau < SitSeconds ? "idle" : dozing ? "doze" : "sit";

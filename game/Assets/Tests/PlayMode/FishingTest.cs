@@ -596,8 +596,12 @@ namespace Shop.Tests
             Assert.AreEqual((Color32)Art.Color("#262f66"), FishLight.All["night"].Under.Deep[4]);
         }
 
-        /// <summary>At dusk (or another phase) on the coast in the post-game, with an empty journal, seeded dice and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
-        internal static IEnumerator Run(Func<Main, Awaitable> test, Phase phase = Phase.Dusk)
+        /// <summary>
+        /// At dusk (or another phase) on the coast in the post-game, with an empty journal, seeded dice and a keyboard to
+        /// press; everything put back after (also the tackle box's tests). Unless <paramref name="memory"/>, today's memory
+        /// of Arlo's is already told, so a cast goes straight to the wait.
+        /// </summary>
+        internal static IEnumerator Run(Func<Main, Awaitable> test, Phase phase = Phase.Dusk, bool memory = false)
         {
             var settings = InputSystem.settings;
             var (editor, background) = (settings.editorInputBehaviorInPlayMode, settings.backgroundBehavior);
@@ -613,6 +617,7 @@ namespace Shop.Tests
                 {
                     main.Story.Wrap();
                     Game.Phase = phase;
+                    if (!memory) Catches.Tell(Game.Day);
                     await main.Go("coast", "from_square");
                     main.Place.Controls = true; // as the player walks in
                     await test(main);
