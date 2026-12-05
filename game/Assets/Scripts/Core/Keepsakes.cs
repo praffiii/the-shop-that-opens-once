@@ -11,11 +11,14 @@ namespace Shop
     /// </summary>
     public static class Keepsakes
     {
-        /// <summary>One side: the art variant, what the courier sees, and what goes into the notes ("" for nothing).</summary>
+        /// <summary>
+        /// One side: the art variant, what the courier sees, what goes into the notes ("" for nothing), and the photo card
+        /// it opens when looked at closer (I), or null.
+        /// </summary>
         public readonly struct Side
         {
-            public readonly string Variant, Seen, Note;
-            public Side(string variant, string seen, string note = "") => (Variant, Seen, Note) = (variant, seen, note);
+            public readonly string Variant, Seen, Note, Card;
+            public Side(string variant, string seen, string note = "", string card = null) => (Variant, Seen, Note, Card) = (variant, seen, note, card);
         }
 
         public sealed class Keepsake
@@ -250,6 +253,17 @@ namespace Shop
                 {
                     new Side("handle", "A new stamp for the post office, its turned handle still bright with varnish."),
                     new Side("face", "Its mark, in blue ink: BELLWOOD POST 1972. The post office is open again."),
+                },
+            },
+            // the post-game's: Father's brass hook, given back by Raja Muara; its shank opens a photo of Daniel and Arlo
+            [RajaMuara.Hook] = new Keepsake
+            {
+                Name = "Father's brass hook",
+                Sides = new[]
+                {
+                    new Side("front", "Father's brass hook. Worn smooth by twenty years of salt."),
+                    new Side("shank", "A D, scratched in with a net needle.", card: RajaMuara.PhotoCard),
+                    new Side("point", "The barb is filed down. It never needed to hold."),
                 },
             },
         };

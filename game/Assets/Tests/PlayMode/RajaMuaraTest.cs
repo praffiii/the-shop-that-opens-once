@@ -326,10 +326,45 @@ namespace Shop.Tests
             Assert.AreEqual("Father's brass hook", main.Fishing.Gift);
             Assert.AreEqual(Game.Day, Catches.Met(RajaMuara.Id)?.MetDay, "met tonight");
             Assert.IsNull(Catches.Get(RajaMuara.Id), "never a catch");
+            CollectionAssert.Contains(Game.Bag, RajaMuara.Hook, "the hook in the bag");
             await FishingTest.Press(Key.Space);
             await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
             Assert.IsFalse(Sound.Hush, "the music back after the card");
         });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheHookIsPutBackWhenThePostGameBegins() => FishingTest.Run(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, Game.Day);
+            Game.NewGame();
+            CollectionAssert.DoesNotContain(Game.Bag, RajaMuara.Hook, "a new game empties the bag");
+            await main.Begin(Game.PostGame);
+            Assert.AreEqual(1, Game.Bag.Count(i => i == RajaMuara.Hook), "back in the bag");
+            await main.Begin(Game.PostGame);
+            Assert.AreEqual(1, Game.Bag.Count(i => i == RajaMuara.Hook), "and only once");
+        });
+
+        [Test]
+        public void TheHooksSidesAreDrawnAndSaid()
+        {
+            var hook = Keepsakes.All[RajaMuara.Hook];
+            CollectionAssert.AreEqual(new[] { "front", "shank", "point" }, hook.Sides.Select(s => s.Variant));
+            CollectionAssert.AreEqual(new[] { null, RajaMuara.PhotoCard, null }, hook.Sides.Select(s => s.Card));
+            foreach (var s in hook.Sides) Assert.IsTrue(Art.Has($"items/hook_lg_{s.Variant}"), s.Variant);
+            Assert.IsTrue(Art.Has("items/hook_sm_front"));
+            var language = Lang.Current;
+            try
+            {
+                Lang.Current = 1;
+                Lang.Missing.Clear();
+                Lang.T(hook.Name);
+                foreach (var s in hook.Sides) Lang.T(s.Seen);
+                Lang.T(RajaMuara.Caption);
+                Lang.T("I to look closer");
+                CollectionAssert.IsEmpty(Lang.Missing);
+            }
+            finally { Lang.Current = language; }
+        }
 
         [UnityTest, Timeout(180000)]
         public IEnumerator AnEmptyMeterLetsHimGoTillAnotherNight() => ClearNight(async main =>

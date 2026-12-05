@@ -18,6 +18,7 @@ namespace Shop
         public override async Awaitable Start()
         {
             KnowVillage();
+            RajaMuara.KeepHook(); // a new game empties the bag; the hook comes back with Bellwood
             await Go("satria_home", "bed");
             Tip("Bellwood is yours. Press J for your journal.");
         }

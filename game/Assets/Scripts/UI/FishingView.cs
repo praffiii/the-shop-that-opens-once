@@ -446,6 +446,7 @@ namespace Shop
                 }
             }
             Catches.Meet(RajaMuara.Id, Game.Day); // met, even if the game quits on the card
+            RajaMuara.KeepHook();
             var (title, words, footer) = RajaMuara.HookCard;
             await ShowGift("fish/hook", title, words, footer);
             (king, Sound.Hush) = (false, false);
