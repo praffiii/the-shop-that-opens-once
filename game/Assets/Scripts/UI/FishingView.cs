@@ -523,7 +523,9 @@ namespace Shop
         // missed or let go, he is gone till another storm. None of it is a catch, and the calm holds till it is over.
         async Awaitable<bool> GigiEncounter()
         {
-            Catches.Keep(null); // eaten, however it ends
+            // eaten, however it ends; the hook back on worms, so a fish kept later is not on it without the player choosing
+            Catches.Keep(null);
+            Catches.Bait = Bait.Cacing;
             (breath, shot.Fish, rare, lost) = (false, null, false, false);
             Enter(Beat.Bite);
             ShowPanel("kaget", 1.4f);
