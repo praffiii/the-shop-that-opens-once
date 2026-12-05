@@ -266,6 +266,26 @@
     return { deck: dk.canvas(), img: img.canvas(), ax: W / 2 + 2, ay: len + TOP, dx: W / 2, dy: len, parts, glass, lantern: [glass[0][0] + 1, glass[0][1] + 2] };
   }
 
+  /* jettyBench(): a plain three-seat bench of the jetty's bleached boards, standing along its rail and facing the sea to
+     the east: the seat's two planks run north-south, the back board along its west edge, legs at the near (south) end.
+     Feet (ax, ay) are the seat's near end on the deck, where someone sitting on it has their feet. */
+  function jettyBench() {
+    const L = 24, H = 38, gy = H - 1, top = gy - 5 - L + 1, seat = gy - 5;
+    const out = inked(12, H, b => {
+      // the back board, its face toward the seat, a post down to the deck at its near end
+      fill(b, 0, top - 8, 3, L + 8, BW[2]); fill(b, 0, top - 8, 1, L + 8, BW[1]); fill(b, 0, top - 8, 3, 1, BW[0]);
+      fill(b, 0, top - 8 + 7, 3, 1, BW[3]); px(b, 1, top - 4, BW[4]); px(b, 1, seat - 6, BW[4]);
+      fill(b, 0, seat - 7, 3, 13, BW[3]); fill(b, 0, seat - 7, 1, 13, BW[2]);
+      // the seat: two planks, lit at the far end, a dark seam between them
+      fill(b, 3, top, 9, L, BW[1]); fill(b, 3, top, 9, 1, BW[0]); fill(b, 3, top, 1, L, BW[0]); fill(b, 7, top, 1, L, BW[3]);
+      px(b, 5, top + 4, BW[3]); px(b, 10, top + 11, BW[3]); px(b, 5, top + 18, BW[3]);
+      // its near edge and the legs under it
+      fill(b, 3, seat + 1, 9, 2, BW[2]); fill(b, 3, seat + 2, 9, 1, BW[3]);
+      for (const x of [3, 10]) { fill(b, x, seat + 3, 2, 3, BW[3]); px(b, x, seat + 3, BW[2]); }
+    });
+    return { img: out.canvas(), ax: 8, ay: H + 1, base: [-6, 6], foot: 3, shadow: [7, 2] };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -566,5 +586,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();

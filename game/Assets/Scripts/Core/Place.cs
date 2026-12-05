@@ -68,7 +68,10 @@ namespace Shop
                 if (Out(p)) place.Join(p);
             foreach (var h in def.Hotspots)
                 if (Here(h.Chapters))
+                {
                     place.hotspots.Add(new Hotspot { Id = h.Id, Label = h.Label, At = h.At, Area = h.Area, Spot = h.Spot, ExitTo = h.ExitTo, Step = h.Step, Text = h.Text });
+                    if (h.Blocks is { } blocks) place.Walk.Block(new Rect(h.At + blocks.position, blocks.size));
+                }
             return place;
         }
 
@@ -249,6 +252,8 @@ namespace Shop
             for (var i = 0; i < 7; i++) World.ShowItemIfAny($"shop_lantern_{i}_day", !gone);
             World.ShowItemIfAny("shop_gone", gone);
             World.ShowItemIfAny("post_board", gone && (Game.Chapter == Game.PostGame || Game.Has("board_up")));
+            // the post-game's bench on Arlo's jetty
+            World.ShowItemIfAny("jetty_bench", Game.Chapter == Game.PostGame);
         }
 
         /// <summary>Puts the courier at a spawn point, or else at an exported anchor of that name.</summary>

@@ -34,6 +34,16 @@ namespace Shop
                 solid[i] = !Walkable(Center(i));
         }
 
+        /// <summary>Keeps feet off an area (art px), for things that stand there only in some chapters.</summary>
+        public void Block(Rect area)
+        {
+            for (var y = Mathf.Max(0, Mathf.FloorToInt(area.yMin)); y < Mathf.Min(height, Mathf.CeilToInt(area.yMax)); y++)
+                for (var x = Mathf.Max(0, Mathf.FloorToInt(area.xMin)); x < Mathf.Min(width, Mathf.CeilToInt(area.xMax)); x++)
+                    mask[y * width + x] = false;
+            for (var i = 0; i < solid.Length; i++)
+                solid[i] = !Walkable(Center(i));
+        }
+
         public bool Walkable(Vector2 p)
         {
             int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y);

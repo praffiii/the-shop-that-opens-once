@@ -1133,6 +1133,8 @@ namespace Shop
                     new Hotspot { Id = "coffee_stall", At = V(720, 528), Label = "Coffee stall", Area = R(-36, -60, 72, 62), Spot = V(0, 16), Chapters = FromNightThree, Text = "The harbour coffee stall. A brass pot muttering on the brazier, and the smell of strong coffee and salt fish." },
                     new Hotspot { Id = "fish_spot", At = V(492, 742), Label = "Fish", Area = R(-12, -14, 22, 16), Spot = V(0, 8), Chapters = new[] { 1, 2, 3, 4, 5, 6, 7, Game.PostGame } },
                     new Hotspot { Id = "tackle", At = V(490, 682), Label = "Tackle box", Area = R(-8, -10, 16, 12), Spot = V(10, 4), Chapters = new[] { 1, 2, 3, 4, 5, 6, 7, Game.PostGame } },
+                    // the post-game's bench along the jetty's east rail, facing the sea: it rests Satria like his bed
+                    new Hotspot { Id = "bench", At = V(511, 686), Label = "Bench", Area = R(-7, -38, 14, 39), Spot = V(-12, 4), Blocks = R(-7, -24, 13, 24), Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef

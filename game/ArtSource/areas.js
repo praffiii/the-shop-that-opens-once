@@ -681,6 +681,8 @@
         [[130, 520], [880, 470], [560, 600]].forEach(([x, y], i) => at('beach_rock_' + i, V.boulder(i + 4), x, y)); at('nets', B.nets(), 590, 556, { walk: true }); at('driftwood', B.driftwood(), 300, 590, { walk: true });
         [[180, 560, 'scallop'], [350, 600, 'spiral'], [620, 592, 'clam'], [780, 600, 'scallop'], [110, 600, 'clam']].forEach(([x, y, k], i) => at('shell_' + i, B.shell(k), x, y, { walk: true }));
         [[140, 740], [760, 772], [300, 790]].forEach(([x, y], i) => at('sea_rock_' + i, V.rockStack(i + 1), x, y, { walk: true }));
+        // the post-game's bench on the jetty, along its east rail between the middle posts, facing the sea (Place.FollowStory)
+        at('jetty_bench', V.jettyBench(), 511, 686, { walk: true });
         at('boat_0', V.boat(1), 590, 740, { walk: true }); at('boat_1', V.boat(2), 380, 770, { walk: true }); at('rowboat', V.rowboat(), 430, 680, { walk: true });
       },
       // the salt works on the sand: two shallow pans, a rim of packed wet sand round beds raked into rows of salt
