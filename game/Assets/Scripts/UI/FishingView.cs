@@ -39,7 +39,7 @@ namespace Shop
         const float WaveFrame = 1 / 30f;
         /// <summary>The rod's angle at rest in his hand (radians, y down), on the jetty as here.</summary>
         public const float RestRod = -1.15f;
-        const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32;
+        const float BubbleWidth = 250, Margin = 8, TypeSpeed = 32, GiftBox = 30;
         const string Speaker = "<color=#2f6fae>Arlo:</color> ";
         internal static readonly Dictionary<FishSize, string> SizeWords = new() { [FishSize.Kecil] = "Small", [FishSize.Sedang] = "Medium", [FishSize.Besar] = "Large", [FishSize.Jumbo] = "Jumbo" };
         static readonly Dictionary<Morph, string> MorphWords = new() { [Morph.Albino] = "Albino", [Morph.Emas] = "Golden", [Morph.Bayang] = "Shadow" };
@@ -69,6 +69,8 @@ namespace Shop
         public FishLight Light => light;
         /// <summary>Seconds into the underwater sequence of a dozing cast (<see cref="Underwater"/>), or null on the surface.</summary>
         public float? Below { get; private set; }
+        /// <summary>The title of the card something given comes with (Father's rod), while it shows; else null.</summary>
+        public string Gift { get; private set; }
         /// <summary>The fish on its way to the bait or on the line (for tests).</summary>
         public string Biting => shot.Fish;
 
@@ -80,6 +82,13 @@ namespace Shop
         Text tagName, tagSize, stamp, rise, words;
         RectTransform tag, pin, hints, cast, leave, keep;
         Component[] catchParts;
+        // the card a gift comes with: its icon in a slot, its title, line and gold footer, how long it has shown, and where it rests
+        RectTransform gift, giftSlot;
+        CanvasGroup giftFade;
+        Image giftIcon;
+        Text giftTitle, giftLine, giftFooter;
+        float giftAge;
+        Vector2 giftAt;
         bool moment, isNew;
         Rect area;
         Vector2 laidOut;
@@ -147,6 +156,15 @@ namespace Shop
             v.spark = Look.Picture("spark", v.transform, Art.Sprite(Art.Texture("fish/spark2")), 2);
             v.catchParts = new Component[] { v.tag, v.pin, v.rise, v.book, v.spark };
             v.HideCatch();
+            v.gift = (RectTransform)Look.Panel("panel", v.transform).transform;
+            v.gift.name = "gift";
+            v.giftFade = v.gift.gameObject.AddComponent<CanvasGroup>();
+            v.giftSlot = (RectTransform)Look.Panel("slot", v.gift, new Rect(0, 0, GiftBox, GiftBox)).transform;
+            v.giftIcon = Look.Picture("art", v.giftSlot);
+            v.giftTitle = Look.Label("", v.gift, new Rect(0, 0, 1, 12)); // given a width, they wrap
+            v.giftLine = Look.Label("", v.gift, new Rect(0, 0, 1, 12));
+            v.giftFooter = Look.Label("", v.gift, new Rect(0, 0, 1, 12), Art.Color("#a8732f"));
+            v.gift.gameObject.SetActive(false);
             v.bubble = Look.Panel("panel", v.transform);
             v.words = Look.Label("", v.bubble.transform, new Rect(Margin, 4, BubbleWidth - 2 * Margin, 0));
             v.Talk = moment => JettyTalk.Line(Game.Chapter, Game.Phase, moment, v.lines++);
@@ -376,10 +394,68 @@ namespace Shop
             Enter(Beat.Telling);
             var talk = Main.Instance.Talk;
             foreach (var line in RajaMuara.Memories[Catches.Told])
-                if (line != RajaMuara.Gift)
-                    await talk.Say("Arlo", "arlo", line);
+                if (line != RajaMuara.Gift) await talk.Say("Arlo", "arlo", line);
+                else
+                {
+                    talk.Close();
+                    if (Catches.Owns(FishData.FathersRod)) continue; // given already, before a quit cut the memory short
+                    Catches.GiveRod(Game.Day); // his from here, even if the game quits on the card
+                    var (title, words, footer) = RajaMuara.RodCard;
+                    await ShowGift("fish/tackle_rod_" + FishData.FathersRod, title, words, footer);
+                }
             talk.Close();
             Catches.Tell(Game.Day);
+        }
+
+        /// <summary>
+        /// The card something given comes with, as the mock's: at the scene's top right, its icon in a slot beside its
+        /// title, a line and a gold footer (English, shown in the language now). It rises in and stays till Space or a click.
+        /// </summary>
+        async Awaitable ShowGift(string icon, string title, string line, string footer)
+        {
+            (Gift, giftAge) = (title, 0);
+            Look.SetSprite(giftIcon, Art.Sprite(Art.Texture(icon)), 2); // twice its size, as the journal by the catch
+            Look.Move(giftIcon.rectTransform, (new Vector2(GiftBox, GiftBox) - giftIcon.rectTransform.sizeDelta) / 2);
+            Look.SetText(giftTitle, title);
+            Look.SetText(giftLine, line);
+            Look.SetText(giftFooter, footer);
+            gift.gameObject.SetActive(true);
+            LayGift();
+            Sound.Play("chime");
+            for (var shown = 0f; ; shown += Time.deltaTime * Speed)
+            {
+                await Main.Frame(); // not Step: no wait's clock runs under the card
+                if (Main.Auto ? shown >= TagSeconds : Controls.Interact || Controls.Click) break;
+            }
+            gift.gameObject.SetActive(false);
+            Gift = null;
+        }
+
+        // The gift card laid out for the scene's size: 38% of its width, 3% in from its right and 5% down, as tall as its words.
+        void LayGift()
+        {
+            var w = Mathf.Round(area.width * .38f);
+            var textX = Margin + GiftBox + 6;
+            var y = 6f;
+            foreach (var t in new[] { giftTitle, giftLine, giftFooter })
+            {
+                Look.Place(t.rectTransform, new Rect(textX, y, w - textX - Margin, 12));
+                var h = Mathf.Ceil(t.preferredHeight);
+                Look.Resize(t.rectTransform, new Vector2(w - textX - Margin, h));
+                y += h + 2;
+            }
+            var height = Mathf.Max(GiftBox + 2 * Margin, y + 4);
+            Look.Move(giftSlot, new Vector2(Margin, Mathf.Round((height - GiftBox) / 2)));
+            giftAt = new Vector2(area.xMax - Mathf.Round(area.width * .03f) - w, area.y + Mathf.Round(area.height * .05f));
+            Look.Place(gift, new Rect(giftAt, new Vector2(w, height)));
+        }
+
+        // it fades in over 0.4 s, rising the last 4 px into place
+        void AnimateGift()
+        {
+            giftAge += Time.deltaTime;
+            giftFade.alpha = Mathf.Clamp01(giftAge / .4f);
+            Look.Move(gift, giftAt + new Vector2(0, Mathf.Round(4 * (1 - Ease(Mathf.Min(1, giftAge / .5f))))));
         }
 
         // The fight on the catch bar, in the player's own time; the bar slides in, and out again once it is settled.
@@ -503,6 +579,7 @@ namespace Shop
             layers.Show(film, caption, subText, shake * scale);
             if (waving == null) hints.gameObject.SetActive(film.Amount == 0); // no keys over the film
             if (State == Beat.Card) AnimateCatch();
+            if (Gift != null) AnimateGift();
             if (bubble.gameObject.activeSelf && typed < spoken.Length) Type();
         }
 
@@ -700,6 +777,7 @@ namespace Shop
             Look.Place(shade.rectTransform, new Rect(Vector2.zero, view));
             layers.Fit(area, scale);
             Look.Move(bubble.rectTransform, area.position + Vector2.one * Margin);
+            if (Gift != null) LayGift();
             Hints(keep.gameObject.activeSelf);
         }
 
