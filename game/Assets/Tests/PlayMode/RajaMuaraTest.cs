@@ -408,6 +408,11 @@ namespace Shop.Tests
             await FishingTest.Press(Key.Space);
             await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
             Assert.IsFalse(Sound.Hush, "the music back after the card");
+            await FishingTest.Press(Key.Space); // another cast tonight: the hook is fitted next time, not now
+            var fitted = false;
+            await FishingTest.Until(() => (fitted |= main.Fishing.Gift == SiGigiBatu.FitCard.Title) || main.Fishing.State == FishingView.Beat.Waiting, "the next wait");
+            Assert.IsFalse(fitted, "no fitting card the night he gives it back");
+            Assert.AreEqual(0, Catches.HookDay, "fitted next session, not tonight");
         });
 
         [UnityTest, Timeout(180000)]
