@@ -91,6 +91,33 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void CalmTakesTheRainAway()
+        {
+            var storm = FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Storm), 4);
+            Assert.Greater(FishingScene.Drops(storm, 0), 0);
+            Assert.AreEqual(0, FishingScene.Drops(storm, 1));
+            Assert.That(FishingScene.Drops(storm, .5f), Is.InRange(1, FishingScene.Drops(storm, 0) - 1));
+        }
+
+        [Test]
+        public void CalmStillsTheStormSea()
+        {
+            var (scene, shot, storm) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Storm), 4));
+            int Colours(float calm)
+            {
+                shot.Clear();
+                shot.Calm = calm;
+                scene.Draw(shot, storm, "ayah", "merahputih", 0);
+                var p = scene.Texture.GetPixels32(); // the scene is drawn top row first
+                var seen = new HashSet<Color32>();
+                for (var y = 136; y < FishingScene.H; y++) // the sea below the water line
+                    for (var x = 0; x < FishingScene.W; x++) seen.Add(p[y * FishingScene.W + x]);
+                return seen.Count;
+            }
+            Assert.Less(Colours(1), Colours(0) / 2, "glassy: the swell's lit faces, dark backs and foam gone");
+        }
+
+        [Test]
         public void EveryHookLineHasItsIndonesian()
         {
             var language = Lang.Current;
