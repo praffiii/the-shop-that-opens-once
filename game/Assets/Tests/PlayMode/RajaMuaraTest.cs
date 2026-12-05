@@ -35,6 +35,52 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void HeRisesOnlyWhenEveryConditionHolds() => Saved(() =>
+        {
+            var sky = Sky.Now;
+            try
+            {
+                void Ready()
+                {
+                    Catches.Raw = null;
+                    Game.StartChapter(Game.PostGame, Phase.Night);
+                    Catches.GiveRod(Game.Day - 1);
+                    Sky.Show(default, Vector2.zero);
+                }
+                void Breaks(string what, Action change, bool arlo = true, bool dozing = false)
+                {
+                    Ready();
+                    change();
+                    Assert.IsFalse(RajaMuara.Rises(arlo, dozing), what);
+                }
+                Ready();
+                Assert.IsTrue(RajaMuara.Rises(true, false), "every condition holds");
+                Breaks("only in the post-game", () => Game.StartChapter(7, Phase.Night));
+                Breaks("only at night", () => Game.Phase = Phase.Dusk);
+                Breaks("only on Father's rod", () => Catches.Rod = "bambu");
+                Breaks("not the day the rod is given", () => Catches.GiveRod(Game.Day));
+                Breaks("only under a clear sky", () => Sky.Show(new WeatherMix(1, 0, 0, 0), Vector2.zero));
+                Breaks("only with Arlo", () => { }, arlo: false);
+                Breaks("only with Satria awake", () => { }, dozing: true);
+                Breaks("only till he is met", () => Catches.Meet(RajaMuara.Id, Game.Day - 1));
+                Breaks("not again the night he got away", () => Catches.Escape(Game.Day));
+                Ready();
+                Catches.Escape(Game.Day - 1);
+                Assert.IsTrue(RajaMuara.Rises(true, false), "another clear night, he rises again");
+            }
+            finally { Sky.Show(sky, Vector2.zero); }
+        });
+
+        [Test]
+        public void AClearNightIsTheSkySeen()
+        {
+            Assert.IsTrue(RajaMuara.Clear(default));
+            Assert.IsFalse(RajaMuara.Clear(new WeatherMix(0, 0, 0, .2f)), "fog still on the water");
+            Assert.IsFalse(RajaMuara.Clear(new WeatherMix(.1f, 0, 0, 0)), "tomorrow's cloud rolling in");
+            Assert.IsFalse(RajaMuara.Clear(new WeatherMix(1, 1, 0, 0)), "rain");
+        }
+
+        [Test]
         public void EveryMemoryLineHasItsIndonesian()
         {
             var language = Lang.Current;
@@ -43,10 +89,13 @@ namespace Shop.Tests
                 Lang.Current = 1;
                 Lang.Missing.Clear();
                 foreach (var line in Lines) Lang.T(line);
-                var (title, line2, footer) = RajaMuara.RodCard;
-                Lang.T(title);
-                Lang.T(line2);
-                Lang.T(footer);
+                foreach (var (title, line2, footer) in new[] { RajaMuara.RodCard, RajaMuara.HookCard })
+                {
+                    Lang.T(title);
+                    Lang.T(line2);
+                    Lang.T(footer);
+                }
+                foreach (var line in new[] { RajaMuara.Hush, RajaMuara.Haul, RajaMuara.Gaze, RajaMuara.Kept, RajaMuara.Laugh }) Lang.T(line);
                 CollectionAssert.IsEmpty(Lang.Missing);
                 Assert.AreEqual(RajaMuara.MemoryCount, RajaMuara.Memories.Length);
                 Assert.AreEqual(1, RajaMuara.Memories.SelectMany(m => m).Count(l => l == RajaMuara.Gift), "one gift, in the fifth");

@@ -2,10 +2,13 @@ namespace Shop
 {
     /// <summary>
     /// Raja Muara's part of the post-game, as rules of the fishing journal (<see cref="Catches"/>) and the world: whether
-    /// Arlo tells a memory of Daniel now. He tells five, one a day, while Satria fishes awake beside him.
+    /// Arlo tells a memory of Daniel now (five, one a day, while Satria fishes awake beside him), and whether Raja Muara,
+    /// the old guardian of the estuary, is the next bite.
     /// </summary>
     public static class RajaMuara
     {
+        /// <summary>His id among the mythics met (<see cref="Catches.Met"/>).</summary>
+        public const string Id = "raja_muara";
         public const int MemoryCount = 5;
         /// <summary>Where in a memory Arlo hands something over and its card shows.</summary>
         public const string Gift = "*";
@@ -53,6 +56,28 @@ namespace Shop
         };
         /// <summary>The card Father's rod comes with, as the catch card shows a fish.</summary>
         public static readonly (string Title, string Line, string Footer) RodCard = ("Father's old rod", "Dark teak, brass rings, a D on its grip.", "Into Arlo's tackle box");
+
+        /// <summary>Arlo's subtitles through the encounter: the held breath, the pull, the gaze, the hook given back, and an escape.</summary>
+        public const string Hush = "Hush. The sea just went dead still. Both hands on the rod.",
+            Haul = "Don't let up! Brace your boots and pull with me!",
+            Gaze = "Easy now. Look at his eye. He knows whose son you are.",
+            Kept = "The D's still on the shank. Kept his word, that old fish.",
+            Laugh = "Ha! He beat your father too. He'll be back another clear night.";
+
+        /// <summary>The card Father's brass hook comes with.</summary>
+        public static readonly (string Title, string Line, string Footer) HookCard = ("Father's brass hook", "Worn smooth. A D scratched on its shank.", "Into the bag · a gold page in the journal");
+
+        /// <summary>
+        /// Raja Muara is the next bite: in the post-game, at night under a clear sky, on Father's rod (given before today),
+        /// with Arlo here and Satria awake, till he is met, and not again the night he got away.
+        /// </summary>
+        public static bool Rises(bool arloHere, bool dozing) =>
+            Game.Chapter == Game.PostGame && Game.Phase == Phase.Night && Clear(Sky.Now) && arloHere && !dozing
+            && Catches.Rod == FishData.FathersRod && Catches.RodDay != Game.Day
+            && Catches.Met(Id) == null && Catches.EscapedDay != Game.Day;
+
+        /// <summary>The sky the player sees has no cloud, rain or fog in it, not even tomorrow's rolling in.</summary>
+        public static bool Clear(WeatherMix sky) => sky.Overcast < .001f && sky.Rain < .001f && sky.Fog < .001f;
 
         /// <summary>Arlo tells the next memory: in the post-game, with him here and Satria awake, once a day, till all are told.</summary>
         public static bool MemoryDue(bool arloHere, bool dozing) =>

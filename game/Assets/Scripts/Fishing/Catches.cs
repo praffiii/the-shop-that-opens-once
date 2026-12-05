@@ -23,6 +23,13 @@ namespace Shop
         public bool OnlyAfk;
     }
 
+    /// <summary>A mythic met: the day it was, and how many times he has been seen again since.</summary>
+    public sealed class Mythic
+    {
+        public int MetDay;
+        public int SeenAgain;
+    }
+
     /// <summary>
     /// Every catch and the chosen tackle, in their own PlayerPrefs key apart from the story's save: written at once,
     /// kept across New Game, and empty, never broken, when the key cannot be read.
@@ -37,7 +44,8 @@ namespace Shop
             public string Kept;
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
-            public int Told, ToldDay, RodDay;
+            public int Told, ToldDay, RodDay, EscapedDay;
+            public Dictionary<string, Mythic> Mythics = new();
         }
 
         static readonly JsonSerializerSettings Json = new() { Converters = { new StringEnumConverter() }, Error = Unknown };
@@ -121,6 +129,25 @@ namespace Shop
         /// <summary>The rods in the tackle box, in order.</summary>
         public static string[] Rods => FishData.Rods.Where(Owns).ToArray();
 
+        /// <summary>A mythic as met (an id such as <see cref="RajaMuara.Id"/>), or null while he has not been.</summary>
+        public static Mythic Met(string id) => S.Mythics.TryGetValue(id, out var m) ? m : null;
+
+        /// <summary>A mythic is met today.</summary>
+        public static void Meet(string id, int day)
+        {
+            S.Mythics[id] = new Mythic { MetDay = day };
+            Write();
+        }
+
+        /// <summary>The night Raja Muara last got away (0 for never): he does not rise again that night.</summary>
+        public static int EscapedDay => S.EscapedDay;
+
+        public static void Escape(int day)
+        {
+            S.EscapedDay = day;
+            Write();
+        }
+
         /// <summary>Reads the key again.</summary>
         public static void Reload() => state = Read();
 
@@ -164,6 +191,8 @@ namespace Shop
         static State Known(State read)
         {
             read.Fish ??= new Dictionary<string, Record>();
+            read.Mythics ??= new Dictionary<string, Mythic>();
+            foreach (var id in read.Mythics.Where(m => m.Value == null).Select(m => m.Key).ToList()) read.Mythics.Remove(id);
             foreach (var id in read.Fish.Where(f => f.Value == null).Select(f => f.Key).ToList()) read.Fish.Remove(id);
             foreach (var r in read.Fish.Values)
             {
