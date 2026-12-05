@@ -133,9 +133,9 @@
            '.IwwwwwwwgI.', '.InnnnnnnnI.', '.InnnnnnnnI.', '..IIIIIIII..', '............', '............'],
     lumut: ['............', '............', '....II......', '...IlmI.II..', '..IlmmMIlmI.', '.IlmmmMmmMI.',
             '.ImmMmmmMmI.', 'IlmmmMmmmmMI', 'IMmmmmmMmmMI', '.IIIIIIIIII.', '............', '............'],
-    // the fish kept back, whole, for bait: silver like a mullet, head to the right
-    ikan: ['............', '............', '............', '.....IIII...', 'II..IFFFFI..', 'IFIIFFFFFFI.',
-           '.IFFffffIffI', '.IFwwwwwwwfI', 'IFIIwwwwwwI.', 'II..IIIIII..', '............', '............'],
+    // the fish kept back, whole, for bait: silver like a mullet, facing left
+    ikan: ['............', '............', '............', '...IIII.....', '..IFFFFI..II', '.IFFFFFFIIFI',
+           'IffIffffFFI.', 'IfwwwwwwwFI.', '.IwwwwwwIIFI', '..IIIIII..II', '............', '............'],
   };
   const BC = { I: INK, p: '#f29aa8', P: '#d8707f', o: '#f7a04a', O: '#d86f2e', b: '#f3d29a', c: '#b8743c',
                w: '#fffaf0', g: '#e6e0cf', n: '#2f4a3a', m: '#6fae4a', M: '#3f7a34', l: '#a6d96a', k: '#c0604a', K: '#8f3f35',
