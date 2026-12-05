@@ -573,7 +573,7 @@ namespace Shop.Tests
         }, phase);
 
         // Space through the memory: the first press finishes the typing, the next moves on
-        static async Awaitable Through(Main main)
+        internal static async Awaitable Through(Main main)
         {
             while (main.Fishing.State == FishingView.Beat.Telling && main.Fishing.Gift == null)
                 await FishingTest.Press(Key.Space);
@@ -583,7 +583,7 @@ namespace Shop.Tests
         static string[] Lines => RajaMuara.Memories.SelectMany(m => m).Where(l => l != RajaMuara.Gift).ToArray();
 
         // The story's save and the fishing journal kept, the journal emptied for the test, and both put back after.
-        static void Saved(Action test)
+        internal static void Saved(Action test)
         {
             var (game, catches) = (Game.Raw, Catches.Raw);
             try

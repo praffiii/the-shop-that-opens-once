@@ -44,7 +44,7 @@ namespace Shop
             public string Kept;
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
-            public int Told, ToldDay, RodDay, EscapedDay;
+            public int Told, ToldDay, RodDay, EscapedDay, HookDay;
             public Dictionary<string, Mythic> Mythics = new();
         }
 
@@ -120,6 +120,16 @@ namespace Shop
         {
             S.RodDay = day;
             S.Rod = FishData.FathersRod;
+            Write();
+        }
+
+        /// <summary>The day Father's brass hook was tied on his rod, or 0 while it is not.</summary>
+        public static int HookDay => S.HookDay;
+
+        /// <summary>Father's rod carries the brass hook from this day.</summary>
+        public static void FitHook(int day)
+        {
+            S.HookDay = day;
             Write();
         }
 
