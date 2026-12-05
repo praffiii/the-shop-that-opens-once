@@ -25,6 +25,12 @@ namespace Shop
             const int c = Size / 2;
             var a = key.Item2 / 20f;
             map.Line(c, c, c + Pix.Round(Mathf.Cos(a) * facing * FishingScene.RodLength), c + Pix.Round(Mathf.Sin(a) * FishingScene.RodLength), cane, node, 7);
+            if (colours is Newtonsoft.Json.Linq.JArray { Count: > 2 }) // a reel, as the fishing view hangs it: 4 px up the rod, under it
+            {
+                var at = Vector2Int.RoundToInt(new Vector2(c + Mathf.Cos(a) * facing * 4, c + Mathf.Sin(a) * 4 + 1));
+                map.Fill(at.x, at.y, 2, 2, Art.Color((string)colours[2]));
+                map.Put(at.x, at.y, node);
+            }
             var rows = new Color32[map.P.Length]; // the texture counts its rows up
             for (var y = 0; y < Size; y++) System.Array.Copy(map.P, y * Size, rows, (Size - 1 - y) * Size, Size);
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };

@@ -31,6 +31,7 @@ namespace Shop.Tests
             var language = Lang.Current;
             try
             {
+                Catches.GiveRod(Game.Day); // the longest row: four rods, and "Joran tua Ayah"
                 Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
                 await Until(() => main.Tackle.Open, "the tackle box");
                 foreach (var lang in new[] { 0, 1 })
@@ -51,6 +52,28 @@ namespace Shop.Tests
                 await Press(Key.Escape);
             }
             finally { Lang.Current = language; }
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FathersRodJoinsTheRodsRowOnceGiven() => Run(async main =>
+        {
+            int Slots() => main.Tackle.GetComponentsInChildren<RectTransform>().Count(r => r.name is "slot" or "choice");
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box");
+            await Until(() => main.Tackle.Open, "the tackle box");
+            Assert.AreEqual(3 + 5 + 3, Slots(), "no fourth rod before it is given");
+            await Press(Key.Escape);
+            await Until(() => !main.Tackle.Open && main.Place.Controls, "the jetty again");
+            Catches.GiveRod(Game.Day);
+            Assert.IsTrue(await main.Place.WalkAndUse("tackle"), "Could not reach the tackle box again");
+            await Until(() => main.Tackle.Open, "the tackle box again");
+            await Awaitable.NextFrameAsync(); // the last opening's slots go at the end of the frame they are replaced in
+            Assert.AreEqual(4 + 5 + 3, Slots());
+            var name = main.Tackle.GetComponentsInChildren<Text>().First(t => t.text == Lang.T("Father's old rod")).rectTransform;
+            var rodSlots = main.Tackle.GetComponentsInChildren<RectTransform>()
+                .Where(r => r.name is "slot" or "choice" && Mathf.Abs(r.anchoredPosition.y - name.anchoredPosition.y) <= 6); // its own row; the next is 34 px away
+            Assert.AreEqual(4, rodSlots.Count());
+            Assert.GreaterOrEqual(name.anchoredPosition.x, rodSlots.Max(r => r.anchoredPosition.x + r.rect.width), "its name sits right of the fourth slot");
+            await Press(Key.Escape);
         });
     }
 }
