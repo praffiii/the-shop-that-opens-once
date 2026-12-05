@@ -611,7 +611,7 @@ namespace Shop
                     if (road != null)
                     {
                         var dx = Mathf.Abs(x - roadX + Pix.Round(s * 3));
-                        var w = 2.5f + k * 16 + (L.Stars > 0 ? 0 : 2);
+                        var w = (2.5f + k * 16 + (L.Stars > 0 ? 0 : 2)) * (L.Sun == null ? .4f + .6f * FishLight.Lit(L.MoonPhase) : 1); // a thin moon's road is narrow
                         if (dx < w)
                         {
                             var edge = dx / w;
