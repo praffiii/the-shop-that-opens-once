@@ -147,6 +147,29 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheHookStaysOnTheSlackLine()
+        {
+            // at midday: the lamp's glow, which flickers on the clock, is out
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Midday, 0, WeatherMix.Of(Weather.Clear), 4));
+            Color32[] Drawn(float cover)
+            {
+                shot.Clear();
+                (shot.Gigi, shot.GigiCover, shot.Rod, shot.Sag) = (("tail", 0, Vector2Int.zero), cover, FishingView.RestRod, 14);
+                scene.Draw(shot, night, "ayah", "merahputih", 0);
+                return scene.Texture.GetPixels32();
+            }
+            var (shown, gone) = (Drawn(1), Drawn(0));
+            var art = Art.Json("fish/gigi_tail");
+            int x = (int)art["x"] + (int)art["hook"][0], y = (int)art["y"] + (int)art["hook"][1];
+            for (var dy = 1; dy <= 5; dy++) // Father's hook, just under the line's end
+                for (var dx = -3; dx <= 1; dx++)
+                {
+                    var i = (y + dy) * FishingScene.W + x + dx;
+                    Assert.AreEqual(shown[i], gone[i], $"the hook at ({x + dx}, {y + dy}) as the tail fades");
+                }
+        }
+
+        [Test]
         public void TheJettyStandsInFrontOfHim()
         {
             var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));

@@ -1256,6 +1256,11 @@ namespace Shop
             if (g.Layer == "fin") GigiLayer("shadow", 0, g.At, cover);
             var (art, x, y) = GigiLayer(g.Layer, g.Frame, g.At, cover);
             if (art[g.Layer == "rise" ? "corner" : "hook"] is { } end) mouth = new Vector2Int(x + (int)end[0], y + (int)end[1]);
+            if (g.Layer == "tail" && cover < 1 && art["hook"] is { } hook) // Father's hook stays on the slack line as the tail fades into the sea
+            {
+                int hx = (int)hook[0], hy = (int)hook[1], w = (int)art["w"], h = (int)art["h"];
+                Blit(screen, Art.Texture("fish/gigi_tail"), new RectInt(g.Frame * w + hx - 4, h - hy - 7, 7, 6), x + hx - 4, y + hy + 1);
+            }
         }
 
         (JObject art, int x, int y) GigiLayer(string layer, int frame, Vector2Int at, float cover)
