@@ -132,6 +132,21 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheEyeFadesOverHimRisen()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
+            Color32[] Drawn((string, int, Vector2Int) gigi, float cover)
+            {
+                shot.Clear();
+                (shot.Gigi, shot.GigiCover) = (gigi, cover);
+                scene.Draw(shot, night, "ayah", "merahputih", 0);
+                return scene.Texture.GetPixels32();
+            }
+            CollectionAssert.AreEqual(Drawn(("rise", 0, Vector2Int.zero), 1), Drawn(("eye", 0, Vector2Int.zero), 0),
+                "under the eye, before it shows, he is risen, the line in his jaw");
+        }
+
+        [Test]
         public void TheJettyStandsInFrontOfHim()
         {
             var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
@@ -340,5 +355,136 @@ namespace Shop.Tests
             }
             finally { Lang.Current = language; }
         });
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AStormAtHighTideBringsTheFinThenTheHeldBreath() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Line == SiGigiBatu.Fin, "the torn fin");
+            Assert.IsTrue(main.Fishing.Gigi, "the fin is him");
+            Assert.IsFalse(main.Fishing.Breath, "the breath comes after the fin");
+            await FishingTest.Until(() => main.Fishing.Breath, "the held breath");
+            await FishingTest.Until(() => main.Fishing.Calm >= 1, "the calm");
+            Assert.IsTrue(Sound.Hush, "the music hushed");
+            Assert.IsTrue(Sound.Still, "the storm's sound stilled");
+            Assert.IsTrue(Lightning.Held, "no lightning");
+            Assert.AreEqual(SiGigiBatu.Breath, main.Fishing.Line, "Arlo whispers");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            Assert.IsTrue(main.Fishing.Gigi, "the bite is him");
+            Assert.IsNull(Catches.Kept, "the fish on the hook eaten");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.Bar != null, "the bar");
+            Assert.AreEqual(ReelKind.Deep, main.Fishing.Bar.Kind);
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AFullMeterMeetsHimWithoutACatch() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            Assert.AreEqual(FishingView.Beat.Rising, main.Fishing.State, "reeled in, he rises");
+            await FishingTest.Until(() => main.Fishing.Gift != null, "the met card");
+            Assert.AreEqual("Si Gigi Batu", main.Fishing.Gift);
+            Assert.AreEqual(Game.Day, Catches.Met(SiGigiBatu.Id)?.MetDay, "met tonight");
+            Assert.IsNull(Catches.Get(SiGigiBatu.Id), "never a catch");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            var end = Time.time + 3; // the game's own seconds: the fishing tests run it fast
+            await FishingTest.Until(() => main.Fishing.Calm <= 0, "the calm gone");
+            Assert.Less(Time.time, end, "the storm back within 3 s");
+            Assert.IsFalse(Sound.Hush || Sound.Still || Lightning.Held, "the storm's sound, its lightning and the music back");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AnEmptyMeterLetsHimGo() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await RajaMuaraTest.Unreel(main);
+            Assert.AreEqual(FishingView.Beat.Diving, main.Fishing.State, "the meter empty, he gets away");
+            Assert.AreEqual(Game.Day, Catches.EscapedDay);
+            Assert.AreNotEqual(RajaMuara.Laugh, main.Fishing.Line, "nobody laughs");
+            Assert.AreEqual(SiGigiBatu.Breath, main.Fishing.Line, "Arlo says nothing more");
+            Assert.IsNull(Catches.Kept, "the fish gone with him");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            await FishingTest.Until(() => main.Fishing.Calm <= 0, "the calm gone");
+            await FishingTest.Press(Key.Space);
+            var gigi = false;
+            await FishingTest.Until(() => (gigi |= main.Fishing.Gigi) || main.Fishing.State == FishingView.Beat.Bite, "the next bite");
+            Assert.IsFalse(gigi, "not again today: an ordinary fish");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AMissedBiteIsAnEscape() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Diving, "him gone");
+            Assert.AreEqual(Game.Day, Catches.EscapedDay);
+            Assert.IsNull(Catches.Kept);
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator WormsBringAnOrdinaryFish() => StormAtHighTide(async main =>
+        {
+            Catches.Bait = Bait.Cacing;
+            var (gigi, fin) = (false, false);
+            await FishingTest.Open(main);
+            while (main.Fishing.State != FishingView.Beat.Bite)
+            {
+                (gigi, fin) = (gigi | main.Fishing.Gigi, fin | main.Fishing.Line == SiGigiBatu.Fin);
+                await Awaitable.NextFrameAsync();
+            }
+            Assert.IsFalse(gigi || main.Fishing.Gigi, "worms won't do for him");
+            Assert.IsFalse(fin, "no fin");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AStormThatPassesBeforeTheBreathBringsAFish() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Line == SiGigiBatu.Fin, "the torn fin");
+            while (Almanac.WeatherOn(Game.Seed, Game.Day) != Weather.Clear) Game.Seed++;
+            var breath = false;
+            await FishingTest.Until(() => (breath |= main.Fishing.Breath) || main.Fishing.State == FishingView.Beat.Bite, "a bite");
+            Assert.IsFalse(breath, "the storm passed: no held breath");
+            Assert.IsFalse(main.Fishing.Gigi, "an ordinary fish");
+            Assert.AreEqual("belanak", Catches.Kept, "the bait not eaten by him");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator LeavingTheHeldBreathPutsTheStormBack() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Breath, "the held breath");
+            await FishingTest.Press(Key.Escape);
+            await FishingTest.Until(() => !main.Fishing.Open, "the view closed");
+            Assert.AreEqual(0, main.Fishing.Calm);
+            Assert.IsFalse(Sound.Hush || Sound.Still || Lightning.Held, "the storm back at once");
+            Assert.AreEqual("belanak", Catches.Kept);
+            Assert.AreEqual(0, Catches.EscapedDay, "the day is not spent");
+        });
+
+        // A storm night at high tide in the post-game: the first seed whose day storms, Father's rod with the hook fitted
+        // yesterday, the tale told and a whole fish on the hook, at the game's own pace so the waits are seen and nobody dozes.
+        static IEnumerator StormAtHighTide(System.Func<Main, Awaitable> test, Phase phase = Phase.Night) => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            while (!Almanac.HighTide(Game.Day)) Game.Day++;
+            Catches.Tell(Game.Day); // the new day's memory told, so the cast goes straight to the wait
+            Game.Seed = 1;
+            while (Almanac.WeatherOn(Game.Seed, Game.Day) != Weather.Storm) Game.Seed++;
+            Catches.GiveRod(Game.Day - 1);
+            Catches.FitHook(Game.Day - 1);
+            Catches.TellTale();
+            Catches.Keep("belanak");
+            Catches.Bait = Bait.Ikan;
+            await Awaitable.NextFrameAsync();
+            Assert.IsTrue(Sky.Stormy, "the day storms");
+            Assert.IsTrue(Almanac.HighTide(Game.Day), "high tide");
+            await test(main);
+        }, phase);
     }
 }

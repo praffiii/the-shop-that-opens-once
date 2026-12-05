@@ -554,7 +554,7 @@ namespace Shop.Tests
         });
 
         // Keeps the zone away from the fish till the meter runs out: up while the fish is low on the bar, down while it is high.
-        static async Awaitable Unreel(Main main)
+        internal static async Awaitable Unreel(Main main)
         {
             await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
             var held = false;
