@@ -38,6 +38,59 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void HeRisesOnlyWhenEveryConditionHolds() => RajaMuaraTest.Saved(() =>
+        {
+            var sky = Sky.Now;
+            try
+            {
+                void Ready()
+                {
+                    Catches.Raw = null;
+                    Game.StartChapter(Game.PostGame, Phase.Night);
+                    while (!Almanac.HighTide(Game.Day)) Game.Day++;
+                    Catches.GiveRod(Game.Day - 1);
+                    Catches.FitHook(Game.Day - 1);
+                    Catches.Keep("belanak");
+                    Catches.Bait = Bait.Ikan;
+                    Sky.Show(WeatherMix.Of(Weather.Storm), Vector2.zero);
+                }
+                void Breaks(string what, System.Action change, bool dozing = false)
+                {
+                    Ready();
+                    change();
+                    Assert.IsFalse(SiGigiBatu.Rises(dozing), what);
+                }
+                Ready();
+                Assert.IsTrue(SiGigiBatu.Rises(false), "every condition holds");
+                Ready();
+                Game.Phase = Phase.Dusk;
+                Assert.IsTrue(SiGigiBatu.Rises(false), "from dusk");
+                Breaks("only in the post-game", () => Game.StartChapter(7, Phase.Night));
+                Breaks("not in the morning", () => Game.Phase = Phase.Morning);
+                Breaks("not at midday", () => Game.Phase = Phase.Midday);
+                Breaks("only in a storm", () => Sky.Show(WeatherMix.Of(Weather.Drizzle), Vector2.zero));
+                Breaks("only at high tide", () => Game.Day++);
+                Breaks("only with the hook fitted", () =>
+                {
+                    Catches.Raw = null;
+                    Catches.GiveRod(Game.Day - 1);
+                    Catches.Keep("belanak");
+                    Catches.Bait = Bait.Ikan;
+                });
+                Breaks("only on Father's rod", () => Catches.Rod = "bambu");
+                Breaks("not on worms", () => Catches.Bait = Bait.Cacing);
+                Breaks("only while the whole fish is kept", () => Catches.Keep(null));
+                Breaks("only with Satria awake", () => { }, dozing: true);
+                Breaks("only till he is met", () => Catches.Meet(SiGigiBatu.Id, Game.Day - 1));
+                Breaks("not again the day he got away", () => Catches.Escape(Game.Day));
+                Ready();
+                Catches.Escape(Game.Day - 1);
+                Assert.IsTrue(SiGigiBatu.Rises(false), "another storm at high tide, he comes again");
+            }
+            finally { Sky.Show(sky, Vector2.zero); }
+        });
+
+        [Test]
         public void EveryHookLineHasItsIndonesian()
         {
             var language = Lang.Current;
@@ -48,6 +101,7 @@ namespace Shop.Tests
                 var (title, line, footer) = SiGigiBatu.FitCard;
                 foreach (var words in new[] { title, line, footer, SiGigiBatu.Fitted, SiGigiBatu.HookedRod }) Lang.T(words);
                 foreach (var words in SiGigiBatu.Tale) Lang.T(words);
+                foreach (var words in new[] { SiGigiBatu.Fin, SiGigiBatu.Breath, SiGigiBatu.Jaws, SiGigiBatu.Leaving, SiGigiBatu.MetCard.Line, SiGigiBatu.MetCard.Footer }) Lang.T(words);
                 CollectionAssert.IsEmpty(Lang.Missing);
             }
             finally { Lang.Current = language; }
