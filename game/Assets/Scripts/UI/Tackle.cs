@@ -86,18 +86,18 @@ namespace Shop
             return true;
         }
 
-        static string[] Choices(int r) => r switch { Rods => FishData.Rods, Baits => BaitIds, _ => FishData.Floats };
+        static string[] Choices(int r) => r switch { Rods => Catches.Rods, Baits => BaitIds, _ => FishData.Floats };
 
         static int Current(int r) => r switch
         {
-            Rods => Array.IndexOf(FishData.Rods, Catches.Rod),
+            Rods => Array.IndexOf(Catches.Rods, Catches.Rod),
             Baits => (int)Catches.Bait,
             _ => Array.IndexOf(FishData.Floats, Catches.Float),
         };
 
         void Choose(int r, int i)
         {
-            if (r == Rods) Catches.Rod = FishData.Rods[i];
+            if (r == Rods) Catches.Rod = Catches.Rods[i];
             else if (r == Baits) Catches.Bait = (Bait)i;
             else Catches.Float = FishData.Floats[i];
             Sound.Play("pop");
