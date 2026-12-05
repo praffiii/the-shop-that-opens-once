@@ -4,8 +4,8 @@ namespace Shop
 {
     /// <summary>
     /// Bellwood after the ending, entered from the title's "Back to Bellwood": no story, every way open, the day going on
-    /// by itself, and the bed resting the courier till whatever time they want, tomorrow's if it is gone today. Father's
-    /// radio gives tomorrow's forecast from the almanac, and it is always right.
+    /// by itself, and the bed, or the bench on Arlo's jetty, resting the courier till whatever time they want, tomorrow's
+    /// if it is gone today. Father's radio gives tomorrow's forecast from the almanac, and it is always right.
     /// </summary>
     public sealed class PostGame : Chapter
     {
@@ -31,13 +31,22 @@ namespace Shop
                 await Forecast();
                 return;
             }
-            if (id != "bed")
+            if (id is not ("bed" or "bench"))
             {
                 await Chat(id);
                 return;
             }
             var pick = await Choose("Morning", "Midday", "Dusk", "Night", "Not yet");
-            if (pick < Times.Length) await Rest(Times[pick]);
+            if (pick >= Times.Length) return;
+            if (id == "bench") Sit(Main.Place.Find("bench").Position);
+            await Rest(Times[pick]);
+        }
+
+        // Satria sits on the bench's near end, facing the sea, and wakes there.
+        void Sit(Vector2 bench)
+        {
+            var courier = Actor("courier");
+            (courier.Feet, courier.Seat, courier.Pose, courier.Facing) = (bench, 6, "sit", 1);
         }
 
         // The coast station crackles in, then reads tomorrow's weather, and the tide when it will be high.

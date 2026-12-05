@@ -27,6 +27,9 @@ namespace Shop
         public int[] Chapters;
         /// <summary>What the courier sees in it, when the chapter has nothing of its own to say about it.</summary>
         public string Text;
+        /// <summary>The ground it stands on, relative to <see cref="At"/>, that feet keep off in the chapters it is there
+        /// (a thing the walk mask, shared by every chapter, does not know); null for none.</summary>
+        public Rect? Blocks;
         /// <summary>The person it belongs to, whose feet it follows; null for a fixed hotspot.</summary>
         public Ant Owner;
 
