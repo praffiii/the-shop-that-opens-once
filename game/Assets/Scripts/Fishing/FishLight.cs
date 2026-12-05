@@ -36,6 +36,8 @@ namespace Shop
         public Color32 Hi, Lo;
         public Vector2Int? Sun, Moon;
         public int SunRadius, MoonRadius;
+        /// <summary>The moon's day, 0 new to 4 full and back to 7 (Almanac.Moon): its shape, halo and road follow its lit part.</summary>
+        public int MoonPhase = 4;
         public Color32[] SunRings;
         /// <summary>The night's lights, 0 off to 1 lit: they come up and go out over a turn.</summary>
         public float Stars, Lamp, Beam, Cirrus;
@@ -73,8 +75,37 @@ namespace Shop
         /// <summary>The light of a phase in a weather and a moon (0 new to 4 full), turning (0-1) toward the next phase.</summary>
         public static FishLight Now(Phase phase, float turning, WeatherMix weather, int moon)
         {
-            var here = Of(phase, weather);
-            return turning > 0 ? Blend(here, Of(Clock.Next(phase), weather), Mathf.SmoothStep(0, 1, turning)) : here;
+            var here = Moonlit(Of(phase, weather), moon);
+            return turning > 0 ? Blend(here, Moonlit(Of(Clock.Next(phase), weather), moon), Mathf.SmoothStep(0, 1, turning)) : here;
+        }
+
+        /// <summary>How much of the moon is lit on its day: 0 new, 1 full.</summary>
+        public static float Lit(int moon) => (1 - Mathf.Cos(moon / 8f * 2 * Mathf.PI)) / 2;
+
+        /// <summary>Whether a pixel of a moon of radius r, (dx, dy) from its middle, is lit on its day: waxing from the right.</summary>
+        public static bool Lit(int moon, int dx, int dy, int r)
+        {
+            if (moon % 8 == 0) return false;
+            if (moon == 4) return true;
+            var edge = Mathf.Cos(moon / 8f * 2 * Mathf.PI) * Mathf.Sqrt(Mathf.Max(0, r * r - dy * dy));
+            return moon < 4 ? dx > edge : dx < -edge;
+        }
+
+        // A light with a moon, under the moon of the day: at new moon no disc or road and a darker sky, which a thin moon
+        // darkens a little too (the mock's moon).
+        static FishLight Moonlit(FishLight light, int moon)
+        {
+            if (light.Moon == null || moon == 4) return light;
+            var m = (FishLight)light.MemberwiseClone();
+            var lit = Lit(moon);
+            (m.Id, m.MoonPhase) = ($"{light.Id}~{moon}", moon);
+            if (moon == 0) (m.Moon, m.MoonRadius, m.Road) = (null, 0, null);
+            if (lit < .5f)
+            {
+                var k = .9f + .2f * lit;
+                m.Sky = light.Sky.Select(c => new Color32((byte)(c.r * k), (byte)(c.g * k), (byte)(c.b * k), 255)).ToArray();
+            }
+            return m;
         }
 
         static FishLight Of(Phase phase, WeatherMix weather) =>
@@ -107,7 +138,7 @@ namespace Shop
                 Sky = Cs(a.Sky, b.Sky), Sea = Cs(a.Sea, b.Sea), Road = Cs(a.Road, b.Road), Cloud = Cs(a.Cloud, b.Cloud),
                 Hi = C(a.Hi, b.Hi), Lo = C(a.Lo, b.Lo),
                 Sun = sun, SunRadius = sunR, SunRings = Cs(a.SunRings, b.SunRings),
-                Moon = moon, MoonRadius = moonR,
+                Moon = moon, MoonRadius = moonR, MoonPhase = a.Moon != null ? a.MoonPhase : b.MoonPhase,
                 Stars = Lights(a.Stars, b.Stars), Lamp = Lights(a.Lamp, b.Lamp), Beam = Lights(a.Beam, b.Beam),
                 Cirrus = Mathf.Lerp(a.Cirrus, b.Cirrus, q),
                 Glow = near.Glow, Window = near.Window, Rain = near.Rain,

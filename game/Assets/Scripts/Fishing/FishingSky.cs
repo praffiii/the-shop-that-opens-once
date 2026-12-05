@@ -19,7 +19,7 @@ namespace Shop
 
         static readonly Color32 Foam = Pix.Hex("#f2feff"), Beam = Pix.Hex("#fff6c8"), Flare = Pix.Hex("#fffbe6");
         static readonly Color32 StarWhite = Pix.Hex("#ffffff"), StarCross = Pix.Hex("#c2cdf5"), StarWarm = Pix.Hex("#fffbe6"), StarCool = Pix.Hex("#9aa6e0");
-        static readonly Color32 MoonShade = Pix.Hex("#f6f0d8"), Crater = Pix.Hex("#e4dcc0");
+        static readonly Color32 MoonShade = Pix.Hex("#f6f0d8"), Crater = Pix.Hex("#e4dcc0"), MoonDark = Pix.Hex("#46508c");
         static readonly Color32[] Meteor = { Pix.Hex("#ffffff"), Pix.Hex("#e6ecff"), Pix.Hex("#c2cdf5"), Pix.Hex("#8a95dc"), Pix.Hex("#6a7fd6") };
         // what does not move, painted once per light: keyed "{part}|{light id}|...", and a blend's dropped when the next comes
         static readonly Dictionary<string, Pixmap> cache = new();
@@ -125,7 +125,8 @@ namespace Shop
         static void Night(Pixmap screen, FishLight L, float t)
         {
             var moon = L.Moon ?? new Vector2Int(-99, -99);
-            for (var i = 0; i < 110; i++)
+            var stars = 110 + Pix.Round(80 * (1 - FishLight.Lit(L.MoonPhase))); // more show the darker the moon
+            for (var i = 0; i < stars; i++)
             {
                 int x = (int)(Pix.Hash(i) * W), y = (int)(Pix.Hash(i + 50) * (Horizon - 8));
                 if (Mathf.Abs(x - moon.x) < 14 && Mathf.Abs(y - moon.y) < 14) continue;
@@ -152,13 +153,23 @@ namespace Shop
                 for (var j = 0; j < Meteor.Length; j++) screen.Put(Pix.Round(sx - 60 * k + j * 2.7f), Pix.Round(sy + 22 * k - j), Meteor[j]);
             }
             if (L.Moon is not { } m) return;
-            var r = L.MoonRadius;
-            screen.Disc(m.x, m.y, r + 10, new Color32(220, 228, 255, 255), .07f);
-            screen.Disc(m.x, m.y, r + 6, new Color32(220, 228, 255, 255), .10f);
-            screen.Disc(m.x, m.y, r + 3, new Color32(240, 244, 255, 255), .14f);
-            screen.Disc(m.x, m.y, r, StarWarm);
-            screen.Disc(m.x + 1, m.y + 1, r - 1, MoonShade);
-            foreach (var (dx, dy, s) in new[] { (-3, -2, 2), (2, 1, 2), (-1, 3, 1), (3, -3, 1), (-4, 2, 1) }) screen.Fill(m.x + dx, m.y + dy, s, s, Crater);
+            var (r, day) = (L.MoonRadius, L.MoonPhase);
+            var lit = FishLight.Lit(day);
+            screen.Disc(m.x, m.y, r + 10, new Color32(220, 228, 255, 255), .07f * lit);
+            screen.Disc(m.x, m.y, r + 6, new Color32(220, 228, 255, 255), .10f * lit);
+            screen.Disc(m.x, m.y, r + 3, new Color32(240, 244, 255, 255), .14f * lit);
+            // the day's shape: the lit part warm with its bright rim, the dark part a faint blue disc against the sky
+            for (var dy = -r; dy <= r; dy++)
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    if (dx * dx + dy * dy > r * r) continue;
+                    if (!FishLight.Lit(day, dx, dy, r)) screen.Mix(m.x + dx, m.y + dy, MoonDark, .55f);
+                    else screen.Put(m.x + dx, m.y + dy, (dx - 1) * (dx - 1) + (dy - 1) * (dy - 1) <= (r - 1) * (r - 1) ? MoonShade : StarWarm);
+                }
+            foreach (var (dx, dy, s) in new[] { (-3, -2, 2), (2, 1, 2), (-1, 3, 1), (3, -3, 1), (-4, 2, 1) })
+                for (var j = 0; j < s; j++)
+                    for (var i = 0; i < s; i++)
+                        if (FishLight.Lit(day, dx + i, dy + j, r)) screen.Put(m.x + dx + i, m.y + dy + j, Crater);
         }
 
         // The overcast: layers of grey deck, each with a soft lit lip, darker higher up.
