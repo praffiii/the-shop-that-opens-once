@@ -17,12 +17,14 @@ namespace Shop
         public static float Strength;
         /// <summary>The flashes and the thunder so far (tests count them).</summary>
         public static int Flashes, Rolls;
+        /// <summary>The flash's strength on screen this frame, 0-1 (the fishing view draws it into its own picture).</summary>
+        public static float Glare;
 
         Image sheet;
         float next = -1, age = 99, thunder = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => (Strength, Flashes, Rolls) = (0, 0, 0);
+        static void Reset() => (Strength, Flashes, Rolls, Glare) = (0, 0, 0, 0);
 
         public static Lightning Create(Transform parent)
         {
@@ -37,7 +39,7 @@ namespace Shop
             var main = Main.Instance;
             if (Strength < .5f || !main || !main.Place)
             {
-                (next, thunder, age) = (-1, -1, 99);
+                (next, thunder, age, Glare) = (-1, -1, 99, 0);
                 sheet.enabled = false;
                 return;
             }
@@ -57,6 +59,7 @@ namespace Shop
             // the flash falling off, a dark beat, then a smaller blink
             var a = age < Fade ? 1 - age / Fade : age is > Fade + .1f and < Fade + .25f ? .5f : 0;
             a = Mathf.Round(a * 4) / 4 * (main.Place.Def.Indoors ? Indoors : Outdoors);
+            Glare = a;
             sheet.enabled = a > 0;
             if (a <= 0) return;
             sheet.color = new Color(Flash.r, Flash.g, Flash.b, a);

@@ -132,7 +132,7 @@ namespace Shop
         readonly List<(Vector2Int at, float start, float r)> rings = new();
         readonly List<(Vector2Int at, float start, int n)> glows = new();
         readonly List<(float start, string fish, int y, int dir, float speed)> passing = new();
-        readonly (float x, float y, float v, float land)[] drops = new (float, float, float, float)[70];
+        readonly (float x, float y, float v, float land)[] drops = new (float, float, float, float)[140];
         readonly (float x, float vx, float next, int y)[] striders = new (float, float, float, int)[3];
         Vector2 fly = new(96, 100), flyTo = new(96, 100);
         float flyNext, clock, lastPull;
@@ -197,6 +197,7 @@ namespace Shop
             if (s.Below is { } below) DrawUnder(s, light, floatId, below, t);
             else Surface(s, light, rod, floatId, dt, t, q, fr);
             Bloom(light);
+            if (Lightning.Glare > 0) Flash(Lightning.Glare);
             Grade(film);
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
@@ -214,9 +215,10 @@ namespace Shop
             var (hand, tip, held) = Props(s, light, rod, t, q, fr);
             Sea(light, t);
             FishingSky.Surf(screen, light, t);
+            if (light.Fog > 0) Fog(light, t);
             Passing(light, t, fr);
             PostFeet(t);
-            if (light.Rain) Rain(dt);
+            if (light.Rain) Rain(dt, Drops(light), 2 + Pix.Round(light.Storm));
             Striders(light, dt);
             Marks(light);
 
@@ -563,13 +565,49 @@ namespace Shop
             return s / 4;
         }
 
+        /// <summary>How hard the swell runs in a light: calmer in a drizzle, higher and rougher in a storm.</summary>
+        public static float Swell(FishLight L) => L.Rain ? .6f + L.Storm : 1;
+
+        /// <summary>How many raindrops fall in a light: twice as many in a storm.</summary>
+        public static int Drops(FishLight L) => L.Rain ? Pix.Round(70 * (1 + L.Storm)) : 0;
+
+        /// <summary>The fog's veil in a light: pale, a little of the sky's horizon in it.</summary>
+        public static Color32 FogColour(FishLight L) => Pix.Mix(FogPale, L.Sky[^1], .35f);
+
+        static readonly Color32 FogPale = Hex("#e2e8f0");
+
+        // The fog's veil over the far sea and the horizon: whole at the horizon, thinning to a quarter up the sky and to
+        // nothing over the near water, in quarter steps, with thicker banks drifting through it.
+        void Fog(FishLight L, float t)
+        {
+            var veil = FogColour(L);
+            for (var y = 0; y < Horizon + 30; y++)
+            {
+                var at = y < Horizon ? Mathf.Lerp(1, .25f, (Horizon - y) / 40f) : 1 - (y - Horizon) / 30f;
+                for (var x = 0; x < W; x++)
+                {
+                    var bank = Mathf.Clamp01(Mathf.Sin(x * .045f + t * .25f + y * .3f) * Mathf.Sin(x * .017f - t * .12f + y * .11f) * 2);
+                    var a = Mathf.Round(Mathf.Clamp01(at + .25f * bank) * L.Fog * 4) / 4;
+                    if (a > 0) screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], veil, a);
+                }
+            }
+        }
+
+        // The lightning's flash on the picture (the screen's own flash is under the view).
+        static readonly Color32 FlashColour = new(235, 240, 255, 255);
+
+        void Flash(float glare)
+        {
+            for (var i = 0; i < screen.P.Length; i++) screen.P[i] = Pix.Mix(screen.P[i], FlashColour, glare);
+        }
+
         void Sea(FishLight L, float t)
         {
             System.Array.Copy(screen.P, skyRows, skyRows.Length);
             var p = screen.P;
             var road = L.Road;
             var roadX = L.Sun?.x ?? L.Moon?.x ?? -999;
-            var calm = L.Rain ? .6f : 1;
+            var calm = Swell(L);
             for (var y = Horizon; y < H; y++)
             {
                 int r = y - Horizon;
@@ -939,9 +977,9 @@ namespace Shop
         // each drop falls to its own spot on the water and leaves a ring there
         static float LandAt(float n) => Horizon + 6 + Mathf.Floor(Pix.Hash(n) * (H - Horizon - 8));
 
-        void Rain(float dt)
+        void Rain(float dt, int n, int streak)
         {
-            for (var i = 0; i < drops.Length; i++)
+            for (var i = 0; i < n; i++)
             {
                 var (x, y, v, land) = drops[i];
                 y += v * dt;
@@ -953,7 +991,7 @@ namespace Shop
                 }
                 drops[i] = (x, y, v, land);
                 screen.Put(Pix.Round(x), Pix.Round(y), Drop);
-                screen.Fill(Pix.Round(x + 1), Pix.Round(y - 2), 1, 2, DropStreak);
+                screen.Fill(Pix.Round(x + 1), Pix.Round(y - streak), 1, streak, DropStreak);
             }
         }
 

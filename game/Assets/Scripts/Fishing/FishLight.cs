@@ -42,6 +42,8 @@ namespace Shop
         /// <summary>The night's lights, 0 off to 1 lit: they come up and go out over a turn.</summary>
         public float Stars, Lamp, Beam, Cirrus;
         public bool Glow, Window, Rain;
+        /// <summary>The weather's storm and fog, 0-1: heavier rain on a rougher sea and the lightning; a veil over the horizon.</summary>
+        public float Storm, Fog;
         public Land Coast;
         public UnderLight Under;
         /// <summary>[seed, w, h, y, speed] per cumulus.</summary>
@@ -108,8 +110,33 @@ namespace Shop
             return m;
         }
 
-        static FishLight Of(Phase phase, WeatherMix weather) =>
-            All[weather.Rain >= .5f ? phase == Phase.Night ? "rain_night" : "rain" : phase.ToString().ToLowerInvariant()];
+        // A phase's light in a weather: clouded over by the overcast, then turned to the rain's light by the rain, with the
+        // storm's and the fog's strength for the scene to draw.
+        static FishLight Of(Phase phase, WeatherMix weather)
+        {
+            var (light, wet) = (All[phase.ToString().ToLowerInvariant()], All[phase == Phase.Night ? "rain_night" : "rain"]);
+            if (weather.Overcast > 0) light = Blend(light, Clouded(light, wet), weather.Overcast);
+            if (weather.Rain > 0) light = Blend(light, wet, weather.Rain);
+            if (weather.Storm <= 0 && weather.Fog <= 0) return light;
+            var w = (FishLight)light.MemberwiseClone();
+            (w.Storm, w.Fog) = (weather.Storm, weather.Fog);
+            return w;
+        }
+
+        // A cloudy day's light: halfway to the rain's, under the rain's cloud deck tinted to the light's own clouds, with no
+        // sun, moon, road or stars, and no rain. It keeps the light's own lamps and reads as it.
+        static FishLight Clouded(FishLight light, FishLight wet)
+        {
+            var c = Blend(light, wet, .5f);
+            (c.Id, c.Name) = ($"{light.Id}~cloud", light.Name);
+            (c.Sun, c.SunRadius, c.SunRings, c.Moon, c.MoonRadius, c.Road) = (null, 0, null, null, 0, null);
+            (c.Stars, c.Cirrus, c.Rain, c.Curtains) = (0, 0, false, null);
+            (c.Lamp, c.Beam, c.Glow, c.Window) = (light.Lamp, light.Beam, light.Glow, light.Window);
+            c.Deck = wet.Deck.Select(d => (d.Edge, Pix.Mix(d.Colour, light.Cloud[1], .35f))).ToArray();
+            c.DeckCover = 1;
+            c.Coast.Side = 0;
+            return c;
+        }
 
         /// <summary>
         /// The light a fraction f of the way from a to b: the palettes in sixteenths, the sun and moon along their paths (one
@@ -142,6 +169,7 @@ namespace Shop
                 Stars = Lights(a.Stars, b.Stars), Lamp = Lights(a.Lamp, b.Lamp), Beam = Lights(a.Beam, b.Beam),
                 Cirrus = Mathf.Lerp(a.Cirrus, b.Cirrus, q),
                 Glow = near.Glow, Window = near.Window, Rain = near.Rain,
+                Storm = Mathf.Lerp(a.Storm, b.Storm, f), Fog = Mathf.Lerp(a.Fog, b.Fog, f),
                 Coast = new Land
                 {
                     Rock = C(a.Coast.Rock, b.Coast.Rock), Dark = C(a.Coast.Dark, b.Coast.Dark), Top = C(a.Coast.Top, b.Coast.Top),

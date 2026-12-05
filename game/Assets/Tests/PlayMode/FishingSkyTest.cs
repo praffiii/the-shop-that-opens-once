@@ -9,7 +9,7 @@ namespace Shop.Tests
 {
     /// <summary>
     /// The fishing view's sky in the post-game: its light follows the clock, turning over a phase's last minute with the
-    /// sun setting into the sea, and the moon shows its day's shape.
+    /// sun setting into the sea; the moon shows its day's shape; and the weather shows on the sea.
     /// </summary>
     public sealed class FishingSkyTest
     {
@@ -95,6 +95,69 @@ namespace Shop.Tests
             Assert.Greater(Stars(dark), Stars(bright) + 40, "More stars show");
             Assert.IsNull(newMoon.Road, "No moon's road on the sea");
             Assert.IsNotNull(full.Road);
+        }
+
+        static readonly WeatherMix Cloudy = WeatherMix.Of(Weather.Cloudy), Drizzle = WeatherMix.Of(Weather.Drizzle), Storm = WeatherMix.Of(Weather.Storm);
+
+        // A frame of the fishing view in a light, the scene's clock a second in.
+        static Color32[] Frame(FishLight light)
+        {
+            var shot = new Shot();
+            shot.Clear();
+            var scene = new FishingScene();
+            scene.Draw(shot, light, "bambu", "merahputih", 1);
+            return scene.Texture.GetPixels32(); // the scene is drawn top row first
+        }
+
+        static float Row(Color32[] frame, int y, System.Func<Color32, float> of) => Enumerable.Range(0, FishingScene.W).Average(x => of(frame[y * FishingScene.W + x]));
+
+        [Test]
+        public void ACloudyDayHidesTheSun()
+        {
+            foreach (var phase in new[] { Phase.Morning, Phase.Dusk, Phase.Night })
+            {
+                var light = FishLight.Now(phase, 0, Cloudy, 4);
+                Assert.IsNull(light.Sun, $"No sun disc on a cloudy {phase}");
+                Assert.IsNull(light.Moon, $"nor moon");
+                Assert.IsNull(light.Road, $"nor road on the sea");
+                Assert.IsNotNull(light.Deck, $"The cloud deck over a cloudy {phase}");
+                Assert.AreEqual(1f, light.DeckCover);
+                Assert.IsFalse(light.Rain, "No rain from a cloudy sky");
+                Assert.AreEqual(phase.ToString().ToLowerInvariant(), light.Name);
+            }
+        }
+
+        [Test]
+        public void AStormRainsHarderOnARougherSea()
+        {
+            var (storm, drizzle, clear) = (FishLight.Now(Phase.Midday, 0, Storm, 4), FishLight.Now(Phase.Midday, 0, Drizzle, 4), FishLight.Now(Phase.Midday, 0, default, 4));
+            Assert.IsTrue(storm.Rain);
+            Assert.AreEqual(1f, storm.Storm);
+            Assert.AreEqual(0f, drizzle.Storm);
+            Assert.Greater(FishingScene.Swell(storm), FishingScene.Swell(drizzle), "A higher, rougher swell");
+            Assert.Greater(FishingScene.Drops(storm), FishingScene.Drops(drizzle), "Heavier rain");
+            Assert.AreEqual(0, FishingScene.Drops(clear));
+            float Bright(Color32[] f) => f.Average(c => Luma(c));
+            var dark = Bright(Frame(storm));
+            try
+            {
+                Lightning.Glare = .6f;
+                Assert.Greater(Bright(Frame(storm)), dark + 40, "The lightning's flash over the sea");
+            }
+            finally { Lightning.Glare = 0; }
+        }
+
+        [Test]
+        public void FogHidesTheHorizon()
+        {
+            var fog = FishLight.Now(Phase.Morning, 0, new WeatherMix(0, 0, 0, 1), 4);
+            Assert.AreEqual(1f, fog.Fog);
+            var veil = FishingScene.FogColour(fog);
+            float Off(Color32 c) => Mathf.Abs(c.r - veil.r) + Mathf.Abs(c.g - veil.g) + Mathf.Abs(c.b - veil.b);
+            var (foggy, clear) = (Frame(fog), Frame(FishLight.Now(Phase.Morning, 0, default, 4)));
+            Assert.Less(Row(foggy, FishingScene.Horizon, Off), 40, "The horizon lost in the veil");
+            Assert.Less(Row(foggy, FishingScene.Horizon, Off), Row(clear, FishingScene.Horizon, Off) - 40);
+            Assert.AreEqual(Row(clear, FishingScene.H - 4, Off), Row(foggy, FishingScene.H - 4, Off), 1, "The near sea clear of it");
         }
 
         [UnityTest, Timeout(120000)]
