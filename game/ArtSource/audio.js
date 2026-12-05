@@ -470,9 +470,12 @@
       s._note(t + 0.5, 1500, { vol: 0.04, dec: 0.05, atk: 0.001 });
       for (let k = 1; k < 12; k++) s._noise(t + 0.5 + k * 0.045, { f: 1400, q: 2.5, vol: 0.06, dur: 0.02, atk: 0.002 });
     },
-    // thunder over the hall: a crack far off, then the roll
+    // thunder over the storm: a crack, its rumble breaking up through the middle (where small speakers still play it,
+    // over the rain), then the low roll
     thunder: (s, t) => {
-      s._noise(t, { f: 900, f2: 400, q: 0.5, vol: 0.22, atk: 0.01, dur: 0.35 });
+      s._noise(t, { f: 1400, f2: 500, q: 0.6, vol: 0.65, atk: 0.008, dur: 0.5 });
+      s._noise(t + 0.08, { f: 650, f2: 260, q: 0.7, vol: 0.55, atk: 0.12, dur: 1.9 });
+      for (let k = 0; k < 5; k++) s._noise(t + 0.3 + k * 0.27, { f: 520 - k * 40, q: 1.2, vol: 0.3 - k * 0.04, atk: 0.04, dur: 0.35 });
       s._noise(t + 0.05, { type: 'lowpass', f: 220, f2: 90, vol: 0.55, atk: 0.15, dur: 2.8 });
       s._noise(t + 0.9, { type: 'lowpass', f: 160, f2: 80, vol: 0.4, atk: 0.4, dur: 2.6 });
       s._note(t + 0.1, 42, { vol: 0.09, dec: 2.2, atk: 0.2 });

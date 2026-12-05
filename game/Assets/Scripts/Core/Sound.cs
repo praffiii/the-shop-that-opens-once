@@ -17,6 +17,8 @@ namespace Shop
         const float IndoorAmbience = 0.35f;
         /// <summary>The music and wind while someone speaks: 3.5 dB down, under their voice.</summary>
         const float Duck = 0.67f;
+        /// <summary>The ambience under a thunder roll, 3 dB down for its first seconds, so the thunder rises over a storm.</summary>
+        const float ThunderDuck = 0.7f, ThunderRoll = 2.5f;
 
         public static Sound Instance { get; private set; }
 
@@ -27,6 +29,7 @@ namespace Shop
         readonly List<AudioSource> effects = new();
         AudioSource wind, voice;
         int front, ambFront, steps;
+        float rolling;
         string mood = "", amb = "";
 
         /// <summary>Set by Talk while a voice is speaking: the music and wind duck under it.</summary>
@@ -36,6 +39,8 @@ namespace Shop
         public static string Music => Instance ? Instance.mood : "";
         /// <summary>The ambience playing (amb_&lt;name&gt;), for tests.</summary>
         public static string Ambience => Instance ? Instance.amb : "";
+        /// <summary>The playing ambience's volume, for tests.</summary>
+        public static float AmbienceVolume => Instance ? Instance.ambience[Instance.ambFront].volume : 0f;
         bool indoorsNow;
         string bedNow;
 
@@ -149,6 +154,14 @@ namespace Shop
             player.Play();
         }
 
+        /// <summary>Thunder rolling: the ambience drops under it for the loudest of the roll.</summary>
+        public static void Thunder()
+        {
+            if (!Instance) return;
+            Play("thunder");
+            Instance.rolling = ThunderRoll;
+        }
+
         /// <summary>One blip of a voice (voice_&lt;id&gt;), at a pitch around 1. Each overlaps the last one's tail.</summary>
         public static void Blip(string id, float pitch)
         {
@@ -169,11 +182,12 @@ namespace Shop
         void Update()
         {
             var duck = Speaking ? Duck : 1f;
+            var roll = (rolling -= Time.unscaledDeltaTime) > 0f ? ThunderDuck : 1f;
             float music = Settings.Volume(Settings.Music), sounds = Settings.Volume(Settings.Sounds);
             for (var i = 0; i < beds.Length; i++)
             {
                 var s = beds[i];
-                s.volume = Mathf.MoveTowards(s.volume, target[i] * duck * (i < 2 ? music : sounds), Time.unscaledDeltaTime / Fade);
+                s.volume = Mathf.MoveTowards(s.volume, target[i] * duck * (i < 2 ? music : i > 2 ? sounds * roll : sounds), Time.unscaledDeltaTime / Fade);
                 if (i != 2 && target[i] == 0f && s.volume == 0f && s.isPlaying) s.Stop();
             }
         }

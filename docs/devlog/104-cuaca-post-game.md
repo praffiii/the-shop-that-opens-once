@@ -31,7 +31,9 @@ Desainnya ada di `docs/superpowers/specs/2026-12-04-living-postgame-design.md` d
     - cahaya lebih gelap tetapi tetap terbaca;
     - kilat setiap 8 sampai 20 detik, berupa kilasan pucat di seluruh layar seperti di mock, dengan guntur 0,3 sampai
       1,5 detik kemudian (`UI/Lightning.cs`);
-    - ambience baru `amb_storm`, berisi hujan deras dan embusan angin laut, disintesis di `audio.js`.
+    - ambience baru `amb_storm`, berisi hujan deras dan embusan angin laut, disintesis di `audio.js`;
+    - guntur yang terdengar di atas hujan: suara "kraak" dan gemuruhnya diperkuat di frekuensi tengah, dan ambience
+      turun 3 dB selama 2,5 detik pertama gemuruh.
   - Kabut: selubung pucat di seluruh tempat, lebih tipis di sekitar Satria, dengan gumpalan tebal yang hanyut
     pelan-pelan.
   - Lantai ruangan tetap memakai cahayanya sendiri di bawah atap, jadi badai dan kabut tidak masuk ke dalam rumah.
@@ -63,6 +65,11 @@ Desainnya ada di `docs/superpowers/specs/2026-12-04-living-postgame-design.md` d
   tebal (sekitar 0,75), dan hanya sedikit lebih tipis di dekat Satria.
 - **Hujan memudar, tidak muncul tiba-tiba.** Jumlah garis dan percikan mengikuti kekuatan hujan. Ambience berganti saat
   hujan melewati setengahnya.
+- **Guntur dibuat ulang untuk badai.** `thunder.ogg` lama hampir seluruhnya berada di bawah 200 Hz. Speaker laptop dan
+  HP hampir tidak memutar frekuensi itu, dan di frekuensi tengah "kraak"-nya lebih pelan dari suara badai. Sekarang
+  "kraak" dan gemuruhnya juga mengisi 200 Hz sampai 2 kHz. Kekerasannya dijaga: versi pertama 10 dB lebih keras dari
+  efek besar lain (pintu brankas, kereta), jadi diturunkan lagi sekitar 5 dB. Guntur hanya dipakai oleh kilat, jadi
+  chapter cerita tidak berubah.
 - **Ekspor suara hanya menyimpan file baru.** Ekspor ulang mengubah byte beberapa file `.ogg` lama tanpa perubahan
   suara, jadi file lama dikembalikan dan hanya `amb_storm.ogg` yang ditambahkan.
 
@@ -83,5 +90,11 @@ Desainnya ada di `docs/superpowers/specs/2026-12-04-living-postgame-design.md` d
   - `TheStoryKeepsItsOwnWeather` gagal kalau `Sky.Clear` dihapus dari `Main.Begin`. Badai lalu terbawa ke chapter
     cerita.
   - `NoLightningOnADrizzle` menjaga agar kilat hanya muncul saat badai.
+  - `TheStormDropsUnderItsThunder` gagal dulu (suara badai tetap 1,0 saat guntur), lalu lulus. Test ini juga gagal kalau
+    pengecilannya dimatikan (`ThunderDuck = 1`).
+- Suara diukur dengan ffmpeg, tidak didengar langsung. Dalam jendela 400 ms, guntur sekarang naik 10,8 dB di atas
+  suara badai (sebelumnya 5,2 dB). Tanpa frekuensi di bawah 200 Hz, seperti di speaker laptop, guntur naik 10,4 dB.
+  Di frekuensi 200 Hz sampai 1 kHz, guntur 6 dB di atas suara badai yang sedang dikecilkan, padahal sebelumnya 3 dB di
+  bawahnya.
 - Foto di atas diambil dengan tes capture sementara yang tidak di-commit, lalu dibandingkan dengan mock.
-- Suite PlayMode penuh di editor lewat Unity MCP: 156 dari 156 lulus.
+- Suite PlayMode penuh di editor lewat Unity MCP: 157 dari 157 lulus.
