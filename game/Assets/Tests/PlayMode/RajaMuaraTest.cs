@@ -344,6 +344,33 @@ namespace Shop.Tests
             Assert.AreEqual(1, Game.Bag.Count(i => i == RajaMuara.Hook), "and only once");
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheShankOpensThePhoto() => FishingTest.Run(async main =>
+        {
+            Game.Bag.Add(RajaMuara.Hook);
+            await FishingTest.Press(Key.E);
+            Assert.IsTrue(main.Bag.Open, "the bag open");
+            main.Bag.LookAt(RajaMuara.Hook);
+            Assert.IsFalse(Says(main.Bag, "I to look closer"), "nothing more to see on the front");
+            main.Bag.Turn(1);
+            Assert.IsTrue(Says(main.Bag, "I to look closer"), "the shank's hint");
+            await FishingTest.Press(Key.I);
+            Assert.AreEqual(RajaMuara.PhotoCard, main.Cards.Showing, "the photo of Daniel and Arlo");
+            await FishingTest.Press(Key.Escape);
+            await FishingTest.Until(() => !main.Cards.Open, "the photo put away");
+            Assert.IsTrue(main.Bag.Open, "the bag still open");
+            Assert.IsTrue(Says(main.Bag, "I to look closer"), "still on the shank");
+            main.Bag.Turn(1);
+            await FishingTest.Press(Key.I);
+            Assert.IsFalse(main.Cards.Open, "the point opens nothing");
+            await FishingTest.Press(Key.Escape);
+            await FishingTest.Press(Key.Escape);
+        });
+
+        // whether any of a view's words read this, in the language shown
+        static bool Says(Component view, string words) =>
+            view.GetComponentsInChildren<UnityEngine.UI.Text>().Any(t => t.text.Contains(Lang.T(words)));
+
         [Test]
         public void TheHooksSidesAreDrawnAndSaid()
         {

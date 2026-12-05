@@ -21,5 +21,6 @@
     for (const [path, img] of INSIDE.boxItems()) png(path, img);
     json('items/items.json', list);
     for (const name of ICONS) png(`icons/${name}.png`, IT.icon(name));
+    for (const name of IT.cards()) png(`cards/${name}.png`, IT.card(name));
   }
 })();

@@ -1526,17 +1526,55 @@
     rect(g, 43, 34, 11, 4, 'roofR4'); rect(g, 43, 34, 11, 1, 'roofR2'); rect(g, 44, 35, 9, 1, 'roofR0');
     for (const i of [44, 48]) { rect(g, i, 32, 4, 2, 'light1'); dot(g, i + 1, 32, 'brass3'); dot(g, i + 3, 33, 'brass3'); }
     for (let j = 0; j < 14; j++) dot(g, 49 + Math.round(Math.sin(j * 0.7) * 1.6), 30 - j, j % 3 ? 'white' : 'cream0');
-    // washed to sepia by its light
-    const im = g.getImageData(0, 0, PW, PH), d = im.data;
-    for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) {
-      const o = (j * PW + i) * 4, l = (0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2]) / 255;
+    sepia(g, PW, PH);
+    x.drawImage(pc, 4, 4);
+    return c;
+  };
+  // a print washed to sepia by its light; an old one darkened round its edge in an oval
+  function sepia(g, w, h, vignette = false) {
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const e = Math.hypot((i + .5 - w / 2) / (w / 2), (j + .5 - h / 2) / (h / 2)), dark = vignette ? Math.max(0, 1 - Math.max(0, e - .86) * 1.4) : 1;
+      const o = (j * w + i) * 4, l = dark * (0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2]) / 255;
       const [r, gg, b] = SEPIA[Math.min(6, Math.round(6 * l ** 1.6))];
       d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
     }
     g.putImageData(im, 0, 0);
-    x.drawImage(pc, 4, 4);
-    return c;
+  }
+
+  // The photo cards a keepsake opens (Keepsakes.Side.Card): cards/<name>.png, the print alone; the game mounts it.
+  const CARDS = {
+    // Father's brass hook's: young Daniel on Arlo's jetty at dusk, holding up the hook he has just made, Arlo cheering,
+    // the sun going down into the sea behind them and the lantern post at the jetty's end; washed to sepia
+    hook_photo() {
+      if (CARDS.photo) return CARDS.photo;
+      const W = 160, H = 96, SEA = 50, DECK = 68, [c, g] = canvas(W, H);
+      ['dusk5', 'dusk4', 'dusk3', 'dusk2', 'dusk1', 'dusk0'].forEach((k, i) => rect(g, 0, i * 9 - 4, W, 9, k));
+      disc(g, 132, SEA, 10, (d, l, dx, dy) => (dy < 0 ? (d > 8.5 ? 'light1' : 'white') : null));   // the sun going into the sea
+      rect(g, 0, SEA, W, H - SEA, 'water4');
+      for (let j = SEA + 2; j < H; j += 3) for (let i = (j * 7) % 13; i < W; i += 13 + (j % 5)) rect(g, i, j, 5 + (j % 3), 1, j % 2 ? 'water3' : 'water5');
+      for (let j = SEA + 1; j < H - 6; j += 2) { const w = Math.max(2, 16 - (j - SEA) / 2); rect(g, 132 - w / 2 + ((j * 5) % 3) - 1, j, w, 1, j % 4 ? 'light1' : 'white'); }
+      rect(g, 0, SEA, W, 1, 'dusk0');
+      // the jetty running out from the left, its posts down into the water, the lantern post at its end
+      for (const x of [8, 38, 68, 98]) { rect(g, x, DECK + 4, 4, 18, 'wood3'); rect(g, x, DECK + 4, 1, 18, 'wood2'); rect(g, x, DECK + 22, 4, 2, 'water5'); }
+      rect(g, 0, DECK, 108, 2, 'wood2'); rect(g, 0, DECK + 2, 108, 3, 'wood4'); rect(g, 0, DECK, 108, 1, 'wood1');
+      rect(g, 103, 30, 3, DECK - 30, 'wood4'); rect(g, 103, 30, 1, DECK - 30, 'wood3'); rect(g, 103, 32, 11, 2, 'wood4');
+      rect(g, 110, 34, 5, 7, 'wood4'); rect(g, 111, 35, 3, 5, 'light1');
+      CH.draw(g, 'daniel', 'wave', 1, 58, DECK, 1, { shadow: false });
+      CH.draw(g, 'arlo', 'cheer', 0, 89, DECK, -1, { shadow: false });
+      const [hx, hy] = CH.hand('daniel', 'wave', 1);
+      [[0, 0], [0, 1], [1, 2], [2, 1]].forEach(([i, j]) => dot(g, 58 + hx + i, DECK + hy - 3 + j, 'white'));  // the hook he holds up
+      sepia(g, W, H, true);
+      return (CARDS.photo = c);
+    },
+    // the same print, small enough for the journal: its middle, the two of them
+    hook_photo_small() {
+      const [c, g] = canvas(64, 40);
+      g.drawImage(CARDS.hook_photo(), 42, 31, 64, 40, 0, 0, 64, 40);
+      return c;
+    },
   };
+  const card = name => { const f = CARDS[name]; if (!f) throw new Error('IT.card: unknown card ' + name); return f(); };
   SM.photo = () => S(`
     ooooooooooooo
     oWWWWWWWWWWWo
@@ -1956,5 +1994,5 @@
     ox.drawImage(c, 1, 1);
     return o;
   }
-  window.IT = { item, icon };
+  window.IT = { item, icon, card, cards: () => Object.keys(CARDS).filter(k => typeof CARDS[k] === 'function') };
 })();

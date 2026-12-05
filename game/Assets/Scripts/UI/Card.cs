@@ -37,6 +37,17 @@ namespace Shop
 
         public bool Open => gameObject.activeSelf;
 
+        /// <summary>The photo card showing (<see cref="Photo"/>), or null.</summary>
+        public string Showing { get; private set; }
+
+        /// <summary>Each photo card's caption, written on its mount under the print.</summary>
+        static readonly Dictionary<string, string> Captions = new() { [RajaMuara.PhotoCard] = RajaMuara.Caption };
+        static readonly Color Mount = Art.Color("#f6ead0"), Tape = new(1f, .91f, .69f, .85f), Shade = new(.16f, .11f, .13f, .27f);
+        /// <summary>The mount's margin round the print, and its deeper bottom where the caption is written.</summary>
+        const float Margin = 6f, Bottom = 18f;
+        /// <summary>The print rests tilted a little, as one laid down by hand.</summary>
+        const float Tilt = -3f;
+
         public async Awaitable Show(string[] lines)
         {
             foreach (var p in parts) Destroy(p.gameObject);
@@ -52,6 +63,46 @@ namespace Shop
             if (Main.Auto) await Main.Frame();
             else
                 while (!next) await Main.Frame();
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// A photo a keepsake opens (cards/&lt;id&gt;): the print on its mount, taped, its caption under it, sliding up and
+        /// resting tilted. Only the player opens one, so it waits for them even when the game plays itself.
+        /// </summary>
+        public async Awaitable Photo(string id)
+        {
+            foreach (var p in parts) Destroy(p.gameObject);
+            parts.Clear();
+            var view = Main.Size;
+            Look.Place(paper.rectTransform, new Rect(Vector2.zero, view));
+            var print = Art.Sprite(Art.Texture("cards/" + id));
+            var size = print.rect.size;
+            var scale = Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(view.x * .5f / size.x, view.y * .62f / size.y)));
+            var card = new Vector2(size.x * scale + 2 * Margin, size.y * scale + Margin + Bottom);
+            var rest = new Vector2(Mathf.Round((view.x - card.x) / 2), Mathf.Round((view.y - card.y) / 2));
+
+            var shade = Add(Look.Block("photo_shade", transform, new Rect(rest + new Vector2(3, 4), card), Shade));
+            var mount = Add(Look.Block("photo", shade.transform, new Rect(-3, -4, card.x, card.y), Mount));
+            Look.Move(Add(Look.Picture("print", mount.transform, print, scale)).rectTransform, new Vector2(Margin, Margin));
+            var caption = Write(Captions[id], mount.transform, new Vector2(0, card.y - Bottom + 4), Look.Soft, card.x);
+            caption.alignment = TextAnchor.UpperCenter;
+            Add(Look.Block("tape", mount.transform, new Rect(card.x / 2 - 14, -4, 28, 9), Tape));
+            shade.rectTransform.localRotation = Quaternion.Euler(0, 0, Tilt);
+
+            Showing = id;
+            next = false;
+            gameObject.SetActive(true);
+            for (var s = 0f; s < SlideSeconds && !next && !Main.Auto; s += Time.deltaTime)
+            {
+                var k = 1 - Mathf.Pow(1 - s / SlideSeconds, 3);
+                Look.Move(shade.rectTransform, new Vector2(rest.x + 3, Mathf.Lerp(view.y + 4, rest.y + 4, k)));
+                await Main.Frame();
+            }
+            Look.Move(shade.rectTransform, rest + new Vector2(3, 4));
+            next = false;
+            while (!next) await Main.Frame();
+            Showing = null;
             gameObject.SetActive(false);
         }
 
@@ -157,7 +208,7 @@ namespace Shop
         public bool Handle()
         {
             if (!Open) return false;
-            if (Controls.Interact || Controls.Click || Controls.Skim) next = true;
+            if (Controls.Interact || Controls.Click || Controls.Skim || (Showing != null && (Controls.Cancel || Controls.Inspect))) next = true;
             return true;
         }
     }
