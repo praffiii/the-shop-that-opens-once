@@ -30,6 +30,29 @@ namespace Shop
             Game.Chapter == Game.PostGame && arloHere && !dozing && Catches.HookDay > 0 && Catches.HookDay != Game.Day
             && !Catches.ToldGigi;
 
+        /// <summary>His id among the mythics met (<see cref="Catches.Met"/>).</summary>
+        public const string Id = "si_gigi_batu";
+
+        /// <summary>Arlo's subtitles through the encounter: the torn fin, the held breath, the jaws rising, and his leaving.
+        /// On an escape Arlo says nothing.</summary>
+        public const string Fin = "Si Gigi Batu... he only passes when the sea is angry.",
+            Breath = "...The rain's stopped. Don't move, son.",
+            Jaws = "Hold on, Satria! Don't let go!",
+            Leaving = "He's seen you. That's enough for him.";
+
+        /// <summary>The card once he is met; he is never a catch.</summary>
+        public static readonly (string Title, string Line, string Footer) MetCard = ("Si Gigi Batu", "Met", "A gold page in the journal");
+
+        /// <summary>
+        /// Si Gigi Batu is the next bite: in the post-game, at dusk or night in a storm on a high-tide day, on Father's rod
+        /// with the brass hook fitted and a whole fish as bait, with Satria awake, till he is met, and not again the day he
+        /// got away. Arlo need not be here.
+        /// </summary>
+        public static bool Rises(bool dozing) =>
+            Game.Chapter == Game.PostGame && Game.Phase is Phase.Dusk or Phase.Night && Sky.Stormy && Almanac.HighTide(Game.Day)
+            && Catches.HookDay > 0 && Catches.Rod == FishData.FathersRod && Catches.Bait == Bait.Ikan && Catches.Kept != null
+            && !dozing && Catches.Met(Id) == null && Catches.EscapedDay != Game.Day;
+
         /// <summary>The hook is fitted now: in the post-game, with Father's rod chosen and the hook in the bag, once.</summary>
         public static bool FitDue =>
             Game.Chapter == Game.PostGame && Catches.Rod == FishData.FathersRod && Game.Bag.Contains(RajaMuara.Hook)
