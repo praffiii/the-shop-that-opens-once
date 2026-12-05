@@ -8,7 +8,7 @@ namespace Shop.Tests
 {
     /// <summary>
     /// The post-game's weather in the places: a cloudy day greys the light, a storm rains hard and darkens it with its own
-    /// wind, fog lies pale over the place and lifts by midday, lightning strikes with thunder after, a story chapter keeps
+    /// wind, fog lies pale over the place and lifts by midday, lightning strikes with thunder after and the storm drops under it, a story chapter keeps
     /// its own weather, and Daniel's radio tells tomorrow's.
     /// </summary>
     public sealed class PostGameWeatherTest
@@ -90,6 +90,25 @@ namespace Shop.Tests
             for (var end = Time.time + 25; Time.time < end && Lightning.Rolls == rolls;) await Awaitable.NextFrameAsync();
             Assert.Greater(Lightning.Flashes, flashes, "No lightning in 25 s of storm");
             Assert.Greater(Lightning.Rolls, rolls, "No thunder after the lightning");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheStormDropsUnderItsThunder() => PostGameTest.Run(async main =>
+        {
+            await On(main, Weather.Storm, 400, "square", "from_east");
+            var (rolls, full) = (Lightning.Rolls, 0f);
+            for (var end = Time.time + 25; Time.time < end && Lightning.Rolls == rolls;)
+            {
+                full = Sound.AmbienceVolume;
+                await Awaitable.NextFrameAsync();
+            }
+            Assert.Greater(Lightning.Rolls, rolls, "No thunder in 25 s of storm");
+            Assert.Greater(full, 0f, "The storm is sounding");
+            Time.timeScale = 1; // the roll in real seconds, with no next strike before it is over
+            for (var end = Time.unscaledTime + .6f; Time.unscaledTime < end;) await Awaitable.NextFrameAsync();
+            Assert.That(Sound.AmbienceVolume, Is.LessThan(full * .8f), "The storm stays up over the thunder");
+            for (var end = Time.unscaledTime + 4; Time.unscaledTime < end;) await Awaitable.NextFrameAsync();
+            Assert.That(Sound.AmbienceVolume, Is.EqualTo(full).Within(.01f), "The storm comes back after the roll");
         });
 
         [UnityTest, Timeout(120000)]

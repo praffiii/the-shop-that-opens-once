@@ -51,7 +51,7 @@ namespace Shop
             if (thunder > 0 && (thunder -= dt) <= 0)
             {
                 Rolls++;
-                Sound.Play("thunder");
+                Sound.Thunder();
             }
             age += dt;
             // the flash falling off, a dark beat, then a smaller blink
