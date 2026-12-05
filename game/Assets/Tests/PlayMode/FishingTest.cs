@@ -575,8 +575,8 @@ namespace Shop.Tests
             Assert.AreEqual((Color32)Art.Color("#262f66"), FishLight.All["night"].Under.Deep[4]);
         }
 
-        /// <summary>At dusk on the coast in the post-game, with an empty journal, seeded dice and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
-        internal static IEnumerator Run(Func<Main, Awaitable> test)
+        /// <summary>At dusk (or another phase) on the coast in the post-game, with an empty journal, seeded dice and a keyboard to press; everything put back after (also the tackle box's tests).</summary>
+        internal static IEnumerator Run(Func<Main, Awaitable> test, Phase phase = Phase.Dusk)
         {
             var settings = InputSystem.settings;
             var (editor, background) = (settings.editorInputBehaviorInPlayMode, settings.backgroundBehavior);
@@ -591,7 +591,7 @@ namespace Shop.Tests
                 yield return PostGameTest.Run(async main =>
                 {
                     main.Story.Wrap();
-                    Game.Phase = Phase.Dusk;
+                    Game.Phase = phase;
                     await main.Go("coast", "from_square");
                     main.Place.Controls = true; // as the player walks in
                     await test(main);

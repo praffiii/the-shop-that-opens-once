@@ -83,6 +83,25 @@ namespace Shop.Tests
         });
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator ArloWaitsTillSatriaStopsFishing() => FishingTest.Run(async main =>
+        {
+            var arlo = main.Place.Actor("arlo");
+            var at = arlo.Feet;
+            await FishingTest.Open(main);
+            (Clock.Seconds, Clock.Speed) = (Clock.Start(Phase.Midday) - .3f, 1); // the morning's last moment
+            while (Game.Phase != Phase.Midday) await Awaitable.NextFrameAsync();
+            Clock.Speed = 0;
+            for (var end = Time.time + 3; Time.time < end;) await Awaitable.NextFrameAsync();
+            Assert.AreEqual("fish", main.Place.Who("arlo").Pose, "Arlo fishes on beside Satria in the view");
+            Assert.Less(Vector2.Distance(at, arlo.Feet), 1f, "Arlo stays on the jetty while the view is open");
+            while (main.Fishing.Open && main.Fishing.State != FishingView.Beat.Stowing) await FishingTest.Press(UnityEngine.InputSystem.Key.Escape);
+            await FishingTest.Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+            Assert.AreEqual("tend", main.Place.Who("arlo").Pose, "Arlo off to his midday work once Satria stops");
+            for (var end = Time.time + 3; Time.time < end;) await Awaitable.NextFrameAsync();
+            Assert.Greater(Vector2.Distance(at, arlo.Feet), 4f, "and walking there");
+        }, Phase.Morning);
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator VillagersWalkInAndOutByTheWaysOut() => PostGameTest.Run(async main =>
         {
             await main.Go("square", "from_east");

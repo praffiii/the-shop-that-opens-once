@@ -706,13 +706,17 @@ namespace Shop
         }
 
         // The clock has moved the time of day on, where the courier stands, the light already turned: the place's people
-        // change over as they walk.
+        // change over as they walk. While Satria fishes the view covers the world and draws Arlo beside him, so the change
+        // waits till the view closes.
         void Turn(Phase to)
         {
             Game.Phase = to;
             ShowPhase();
-            Place.Turn();
+            if (Fishing.Open) turnHeld = true;
+            else Place.Turn();
         }
+
+        bool turnHeld;
 
         // Developer builds only: the time of day moves on where the courier stands, so every phase can be seen.
         async Awaitable NextPhase()
@@ -783,6 +787,8 @@ namespace Shop
                 Fishing.Close();
                 if (!destroyCancellationToken.IsCancellationRequested) // not when the game itself is closing
                 {
+                    if (turnHeld) Place.Turn();
+                    turnHeld = false;
                     Sound.Mood(Place.Def.Music, Place.Def.Indoors);
                     courier.Pose = "idle";
                     (pushFrom, pushBack) = (push, 0f);
