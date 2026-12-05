@@ -777,6 +777,7 @@ namespace Shop
                 var arlo = Place.Who("arlo") is { Pose: "fish" or "sit" };
                 Sound.Mood("fishing", false, "coast");
                 await Fishing.Show(arlo, FishingView.Seed is { } seed ? new System.Random(seed) : new System.Random(), FirstReach);
+                rod = Catches.Rod; // Arlo may have given him Father's while he fished
                 courier.Still("cast", 1); // the rod on his shoulder, as the fishing view leaves him
                 courier.Held = WorldRod.Sprite(rod, -2.5f, courier.Facing);
                 Sound.Mood(Place.Def.Music, Place.Def.Indoors);

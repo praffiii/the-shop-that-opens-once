@@ -133,10 +133,65 @@ namespace Shop.Tests
             Assert.AreEqual(0, Catches.Told, "nothing is kept till its last line, so a game quit here retells it whole");
         }, memory: true);
 
+        // four told on an earlier day, so today's is the fifth
+        static void FourTold()
+        {
+            for (var i = 0; i < 4; i++) Catches.Tell(Game.Day - 1);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheRodCardWaitsForItsOwnPress() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            FourTold();
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Telling, "Arlo telling");
+            await Through(main);
+            Assert.AreEqual("Father's old rod", main.Fishing.Gift);
+            Assert.IsFalse(main.Talk.Open, "the talk box makes way for the card");
+            for (var i = 0; i < 30; i++) await Awaitable.NextFrameAsync();
+            Assert.IsNotNull(main.Fishing.Gift, "the card stays till it is pressed");
+            Assert.AreEqual("ayah", Catches.Rod, "and the rod is his, chosen at once");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.Gift == null && main.Talk.Open, "Arlo's last line");
+            await Through(main);
+            Assert.AreEqual(5, Catches.Told);
+            Assert.AreEqual(Game.Day, Catches.RodDay);
+        }, memory: true);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator SatriaCarriesFathersRodOff() => FishingTest.Run(async main =>
+        {
+            FourTold();
+            await FishingTest.Open(main); // Main.Auto: the memory and its card go by
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the wait after the fifth memory");
+            var courier = main.Place.Player;
+            await FishingTest.Press(Key.Escape);
+            // the sprite is cached, so the same rod at the same angle is the same object; it is set as the wave goes back
+            await FishingTest.Until(() => courier.Held == WorldRod.Sprite("ayah", -2.5f, courier.Facing), "Father's rod on his shoulder as he leaves");
+        }, memory: true);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AnOwnedRodIsNotGivenTwice() => FishingTest.Run(async main =>
+        {
+            FourTold();
+            Catches.GiveRod(Game.Day - 1); // the game quit after the card, before the memory's last line
+            var gifts = 0;
+            await FishingTest.Open(main);
+            while (main.Fishing.State is not FishingView.Beat.Waiting)
+            {
+                if (main.Fishing.Gift != null) gifts++;
+                await Awaitable.NextFrameAsync();
+            }
+            Assert.AreEqual(0, gifts);
+            Assert.AreEqual(Game.Day - 1, Catches.RodDay, "kept from the day it was given");
+            Assert.AreEqual(5, Catches.Told);
+        }, memory: true);
+
         // Space through the memory: the first press finishes the typing, the next moves on
         static async Awaitable Through(Main main)
         {
-            while (main.Fishing.State == FishingView.Beat.Telling)
+            while (main.Fishing.State == FishingView.Beat.Telling && main.Fishing.Gift == null)
                 await FishingTest.Press(Key.Space);
         }
 
