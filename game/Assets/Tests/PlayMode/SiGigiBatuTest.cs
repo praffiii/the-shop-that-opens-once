@@ -118,6 +118,30 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void HisLayersAndSoundsAreExported()
+        {
+            foreach (var layer in new[] { "fin", "shadow", "rise", "eye", "tail" })
+            {
+                var path = "fish/gigi_" + layer;
+                Assert.IsTrue(Art.HasJson(path), path);
+                var (j, tex) = (Art.Json(path), Art.Texture(path));
+                Assert.IsNotNull(tex, path);
+                Assert.AreEqual((int)j["frames"] * (int)j["w"], tex.width, $"{path}: its frames side by side");
+                Assert.AreEqual((int)j["h"], tex.height, path);
+                Assert.IsNotNull(j["x"], path);
+                Assert.IsNotNull(j["y"], path);
+            }
+            var eye = Art.Json("fish/gigi_eye");
+            Assert.AreEqual(FishingScene.W, (int)eye["w"], "the eye fills the frame");
+            Assert.AreEqual(FishingScene.H, (int)eye["h"]);
+            Assert.GreaterOrEqual((int)eye["frames"], 4, "the membrane rolls up in steps");
+            Assert.IsNotNull(Art.Json("fish/gigi_rise")["corner"], "where the line and the brass hook sit in his jaw");
+            Assert.IsNotNull(Art.Texture("fish/gigi_tooth"));
+            foreach (var clip in new[] { "gigi_thrum", "gigi_surge", "gigi_jaws" })
+                Assert.IsNotNull(Resources.Load<AudioClip>("Art/sound/" + clip), clip);
+        }
+
+        [Test]
         public void EveryHookLineHasItsIndonesian()
         {
             var language = Lang.Current;
