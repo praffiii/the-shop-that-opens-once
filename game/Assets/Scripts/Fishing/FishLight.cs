@@ -120,11 +120,27 @@ namespace Shop
             if (weather.Storm <= 0 && weather.Fog <= 0) return light;
             var w = (FishLight)light.MemberwiseClone();
             (w.Storm, w.Fog) = (weather.Storm, weather.Fog);
+            if (weather.Storm > 0) Darken(w, Mathf.Round(weather.Storm * 4) / 4);
             return w;
         }
 
-        // A cloudy day's light: halfway to the rain's, under the rain's cloud deck tinted to the light's own clouds, with no
-        // sun, moon, road or stars, and no rain. It keeps the light's own lamps and reads as it.
+        static readonly Color32 StormDark = new(24, 32, 58, 255);
+
+        // A storm's light: sky, sea, clouds and land a step toward the storm's dark navy (the mock's), in quarter steps.
+        static void Darken(FishLight w, float storm)
+        {
+            var k = .3f * storm;
+            Color32 C(Color32 c) => Pix.Mix(c, StormDark, k);
+            Color32[] Cs(Color32[] cs) => cs?.Select(C).ToArray();
+            w.Id = $"{w.Id}~storm{storm}";
+            (w.Sky, w.Sea, w.Cloud) = (Cs(w.Sky), Cs(w.Sea), Cs(w.Cloud));
+            w.Deck = w.Deck?.Select(d => (d.Edge, C(d.Colour))).ToArray();
+            var l = w.Coast;
+            w.Coast = new Land { Rock = C(l.Rock), Dark = C(l.Dark), Top = C(l.Top), Tree = C(l.Tree), Rim = C(l.Rim), Wall = C(l.Wall), Side = l.Side };
+        }
+
+        // A cloudy day's light: halfway to the rain's, under the rain's cloud deck (tinted to the light's own clouds) and
+        // clouds, with no sun, moon, road or stars, and no rain. It keeps the light's own lamps and reads as it.
         static FishLight Clouded(FishLight light, FishLight wet)
         {
             var c = Blend(light, wet, .5f);
@@ -134,6 +150,7 @@ namespace Shop
             (c.Lamp, c.Beam, c.Glow, c.Window) = (light.Lamp, light.Beam, light.Glow, light.Window);
             c.Deck = wet.Deck.Select(d => (d.Edge, Pix.Mix(d.Colour, light.Cloud[1], .35f))).ToArray();
             c.DeckCover = 1;
+            (c.Cumulus, c.CumulusCover, c.Streaks, c.StreakCover) = (wet.Cumulus, null, wet.Streaks, null); // whole, not half dissolved
             c.Coast.Side = 0;
             return c;
         }
