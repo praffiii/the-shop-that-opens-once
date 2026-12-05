@@ -35,6 +35,9 @@ namespace Shop
         /// <summary>Set by Talk while a voice is speaking: the music and wind duck under it.</summary>
         public static bool Speaking;
 
+        /// <summary>Raja Muara's held breath and all that follows it: the music fades out under the sea's own sound.</summary>
+        public static bool Hush;
+
         /// <summary>The mood whose music is playing, for tests.</summary>
         public static string Music => Instance ? Instance.mood : "";
         /// <summary>The ambience playing (amb_&lt;name&gt;), for tests.</summary>
@@ -187,7 +190,7 @@ namespace Shop
             for (var i = 0; i < beds.Length; i++)
             {
                 var s = beds[i];
-                s.volume = Mathf.MoveTowards(s.volume, target[i] * duck * (i < 2 ? music : i > 2 ? sounds * roll : sounds), Time.unscaledDeltaTime / Fade);
+                s.volume = Mathf.MoveTowards(s.volume, target[i] * duck * (i < 2 ? Hush ? 0f : music : i > 2 ? sounds * roll : sounds), Time.unscaledDeltaTime / Fade);
                 if (i != 2 && target[i] == 0f && s.volume == 0f && s.isPlaying) s.Stop();
             }
         }

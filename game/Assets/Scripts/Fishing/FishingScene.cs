@@ -196,7 +196,7 @@ namespace Shop
         public void Splash(Vector2Int at, int n, float power, float after = 0) => splashes.Add((at, clock + after, n, power));
 
         /// <summary>A ring spreading where the float twitched or a fish swam off.</summary>
-        public void Ring(Vector2Int at) => rings.Add((at, clock, 10));
+        public void Ring(Vector2Int at, float reach = 10) => rings.Add((at, clock, reach));
 
         public void Clear()
         {
