@@ -782,12 +782,12 @@ namespace Shop
             var t = tau;
             switch (State)
             {
-                case Beat.Bite:
-                    (s.Under, s.King, s.KingHook, s.Excl) = (null, new Vector2Int(0, KingDeep), true, true);
+                case Beat.Bite: // far under him, the line runs to the float, held down (mock B's frame 5)
+                    (s.Under, s.King, s.KingHook, s.Excl, s.Dip, s.Sag) = (null, new Vector2Int(0, KingDeep), true, true, 2, 0);
                     break;
                 case Beat.Fighting:
                     var drift = Bar is { } b ? 12 - Mathf.RoundToInt(b.FishY / (ReelBar.Column - b.FishHeight) * 24) : 0;
-                    (s.Under, s.King, s.KingHook) = (null, new Vector2Int(drift, KingDeep), true);
+                    (s.Under, s.King, s.KingHook, s.Dip, s.Sag) = (null, new Vector2Int(drift, KingDeep), true, 2, 0);
                     if (arlo) (s.Arlo, s.ArloX) = ("haul", HaulX);
                     break;
                 case Beat.Rising:
