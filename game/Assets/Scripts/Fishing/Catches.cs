@@ -139,6 +139,13 @@ namespace Shop
             Write();
         }
 
+        /// <summary>A met mythic is seen again, passing as a friend.</summary>
+        public static void SeeAgain(string id)
+        {
+            S.Mythics[id].SeenAgain++;
+            Write();
+        }
+
         /// <summary>The night Raja Muara last got away (0 for never): he does not rise again that night.</summary>
         public static int EscapedDay => S.EscapedDay;
 

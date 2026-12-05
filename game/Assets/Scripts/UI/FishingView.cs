@@ -84,6 +84,8 @@ namespace Shop
         public bool Breath => breath;
         /// <summary>Arlo's last line in the bubble (English), for tests.</summary>
         public string Line { get; private set; }
+        /// <summary>Seconds into Raja Muara's pass under the jetty, or null while he is not passing.</summary>
+        public float? Friend { get; private set; }
 
         FishingScene scene;
         readonly Shot shot = new();
@@ -106,7 +108,7 @@ namespace Shop
         int scale;
         FishLight light;
         System.Random rng;
-        bool arlo, dozing, woke;
+        bool arlo, dozing, woke, friendDue;
         float tau, idle, sinceTalk, talkLeft, held, barIn, panelAge, panelLife;
         // the hooked fish's leap (null between leaps), from where and by how much, and the held fish's flop
         float? leapT;
@@ -196,6 +198,7 @@ namespace Shop
         public async Awaitable Show(bool arloHere, System.Random random, int thrown)
         {
             (arlo, rng) = (arloHere, random);
+            (friendDue, Friend) = (RajaMuara.Passes(rng), null);
             (idle, dozing, woke, sinceTalk, lines, Panel, Bar) = (0, false, false, TalkGap, 0, null, null);
             (lean, squash, step, arloLean, lost) = (default, new Spring { Value = 1 }, default, default, false);
             caption = null; // named afresh, in the language now
@@ -310,6 +313,7 @@ namespace Shop
                 var before = tau;
                 await Step();
                 if (Leaving) return await Stow();
+                if (friendDue && tau >= 1) Pass();
                 if (king && !breath && tau >= wait - KingBreath && (king = RajaMuara.Rises(arlo, dozing))) // asked again: the night may have turned
                 {
                     (breath, Sound.Hush) = (true, true);
@@ -589,12 +593,24 @@ namespace Shop
         }
 
         // ---- the frame
+        // Raja Muara passes under the jetty, once this session, a second into the first wait if the night still allows it
+        // (it may have clouded over since the session began); Arlo greets him
+        void Pass()
+        {
+            friendDue = false;
+            if (!RajaMuara.CanPass) return;
+            Friend = 0;
+            Catches.SeeAgain(RajaMuara.Id);
+            if (arlo) Speak(RajaMuara.Hello);
+        }
+
         async Awaitable Step()
         {
             await Main.Frame();
             var dt = Time.deltaTime * Speed;
             tau += dt;
             sinceTalk += dt;
+            if (Friend is { } f) Friend = f + dt < RajaMuara.PassSeconds ? f + dt : null; // on his own clock, whatever the float does
             if (waving is { } w && !waveBack) // the wave in, on the beats' clock so it is gone before the float lands
             {
                 waving = w + Mathf.Min(Time.deltaTime, WaveFrame) * Speed / WaveSeconds;
@@ -704,7 +720,7 @@ namespace Shop
         {
             var s = shot;
             s.Clear();
-            (s.Tau, s.Below) = (tau, Below);
+            (s.Tau, s.Below, s.Friend) = (tau, Below, Friend is { } f ? f / RajaMuara.PassSeconds : null);
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State switch { Beat.Card => "cheer", Beat.Telling => "talk", _ => "fish" };
             var q = Mathf.Floor(Time.time * 8) / 8;

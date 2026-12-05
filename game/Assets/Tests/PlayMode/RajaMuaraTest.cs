@@ -35,6 +35,84 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void HePassesOnlyOnceMetOnAClearNight() => Saved(() =>
+        {
+            var sky = Sky.Now;
+            try
+            {
+                void Ready()
+                {
+                    Catches.Raw = null;
+                    Game.StartChapter(Game.PostGame, Phase.Night);
+                    Catches.Meet(RajaMuara.Id, Game.Day - 1);
+                    Sky.Show(default, Vector2.zero);
+                }
+                void Breaks(string what, Action change)
+                {
+                    Ready();
+                    change();
+                    Assert.IsFalse(RajaMuara.Passes(new Dice(0)), what);
+                }
+                Ready();
+                Assert.IsTrue(RajaMuara.Passes(new Dice(0)), "every condition holds and the die says so");
+                Breaks("only in the post-game", () => Game.StartChapter(7, Phase.Night));
+                Breaks("only at night", () => Game.Phase = Phase.Dusk);
+                Breaks("only under a clear sky", () => Sky.Show(new WeatherMix(1, 0, 0, 0), Vector2.zero));
+                Breaks("only once he is met", () => Catches.Raw = null);
+                Ready();
+                Assert.IsFalse(RajaMuara.Passes(new Dice(1)), "two sessions in three he stays away");
+            }
+            finally { Sky.Show(sky, Vector2.zero); }
+        });
+
+        // a die that always rolls this
+        sealed class Dice : System.Random
+        {
+            readonly int n;
+            public Dice(int n) => this.n = n;
+            public override int Next(int max) => n;
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator HePassesUnderTheJettyAndIsSeenAgain() => ClearNight(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, Game.Day - 1);
+            FishingView.Seed = SeedThatRolls(true);
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Friend != null, "him passing");
+            Assert.AreEqual(FishingView.Beat.Waiting, main.Fishing.State, "while Satria waits");
+            Assert.AreEqual(1, Catches.Met(RajaMuara.Id).SeenAgain, "seen again, once");
+            Assert.AreEqual(RajaMuara.Hello, main.Fishing.Line, "Arlo greets him");
+            var start = Time.time;
+            await FishingTest.Until(() => main.Fishing.Friend == null, "him gone by");
+            Assert.AreEqual(RajaMuara.PassSeconds, Time.time - start, .5f, "a slow pass");
+            for (var end = Time.time + 5; Time.time < end; await Awaitable.NextFrameAsync())
+                Assert.IsNull(main.Fishing.Friend, "once a session");
+            Assert.AreEqual(1, Catches.Met(RajaMuara.Id).SeenAgain);
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator NoPassOnAnotherRoll() => ClearNight(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, Game.Day - 1);
+            FishingView.Seed = SeedThatRolls(false);
+            await FishingTest.Open(main);
+            await FishingTest.Until(() =>
+            {
+                Assert.IsNull(main.Fishing.Friend, "he stays away this session");
+                return main.Fishing.State == FishingView.Beat.Bite;
+            }, "the bite");
+            Assert.AreEqual(0, Catches.Met(RajaMuara.Id).SeenAgain);
+        });
+
+        // a seed whose first roll in a session does, or does not, bring him by
+        static int SeedThatRolls(bool pass)
+        {
+            for (var seed = 1; ; seed++)
+                if (new System.Random(seed).Next(3) == 0 == pass) return seed;
+        }
+
+        [Test]
         public void HeRisesOnlyWhenEveryConditionHolds() => Saved(() =>
         {
             var sky = Sky.Now;
@@ -156,7 +234,7 @@ namespace Shop.Tests
                     Lang.T(line2);
                     Lang.T(footer);
                 }
-                foreach (var line in new[] { RajaMuara.Hush, RajaMuara.Haul, RajaMuara.Gaze, RajaMuara.Kept, RajaMuara.Laugh }) Lang.T(line);
+                foreach (var line in new[] { RajaMuara.Hush, RajaMuara.Haul, RajaMuara.Gaze, RajaMuara.Kept, RajaMuara.Laugh, RajaMuara.Hello }) Lang.T(line);
                 CollectionAssert.IsEmpty(Lang.Missing);
                 Assert.AreEqual(RajaMuara.MemoryCount, RajaMuara.Memories.Length);
                 Assert.AreEqual(1, RajaMuara.Memories.SelectMany(m => m).Count(l => l == RajaMuara.Gift), "one gift, in the fifth");
