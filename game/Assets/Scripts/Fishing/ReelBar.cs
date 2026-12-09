@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace Shop
 {
-    public enum ReelKind { Common, Star, Mythic, Deep, Coil, Jerk }
+    public enum ReelKind { Common, Star, Mythic, Deep, Coil, Jerk, Gentle }
 
     /// <summary>
     /// The catch bar beside the fishing scene, as the mock fishing-reel draws it: a column of water with a zone the player
     /// pushes up by holding and lets sink by letting go, and the fish moving in it. The meter fills while the fish's middle
     /// is in the zone and drains while it is out; full lands it, empty loses it. A ★ fish darts in a smaller zone; a mythic
-    /// throws itself to the far end now and then, warned 0.8 s ahead; a deep-sea mythic is heavier and faster still; a serpent weaves from one end of the column to the other; a squid jerks one way, then the other. Positions are px up from the column's floor.
+    /// throws itself to the far end now and then, warned 0.8 s ahead; a deep-sea mythic is heavier and faster still; a serpent weaves from one end of the column to the other; a squid jerks one way, then the other; a whale drifts slowly near the top. Positions are px up from the column's floor.
     /// </summary>
     public sealed class ReelBar
     {
@@ -22,6 +22,7 @@ namespace Shop
             public float Fill, Drain, Rate, Reach, Dart;
             public bool Weave; // each pick in the other half of the column, as a serpent's line weaves
             public bool Jerk; // each pick a quick snap the other way from the last, as a squid's arms pull in turn
+            public bool High; // every pick in the column's upper half, as a whale swims near the surface
             public Vector2 Every;
             public Vector2? Lunge;
         }
@@ -31,6 +32,7 @@ namespace Shop
         static readonly Settings Mythic = new() { Zone = 30, Fill = 5, Drain = 10, Rate = 1.1f, Reach = 16, Every = new(1.2f, 2.2f), Lunge = new(2.6f, 4.2f), Height = 20 };
         static readonly Settings Deep = new() { Zone = 26, Fill = 8, Drain = 7, Rate = 1.5f, Reach = 34, Every = new(1, 1.8f), Lunge = new(1.8f, 3), Height = 20 };
         static readonly Settings Jerk = new() { Zone = 26, Fill = 7, Drain = 6, Rate = 1.6f, Reach = 26, Every = new(.7f, 1.2f), Height = 20, Jerk = true };
+        static readonly Settings Gentle = new() { Zone = 30, Fill = 10, Drain = 7, Rate = .5f, Reach = 20, Every = new(2, 3), Height = 20, High = true };
         static readonly Settings Coil = new() { Zone = 28, Fill = 7, Drain = 8, Rate = 2.6f, Reach = 20, Every = new(.8f, 1.3f), Height = 20, Weave = true };
 
         readonly Settings k;
@@ -41,7 +43,7 @@ namespace Shop
         public ReelBar(ReelKind kind, System.Random rng)
         {
             (Kind, this.rng) = (kind, rng);
-            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, ReelKind.Deep => Deep, ReelKind.Coil => Coil, ReelKind.Jerk => Jerk, _ => Common };
+            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, ReelKind.Deep => Deep, ReelKind.Coil => Coil, ReelKind.Jerk => Jerk, ReelKind.Gentle => Gentle, _ => Common };
         }
 
         /// <summary>A ★ fish fights on the bar as a ★; every other fish that bites is a common.</summary>
@@ -86,7 +88,7 @@ namespace Shop
                 target = dart ? (rng.NextDouble() < .5 ? 2 : Top)
                     : k.Jerk ? Mathf.Clamp(FishY + way * Mathf.Lerp(.55f, 1, (float)rng.NextDouble()) * k.Reach, 2, Top)
                     : k.Weave ? (FishY > Top / 2 ? 2 + (float)rng.NextDouble() * k.Reach : Top - (float)rng.NextDouble() * k.Reach)
-                    : Mathf.Clamp(FishY + (float)(rng.NextDouble() * 2 - 1) * k.Reach, 2, Top);
+                    : Mathf.Clamp(FishY + (float)(rng.NextDouble() * 2 - 1) * k.Reach, k.High ? Top * .5f : 2, Top);
                 Darted = dart;
                 if (k.Jerk) fast = .3f;
             }
