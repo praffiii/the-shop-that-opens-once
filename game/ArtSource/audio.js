@@ -145,6 +145,22 @@
         if (v.s === 3) v.note(v.ch[1 + v.bar % 2], { ...GUITAR, vol: 0.014, dec: 0.9 });
       },
     },
+    /* Senandung Senja's song from her rock at dusk, in place of the fishing music while she sings: the jetty's chords
+       in D major at 66, a wordless voice swelling into each note, a harp rolling up and down every bar's chord, and a
+       soft pad under it. */
+    senandung: {
+      lp: 1500, wet: 0.42, oct: 0, bpm: 66,
+      lead: { type: 'sine', partials: [[1, 1, 1], [2, 0.12, 0.6], [3, 0.05, 0.4]], lp: 1500, vol: 0.06, atk: 0.18, dec: 2.4 },
+      prog: 'D D Bm Bm G G A A D D Bm Bm G A D D'.split(' '),
+      mel: tune(`A4 . D5 . F#5 . | E5 . . . . . | D5 . B4 . A4 . | B4 . . . . . |
+                 G4 . B4 . D5 . | E5 . . . D5 . | C#5 . . . E5 . | A4 . . . . . |
+                 A4 . D5 . F#5 . | A5 . . . F#5 . | E5 . D5 . B4 . | D5 . . . . . |
+                 B4 . D5 . G5 . | F#5 . . . E5 . | D5 . . . . . | . . . . . .`),
+      comp(v) {
+        v.note([v.bass + 12, v.ch[0], v.ch[1], v.ch[2], v.ch[1], v.ch[0]][v.s] + 12, { ...GUITAR, lp: 3000, vol: 0.016, dec: 1.6 });
+        if (v.s === 0) v.note(v.bass, { partials: WARM, vol: 0.02, atk: 0.8, dec: 4.5 });
+      },
+    },
   };
 
   const CAPTIONS = {
@@ -733,6 +749,8 @@
     },
     // a soft bell-flute; the near-octave partial gives it a slow shimmer
     helen: (s, t) => s._note(t, 440, { partials: [[1, 1, 1], [2.006, 0.18, 0.6]], vol: 0.06, dec: 0.08, atk: 0.008 }),
+    // Senandung Senja: a high sung vowel, her song's voice, a shimmer in it like light on the sea
+    senandung: (s, t) => s._note(t, 520, { partials: [[1, 1, 1], [2.004, 0.22, 0.6], [3, 0.05, 0.3]], vol: 0.055, dec: 0.12, atk: 0.015 }),
     pip: (s, t) => s._note(t, 680, { type: 'square', lp: 2600, vol: 0.035, dec: 0.035, atk: 0.002 }),
     nora: (s, t) => s._note(t, 260, { type: 'triangle', lp: 1100, vol: 0.08, dec: 0.1, atk: 0.012 }),
     // a shutter's click with the tone under it
