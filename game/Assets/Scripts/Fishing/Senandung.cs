@@ -13,14 +13,14 @@ namespace Shop
     public static class Senandung
     {
         public const string Id = "senandung_senja", Name = "Senandung Senja", Epithet = "The mermaid who sings at dusk";
-        public const string Weather = "Dusk, no rain", Songs = "Songs", Place = "She sings from the rock off the jetty's end.";
+        public const string Weather = "Dusk, no rain", Songs = "Songs";
         public const string Arlo = "She sings to whoever is listening. Lucky us.";
         /// <summary>Her line once every mythic is met.</summary>
         public const string AllMet = "You've met them all now. So this evening I sang just for you.";
         /// <summary>Seconds of her visit: her song, her words after it, and gone by Gone.</summary>
         public const float Song = 20, Speaking = 5, Gone = Song + Speaking + 2.5f;
         /// <summary>Every word her page and her visit write.</summary>
-        public static readonly string[] Words = { Name, Epithet, Weather, Songs, Place, Arlo, AllMet };
+        public static readonly string[] Words = { Name, Epithet, Weather, Songs, Arlo, AllMet };
 
         static Mythic Record => Catches.Met(Id);
 
