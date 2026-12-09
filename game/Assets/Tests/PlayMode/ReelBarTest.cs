@@ -159,5 +159,39 @@ namespace Shop.Tests
             Assert.AreEqual(1, b.Meter);
             Assert.AreEqual(zone, b.ZoneY);
         }
+        [Test]
+        public void ASerpentSwingsFromEndToEnd()
+        {
+            // Naga Kabut's line weaves: each new place he picks is in the other half of the column from where he is, so
+            // over a fight he crosses it far more often than an estuary mythic's wandering
+            int Swings(ReelKind kind) => Enumerable.Range(1, 10).Sum(seed =>
+            {
+                var b = Bar(kind, seed);
+                var half = (ReelBar.Column - b.FishHeight) / 2f;
+                var (high, swings) = (b.FishY > half, 0);
+                for (var t = 0f; t < 60 && !b.Landed && !b.Lost; t += Dt)
+                {
+                    b.Step(Dt, Attentive(b));
+                    if (Mathf.Abs(b.FishY - half) > 6 && b.FishY > half != high) (high, swings) = (!high, swings + 1);
+                }
+                return swings;
+            });
+            var (coil, mythic) = (Swings(ReelKind.Coil), Swings(ReelKind.Mythic));
+            Assert.GreaterOrEqual(coil, 20, "he crosses the column again and again");
+            Assert.Greater(coil, mythic * 2, $"far more than Raja Muara's {mythic}");
+        }
+
+        [Test]
+        public void AnAttentivePlayerLandsASerpentButACarelessOneDoesNot()
+        {
+            Assert.GreaterOrEqual(Enumerable.Range(1, 10).Count(seed => Play(Bar(ReelKind.Coil, seed), 60)), 8);
+            var never = Enumerable.Range(1, 10).Count(seed =>
+            {
+                var b = Bar(ReelKind.Coil, seed);
+                for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt) b.Step(Dt, false);
+                return b.Landed;
+            });
+            Assert.LessOrEqual(never, 1);
+        }
     }
 }
