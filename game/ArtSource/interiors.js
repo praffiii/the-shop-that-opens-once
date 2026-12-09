@@ -1640,6 +1640,90 @@
     obbo
     .oo.`, { o: 'ink', b: 'brass1' });
 
+  // The post-game's lost things, lifted off the sea floor on the cast after Senandung Senja's song, one each time.
+  // Marcus's letter to Helen, 1952, that never came: in a sea-glass bottle, rolled and tied, a cork in its neck (bottle);
+  // out and unrolled, her name at the top, M. and the year at its foot (letter).
+  const GLASS = { o: 'water6', ol: 'water5', h: 'white', b: 'water2', s: 'water3' };
+  LG.bottle_letter = (v = 'bottle') => {
+    if (v === 'letter') {
+      const [c, x] = canvas(36, 44);
+      x.drawImage(bevel(mask(36, 44, g => rect(g, 2, 1, 32, 42, '#000')), { o: 'dirt3', ol: 'dirt2', h: 'white', b: 'cream1', s: 'cream2' }, 1, 2), 0, 0);
+      for (const y of [4, 39]) rect(x, 3, y, 30, 1, 'cream2');    // curled at both ends from seventy years rolled
+      text(x, 'HELEN', 6, 7, 'wood4');
+      for (let y = 15; y < 31; y += 3) for (let i = 6; i < 30 - (y * 3) % 7; i++) if ((i + y) % 6 !== 0) dot(x, i, y + ((i >> 1) % 2), 'wood3');
+      text(x, 'M. 1952', 8, 33, 'wood4');
+      return c;
+    }
+    const [c, x] = canvas(48, 22);
+    x.drawImage(bevel(mask(48, 22, g => { rect(g, 13, 2, 33, 18, '#000'); rect(g, 5, 7, 9, 8, '#000'); poly(g, [[13, 2], [13, 20], [9, 15], [9, 7]], '#000'); }), GLASS, 1, 1), 0, 0);
+    rect(x, 17, 7, 25, 8, 'cream0'); rect(x, 17, 14, 25, 1, 'cream2'); rect(x, 28, 7, 2, 8, 'red');   // the letter, tied
+    rect(x, 16, 4, 22, 1, 'water0'); dot(x, 40, 4, 'white');          // the glass's sheen
+    rect(x, 1, 8, 5, 6, 'wood2'); rect(x, 1, 8, 5, 1, 'wood1'); rect(x, 1, 13, 5, 1, 'wood3');   // the cork
+    for (const [a, b] of [[20, 18], [23, 19], [37, 18], [42, 17]]) dot(x, a, b, 'stone1');      // barnacles
+    return c;
+  };
+  SM.bottle_letter = () => S(`
+    .....oooooooooo
+    .ooooghhggggggo
+    occooggwwrwwwgo
+    occooggwwrwwwgo
+    .oooogggggggggo
+    .....oooooooooo`, { o: 'water6', g: 'water2', h: 'white', w: 'cream0', r: 'red', c: 'wood2' });
+  XS.bottle_letter = () => S(`
+    ...oooooo
+    oooggwwgo
+    ocoggwrgo
+    oooggwwgo
+    ...oooooo`, { o: 'water6', g: 'water2', w: 'cream0', r: 'red', c: 'wood2' });
+
+  // Grandma Nora's silver ring, a little sea-blue stone on it, lost off the jetty the storm night she got the children in.
+  LG.nora_ring = () => {
+    const [c, x] = canvas(30, 32);
+    disc(x, 15, 18, 12, (d, lit) => d > 11.2 ? 'iron4' : d > 7.6 ? (lit > 0.5 ? 'iron0' : lit > 0 ? 'iron1' : lit > -0.5 ? 'iron2' : 'iron3') : d > 6.8 ? 'iron4' : null);
+    disc(x, 15, 5, 4.5, (d, lit) => d > 3.8 ? 'iron4' : lit > 0.4 ? 'water0' : lit > -0.3 ? 'water1' : 'water3');
+    dot(x, 14, 3, 'white'); glint(x, 9, 11, 1);
+    return c;
+  };
+  SM.nora_ring = () => S(`
+    ...oooo...
+    ..obBBbo..
+    .oaooooco.
+    oao....oco
+    oao....oco
+    oao....oco
+    oao....oco
+    .oaooooco.
+    ..oaaccco.
+    ...oooo...`, { o: 'ink', a: 'iron0', c: 'iron2', b: 'water1', B: 'water0' });
+  XS.nora_ring = () => S(`
+    .ob.
+    o..o
+    o..o
+    .oo.`, { o: 'iron2', b: 'water1' });
+
+  // Captain Bram's wooden train whistle, carved for the children on the last train, a little engine cut along its side.
+  const WHISTLE = { o: 'wood5', ol: 'wood4', h: 'wood0', b: 'wood1', s: 'wood2' };
+  LG.train_whistle = () => {
+    const [c, x] = canvas(46, 18);
+    x.drawImage(bevel(mask(46, 18, g => { rect(g, 9, 3, 35, 12, '#000'); poly(g, [[1, 7], [9, 4], [9, 14], [1, 11]], '#000'); }), WHISTLE, 1, 2), 0, 0);
+    rect(x, 15, 4, 5, 4, 'wood5'); rect(x, 15, 7, 5, 1, 'wood4');     // the window it sings through
+    // the engine carved along it: a boiler, a cab, a funnel and two wheels
+    rect(x, 24, 8, 10, 3, 'wood3'); rect(x, 34, 6, 4, 5, 'wood3'); rect(x, 26, 6, 2, 2, 'wood3');
+    for (const a of [27, 33]) { dot(x, a, 12, 'wood4'); dot(x, a + 1, 12, 'wood4'); }
+    return c;
+  };
+  SM.train_whistle = () => S(`
+    ....oooooooooo
+    ooooabbkbbbbbo
+    oaaabbbbbbbbbo
+    oaccbcbcbcbcco
+    ooooccccccccco
+    ....oooooooooo`, { o: 'ink', a: 'wood0', b: 'wood1', c: 'wood2', k: 'wood5' });
+  XS.train_whistle = () => S(`
+    ..oooooo
+    oobbkbbo
+    ..oooooo`, { o: 'wood5', b: 'wood1', k: 'ink' });
+
   // Day 8: Valdo's contract torn in two before the whole village, the halves apart, scraps on the wind.
   const SHEET = { o: 'stone3', ol: 'stone2', h: 'white', b: 'cream0', s: 'cream1' };
   LG.contract_torn = () => {
