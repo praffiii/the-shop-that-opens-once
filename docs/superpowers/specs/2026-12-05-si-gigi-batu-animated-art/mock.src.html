@@ -1,0 +1,1833 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Si Gigi Batu bergerak · v6</title>
+<style>
+/*FONT*/
+:root{--bg:#1c1714;--ink:#f3e9d6;--soft:#b9a98f;--gold:#f7cf6a;--line:#3a302a;--chip:#2a221d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font:400 30px Pix,monospace;color:var(--gold);margin:0 0 6px}
+h2{font:400 22px Pix,monospace;color:var(--gold);margin:34px 0 8px}
+p,li{max-width:82ch}
+.note{color:var(--soft)}
+.stage{position:relative;border:1px solid var(--line);background:#111;aspect-ratio:16/9;overflow:hidden;container-type:inline-size}
+.stage canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.sub,.card{background:#fff8e6;color:#2a1b22;border:max(1.5px,0.16cqw) solid #2a1b22;border-radius:max(2px,0.31cqw);box-shadow:inset max(1.5px,0.16cqw) max(1.5px,0.16cqw) 0 #fff,inset calc(max(1.5px,0.16cqw)*-1) calc(max(1.5px,0.16cqw)*-1) 0 #f5e6c8;font:400 1.56cqw/1.36 Pix,monospace;text-align:left;pointer-events:none}
+.sub{position:absolute;left:1.25%;top:2.22%;width:39.06%;padding:0.78cqw 1.25cqw;display:none}
+.sub b{color:#2f6fae;font-weight:400}
+.card{position:absolute;right:3%;top:5%;width:38%;padding:0.94cqw 1.25cqw;display:none;align-items:center;gap:0.94cqw;will-change:transform,opacity}
+.card-slot{width:4.69cqw;height:4.69cqw;flex:0 0 auto;background:#f5e6c8;border:max(1.5px,0.16cqw) solid #2a1b22;border-radius:max(2px,0.31cqw);box-shadow:inset max(1.5px,0.16cqw) max(1.5px,0.16cqw) 0 #e3cfa6,inset calc(max(1.5px,0.16cqw)*-1) calc(max(1.5px,0.16cqw)*-1) 0 #fff;display:flex;align-items:center;justify-content:center}
+.card-slot img{width:5cqw;height:5cqw;max-width:none;display:block;image-rendering:pixelated}
+.card-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.31cqw;line-height:1.28}
+.card-title,.card-line{color:#2a1b22}
+.card-footer{color:#a8732f}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font:400 20px Pix,monospace;color:var(--soft)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
+button{font:400 16px Pix,monospace;background:var(--chip);color:var(--ink);border:1px solid var(--line);padding:5px 12px;cursor:pointer}
+button.on{background:var(--gold);color:#2a1b22;border-color:var(--gold)}
+input[type=range]{flex:1;min-width:200px;accent-color:#f7cf6a}
+.time{font:400 16px Pix,monospace;color:var(--soft);min-width:64px;text-align:right}
+.beats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.beats button{font-size:14px;padding:3px 9px}
+.now{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--gold);background:#231c18;min-height:4.8em}
+.now h3{margin:0 0 4px;font:400 18px Pix,monospace;color:var(--gold)}
+.now p{margin:0}
+table{border-collapse:collapse;margin:8px 0;width:100%}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{color:var(--gold);font-weight:600}
+.poses-strip{display:grid;grid-template-columns:1fr;gap:12px;margin:10px 0 8px}
+.poses-arlo{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px;margin:12px 0 8px}
+.pose-card{background:#231c18;border:1px solid var(--line);padding:10px 12px}
+.pose-card h3{margin:0 0 2px;font:400 17px Pix,monospace;color:var(--gold)}
+.pose-card .pose-desc{margin:0 0 8px;font-size:13px;color:var(--soft)}
+.pose-compare{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+.pose-group{display:flex;flex-direction:column;gap:6px}
+.pose-group-label{font:400 12px Pix,monospace;color:var(--soft);letter-spacing:0.03em}
+.pose-group.v6 .pose-group-label{color:var(--gold)}
+.pose-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.pose-slot{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pose-slot canvas{image-rendering:pixelated;background:#141219;border:1px solid #352d36;display:block}
+.pose-slot canvas.zoom{width:120px;height:120px}
+.pose-slot canvas.real{width:40px;height:40px}
+.pose-slot.old canvas{border-color:#543737}
+.pose-slot.new canvas{border-color:#6b5c34}
+.pose-slot span{font:400 12px Pix,monospace;color:var(--soft)}
+.pose-slot.new span{color:var(--ink)}
+.pose-arrow{font:400 18px Pix,monospace;color:var(--gold);padding-bottom:68px}
+.pose-divider{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+.pose-1x-row{display:flex;align-items:center;gap:10px;margin-top:4px;padding-top:6px;border-top:1px dashed #332a24}
+.pose-1x-tag{font:400 12px Pix,monospace;color:var(--soft);min-width:44px}
+@media(max-width:640px){.sub,.card{font-size:2.1cqw}}
+</style>
+</head>
+<body>
+<main>
+<h1>Si Gigi Batu · bergerak</h1>
+<p class="note">Mock animasi v6 untuk "fully animated". Semua gambar Si Gigi Batu serta sprite dasar Satria dan Arlo diambil langsung dari aset game di piksel dunia 320 × 180. Di v6: hanya tiga pose reaksi Satria yang digambar ulang agar siluetnya bersih di ukuran asli game (<code>knocked</code>, <code>rise</code>, <code>shield</code>) — joran selalu di satu sisi tanpa menyilang badan, lengan terpisah bersih, dan lengan penangkis terpisah tegas dari wajah. Arlo (<code>startled</code>, <code>shield</code>), makhluk, latar, waktu, dan kartu tetap persis seperti v5.</p>
+
+<div class="stage" id="stage">
+  <canvas id="cv" width="320" height="180"></canvas>
+  <div class="sub" id="sub"></div>
+  <div class="card" id="card">
+    <div class="card-slot"><img src="%TOOTH%" alt=""></div>
+    <div class="card-body">
+      <div class="card-title">Si Gigi Batu</div>
+      <div class="card-line">Bertemu</div>
+      <div class="card-footer">Halaman emas di Jurnal</div>
+    </div>
+  </div>
+  <div class="loading" id="loading">Menggambar Si Gigi Batu…</div>
+</div>
+
+<div class="bar">
+  <button id="play">Jeda</button>
+  <button id="restart">Ulang</button>
+  <input type="range" id="scrub" min="0" max="1000" value="0">
+  <span class="time" id="time">0.0 s</span>
+</div>
+<div class="bar">
+  <button data-mode="new" class="on">Baru</button>
+  <button data-mode="old">Lama (game sekarang)</button>
+  <span style="width:12px"></span>
+  <button data-path="met" class="on">Bertemu</button>
+  <button data-path="away">Lepas</button>
+  <span style="width:12px"></span>
+  <button data-speed="1" class="on">1×</button>
+  <button data-speed="0.5">½×</button>
+  <button data-speed="0.25">¼×</button>
+</div>
+<div class="beats" id="beats"></div>
+<div class="now" id="now"><h3></h3><p></p></div>
+
+<h2>Pose baru</h2>
+<p class="note">Perbandingan <b>Satria v5 vs v6</b> berdampingan di ukuran diperbesar (3× = 120 × 120) dan ukuran asli game (1× = 40 × 40) di atas latar gelap polos (garis tipis = garis kaki y = 37). Koordinat tangan joran (<code>hand</code>) tertera di bawah setiap frame. Pose Arlo yang sudah disetujui di v5 ditampilkan di bawahnya tanpa perubahan.</p>
+<div class="poses-strip" id="poses-strip"></div>
+<div class="poses-arlo" id="poses-arlo"></div>
+
+<h2>Yang berubah per beat</h2>
+<table>
+<tr><th>Beat</th><th>Sekarang di game</th><th>Di mock v6 ini</th></tr>
+<tr><td>Sirip</td><td>Meluncur ke kiri, buih 3 frame, hilang 1 frame; Satria &amp; Arlo diam.</td><td>Sirip naik-turun dan menyelam halus; Satria condong ke depan menatap, Arlo terkejut (<code>startled</code>) mundur selangkah dengan antena tegak dan kedua tangan terangkat.</td></tr>
+<tr><td>Napas</td><td>Bayangan muncul dan bergeser lurus; Satria &amp; Arlo diam.</td><td>Siluet ikan organik di air terbuka; Satria mematung menahan napas sedikit tertekan, Arlo bicara (<code>talk</code>) lalu sedikit mundur waspada.</td></tr>
+<tr><td>Gigitan &amp; tarikan</td><td>Bayangan diam; Satria &amp; Arlo diam di tempat.</td><td>Satria tersentak maju oleh tali lalu terseret ke tepi dan menahan kuat (<code>reel</code>) dengan debu &amp; keringat; Arlo terkejut (<code>startled</code>) lalu berlari ke belakang joran untuk ikut menarik (<code>haul</code>).</td></tr>
+<tr><td>Naik</td><td>Kepala meluncur naik lalu diam; Satria &amp; Arlo tidak bereaksi.</td><td>Di balik tirai buih ledakan, Satria terhempas mundur (<code>slip</code>) lalu jatuh terduduk rebah di papan (<code>knocked</code>) bertumpu satu tangan, kaki terjulur, menatap ke atas sambil tetap menggenggam joran; Arlo terkejut (<code>startled</code>) mundur jauh.</td></tr>
+<tr><td>Mata</td><td>Selaput naik 4 langkah.</td><td>Transisi gelap singkat; pupil menyempit 8 langkah, selaput naik 14 langkah, air mengalir di alis dan pipi.</td></tr>
+<tr><td>Rahang</td><td>Langsung ganti frame tertutup; Satria &amp; Arlo diam.</td><td>Rahang mengayun dan terkatup keras dengan getaran layar; Satria tersentak di posisi <code>knocked</code> mengikuti getaran, Arlo ikut tersentak mundur (<code>startled</code>).</td></tr>
+<tr><td>Tenggelam</td><td>Berganti ke ekor dengan percikan; karakter diam.</td><td>Kepala menyelam diagonal dan kail terlepas; Satria perlahan bangkit (<code>knocked</code> → <code>rise</code> → <code>idle</code>) dengan joran tetap terangkat bersih di atas papan, Arlo kembali tenang bicara.</td></tr>
+<tr><td>Ekor</td><td>4 frame naik lalu memudar; karakter diam.</td><td>Ekor sabit menampar air keras; Satria membungkuk memejamkan mata sambil mengangkat lengan menangkis semburan (<code>shield</code>) dengan joran tetap di tangan, Arlo merunduk menutupi kepala dengan kedua lengan (<code>shield</code>).</td></tr>
+<tr><td>Kartu &amp; Lepas</td><td>Kartu muncul-hilang 1 frame; karakter tetap kaku.</td><td>Saat kartu, Satria terengah (<code>tired</code>) dan Arlo bicara lalu tenang; saat lepas, Satria terseret, tali putus memantul lalu terengah (<code>tired</code>), sementara Arlo terkejut sebentar (<code>startled</code>) lalu diam membisu.</td></tr>
+</table>
+<p class="note">Kalau pose baru dan gerakan yang terasa pas sudah disetujui, pose baru bisa langsung dipindah ke <code>game/ArtSource/chars.js</code>.</p>
+</main>
+<script>/*ART*/</script>
+<script>/*CAST_NEW*/</script>
+<script>/*CAST_V5_REF*/</script>
+<script>
+'use strict';
+const SRC = {
+  storm: '%BG_STORM%', calm: '%BG_CALM%', props: '%PROPS%',
+  stormNC: '%BG_STORM_NC%', calmNC: '%BG_CALM_NC%', propsNC: '%PROPS_NC%',
+  float: '%FLOAT%', hook: '%HOOK%',
+  courier: '%CHAR_COURIER%', arlo: '%CHAR_ARLO%'
+};
+const CHARS = /*CHARS_JSON*/;
+const G = window.GIGI, W = 320, H = 180, K = G.col, N = W * H, BGN = 24;
+const TOP_PAD = G.TOP_PAD, EYE_PAD = G.EYE_PAD;
+const FEET = 120, COURIER_X = 176, ARLO_X = 116, HAUL_X = 158, WATER = 133, HORIZON = 72, ROD_LEN = 30;
+const CELL = CHARS.cell[0], FEET_X = CHARS.feet[0], FEET_Y = CHARS.feet[1];
+const abgr = v => v ? (0xff000000 | (v & 0xff) << 16 | (v >> 8 & 0xff) << 8 | (v >> 16 & 0xff)) >>> 0 : 0;
+const conv = px => { const o = new Uint32Array(px.length); for (let i = 0; i < px.length; i++) o[i] = abgr(px[i]); return o; };
+const C = Object.fromEntries(Object.entries(K).map(([k, v]) => [k, abgr(v)]));
+const LINE = abgr(0x1fffaf0);
+const ROD_CANE = abgr(0x6b4128), ROD_NODE = abgr(0xf7cf6a), ROD_REEL = abgr(0xc9952f);
+const ANT_SHADOW = (0xff000000 | (110 << 16) | (50 << 8) | 60) >>> 0;
+const DUST_COL = abgr(0xece4d4), SPRAY_COL = abgr(0xb3f1f5), INK_COL = abgr(0x2a1b22);
+const pixRound = v => Math.floor(v + 0.5);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const easeOut = k => 1 - (1 - k) ** 3;
+const easeIn = k => k * k * k;
+const easeIO = k => k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+const smooth = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+const backOut = (k, c = 1.35) => 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2;
+const span = (t, a, b) => clamp((t - a) / (b - a));
+function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+
+// ---- pictures
+const img = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+function pixels(im, x = 0, y = 0, w = im.width, h = im.height) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.drawImage(im, -x, -y); return new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
+}
+
+const SHUT_STEPS = [-0.08, 0, 0.04, 0.14, 0.28, 0.45, 0.64, 0.82, 0.94, 1];
+const GILL_STEPS = [0, 0.35, 0.7, 1];
+const PUPIL_STEPS = [-0.06, 0, 0.12, 0.28, 0.48, 0.68, 0.85, 1];
+const MEM_STEPS = 14;
+
+let bg, bgNC, props, propsNC, floatPx, hookPx, sheets = {}, SPRINGS = {}, A = {};
+async function load() {
+  const [st, ca, pr, stNC, caNC, prNC, fl, hk, chC, chA] = await Promise.all([
+    SRC.storm, SRC.calm, SRC.props, SRC.stormNC, SRC.calmNC, SRC.propsNC,
+    SRC.float, SRC.hook, SRC.courier, SRC.arlo
+  ].map(img));
+  bg = { storm: [], calm: [] };
+  bgNC = { storm: [], calm: [] };
+  for (let i = 0; i < BGN; i++) {
+    bg.storm.push(pixels(st, 0, i * H, W, H)); bg.calm.push(pixels(ca, 0, i * H, W, H));
+    bgNC.storm.push(pixels(stNC, 0, i * H, W, H)); bgNC.calm.push(pixels(caNC, 0, i * H, W, H));
+  }
+  props = pixels(pr); propsNC = pixels(prNC);
+  floatPx = { w: fl.width, h: fl.height, p: pixels(fl) }; hookPx = { w: hk.width, h: hk.height, p: pixels(hk) };
+  sheets.courier = { w: chC.width, h: chC.height, p: pixels(chC) };
+  sheets.arlo = { w: chA.width, h: chA.height, p: pixels(chA) };
+  window.CAST_NEW.register(CHARS);
+  renderPoseStrip(chC, chA);
+  SPRINGS.met = bakeSprings('met');
+  SPRINGS.away = bakeSprings('away');
+  await new Promise(r => setTimeout(r, 20));
+  // Legacy (Lama) assets — exact comparison with shipped game
+  A.finShadowOld = conv(G.finShadow(false));
+  A.breathOld = conv(G.breathShadow(false));
+  A.finOld = [0, 1, 2].map(f => conv(G.fin(f, 0)));
+  A.riseOld = { 0: conv(G.rise(0, 0, false)), 1: conv(G.rise(1, 0, false)) };
+  A.collarOld = conv(G.collar(0, 0));
+  A.leaveOld = [100, 66, 32, 0].map(s => conv(G.leave(s, 0, true)));
+  A.gazeOld = {}; for (const p of [0, .2, .41, .7, 1]) A.gazeOld[p] = conv(G.gaze(p, 0));
+
+  // New (Baru v3) assets (underwater shadows are computed dynamically per frame via G.fishShadowField / G.leaveShadowField)
+  A.rise = {};
+  for (const s of SHUT_STEPS) {
+    const gs = (s === 0 || s === 0.04 || s === 1) ? GILL_STEPS : [0];
+    for (const g of gs) A.rise[s + '/' + g] = conv(G.rise(s, g, true));
+  }
+  A.gazeQ = PUPIL_STEPS.map(q => conv(G.gaze(0, q, { pad: EYE_PAD, withRunnels: false })));
+  A.gazeM = [];
+  for (let k = 1; k <= MEM_STEPS; k++) A.gazeM.push(conv(G.gaze(k / MEM_STEPS, 1, { pad: EYE_PAD, withRunnels: false })));
+
+  // Father's hook, free, cut out of the leaving frame
+  const a = G.leave(0, 0, true), b = G.leave(0, 0, false); A.freeHook = [];
+  for (let y = 105; y < 140; y++) for (let x = 220; x < 240; x++) { const i = y * W + x; if (a[i] !== b[i]) A.freeHook.push([x - 231, y - 117, abgr(a[i])]); }
+}
+
+// ---- drawing into the frame
+const buf = new Uint32Array(N);
+function mix(a, b, k) {
+  if (k >= 1) return b; if (k <= 0) return a;
+  const r = lerp(a & 255, b & 255, k), g = lerp(a >> 8 & 255, b >> 8 & 255, k), bl = lerp(a >> 16 & 255, b >> 16 & 255, k);
+  return (0xff000000 | Math.round(bl) << 16 | Math.round(g) << 8 | Math.round(r)) >>> 0;
+}
+function put(x, y, c, k = 1) { x = Math.round(x); y = Math.round(y); if (x < 0 || x >= W || y < 0 || y >= H || !c) return; const i = y * W + x; buf[i] = k >= 1 ? c : mix(buf[i], c, k); }
+function blit(L, dx = 0, dy = 0, k = 1, warp = null, keep = null) {
+  if (k <= 0) return;
+  const h = L.length / W;
+  for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) {
+    const v = L[y * W + x]; if (!v) continue;
+    const X = x + dx, Y = y + dy + (warp ? warp(x) : 0);
+    if (X < 0 || X >= W || Y < 0 || Y >= H || (keep && !keep(X, Y))) continue;
+    const i = Y * W + X; buf[i] = k >= 1 ? v : mix(buf[i], v, k);
+  }
+}
+function blitTall(L, dx = 0, dy = 0, k = 1, yOff = TOP_PAD, keep = null) {
+  if (k <= 0) return;
+  const h = L.length / W;
+  for (let by = 0; by < h; by++) {
+    const Y = by - yOff + dy;
+    if (Y < 0 || Y >= H) continue;
+    const row = by * W;
+    for (let x = 0; x < W; x++) {
+      const v = L[row + x]; if (!v) continue;
+      const X = x + dx;
+      if (X < 0 || X >= W || (keep && !keep(X, Y))) continue;
+      const i = Y * W + X; buf[i] = k >= 1 ? v : mix(buf[i], v, k);
+    }
+  }
+}
+function sprite(S, x0, y0, maxY = H) {
+  x0 = Math.round(x0); y0 = Math.round(y0);
+  for (let y = 0; y < S.h; y++) {
+    if (y0 + y > maxY) continue;
+    for (let x = 0; x < S.w; x++) { const v = S.p[y * S.w + x]; if (v >>> 24 > 128) put(x0 + x, y0 + y, v | 0xff000000); }
+  }
+}
+function line(x0, y0, x1, y1, c) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { put(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+function sagLine(a, b, sag) {
+  let px = a[0], py = a[1];
+  for (let i = 1; i <= 24; i++) { const k = i / 24, x = lerp(a[0], b[0], k), y = lerp(a[1], b[1], k) + Math.sin(k * Math.PI) * sag; line(px, py, x, y, LINE); px = x; py = y; }
+}
+const TIP = [201, 101], LAND = [262, 147], CORNER = [255, 76];
+function drawFloat(dip, maxY = H) { sprite(floatPx, LAND[0] - 3, LAND[1] - 9 + dip, maxY); }
+function ring(x, y, age, reach = 12, kMul = 1) {
+  if (age < 0 || age > 1.5) return;
+  const r = Math.round(3 + easeOut(age / 1.5) * reach * 1.3), k = (1 - (age / 1.5) ** 1.8) * kMul;
+  if (k <= 0.02) return;
+  for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) > r - 3 || dx % 3 === 0) put(x + dx, y + Math.round(Math.abs(dx) * .12), Math.abs(dx) > r - 2 ? C.FOAM_HI : C.FOAM_MID, k);
+}
+
+// ---- droplets: pure functions of time
+function burst(t, t0, n, seed, x0, x1, y0, vx0, vx1, vy0, vy1, cols, g = 145, floor = 148, life = 2.0) {
+  const age = t - t0; if (age < 0 || age > life) return;
+  const fade = age > life * 0.72 ? 1 - span(age, life * 0.72, life) : 1;
+  for (let i = 0; i < n; i++) {
+    const r = k => hash(seed * 997 + i * 13 + k);
+    const x = lerp(x0, x1, r(1)) + lerp(vx0, vx1, r(2)) * age;
+    const y = lerp(y0, y0 + 2, r(3)) + lerp(vy0, vy1, r(4)) * age + .5 * g * age * age;
+    if (y > floor) continue;
+    put(x, y, cols[i % cols.length], fade);
+    if (i % 3 === 0) put(x, y - 1, cols[(i + 1) % cols.length], fade);
+  }
+}
+function drips(t, a, b, rate, seed, pts, g = 215, floor = 146) {
+  const n = Math.ceil((b - a) * rate);
+  for (let i = 0; i < n; i++) {
+    const t0 = a + (i + hash(seed + i)) / rate, age = t - t0; if (age < 0 || age > 1.3) continue;
+    const p = pts(t0, hash(seed * 7 + i));
+    const y = p[1] + .5 * g * age * age;
+    if (y <= floor) {
+      put(p[0], y, C.FOAM_HI); put(p[0], y - 1, C.FOAM_MID);
+    } else {
+      // tiny splash tick when each drip hits the glassy sea
+      const hitT = Math.sqrt(Math.max(0, 2 * (floor - p[1]) / g));
+      const splashAge = age - hitT;
+      if (splashAge >= 0 && splashAge < 0.22) {
+        const sk = 1 - splashAge / 0.22, sp = Math.round(1 + splashAge * 14);
+        put(p[0] - sp, floor, C.FOAM_MID, sk * .8);
+        put(p[0] + sp, floor, C.FOAM_MID, sk * .8);
+        if (splashAge < 0.1) put(p[0], floor - 1, C.FOAM_HI, sk);
+      }
+    }
+  }
+}
+
+// ---- the timeline
+const T = { fin: 0, breath: 6, bite: 9, fight: 10, rise: 14 };
+const R = {
+  burst: .48, up: 2.05,
+  eyeIn: 3.45, eyeOut: 6.05,
+  brace: 6.25, snap: 6.45, snapEnd: 6.69,
+  sinkFrom: 7.18, sinkTo: 8.38,
+  tailFrom: 8.20, tailTop: 9.15, tailDown: 9.55, tailEnd: 10.22,
+  fadeEnd: 11.25, card: 11.35, cardEnd: 13.55
+};
+let mode = 'new', path = 'met';
+const length = () => path === 'away' ? 18 : mode === 'old' ? T.rise + 13.6 : T.rise + 15.55;
+const cardAt = () => T.rise + (mode === 'old' ? 10 : R.card);
+const cardEnd = () => cardAt() + (mode === 'old' ? 1.6 : (R.cardEnd - R.card));
+function calmAt(t) {
+  if (t < T.breath) return 0;
+  const back = path === 'away' ? 15 : cardEnd();
+  return t < back ? span(t, T.breath, T.breath + .5) : 1 - span(t, back, back + 2);
+}
+
+const BEATS = [
+  ['Sirip', T.fin, 'Sirip naik-turun mengikuti ombak lalu menyelam halus. Satria condong ke depan menatap; Arlo terkejut (startled) dengan antena tegak dan kedua tangan terangkat sambil mundur selangkah.', 'Sirip meluncur dengan 3 frame buih, lalu hilang dalam satu frame saat napas tertahan; Satria & Arlo diam.'],
+  ['Napas tertahan', T.breath, 'Bayangan ikan organik meluncur di laut tenang. Satria mematung menahan napas dengan sedikit squash; Arlo berbicara (talk) lalu sedikit mundur waspada.', 'Bayangan muncul dan bergeser lurus; Satria & Arlo diam.'],
+  ['Gigitan & tarikan', T.bite, 'Pelampung terbenam dengan cipratan; Satria tersentak maju lalu terseret dan menahan keras (reel) dengan debu & keringat. Arlo terkejut (startled) lalu berlari membantu menarik di belakang joran (haul).', 'Bayangan diam di bawah pelampung selama tarikan; Satria & Arlo diam.'],
+  ['Naik', T.rise, 'Air meledak jadi tirai buih saat kepala melesat naik. Satria terhempas mundur (slip) lalu jatuh terduduk rebah di papan (knocked) bertumpu satu tangan sambil menatap ke atas dan tetap menggenggam joran; Arlo terkejut (startled) mundur jauh.', 'Kepala dan buihnya meluncur naik bersama, lalu diam; karakter tidak bereaksi.'],
+  ['Mata', T.rise + R.eyeIn, 'Transisi gelap singkat; pupil menyempit halus dalam 8 langkah, lalu selaput naik mulus 14 langkah. Air mengalir turun di alis dan pipi saat bingkai bernapas.', 'Selaput naik dalam 4 langkah.'],
+  ['Rahang', T.rise + R.eyeOut, 'Rahang mengayun dan terkatup keras dengan getaran layar serta semburan buih. Satria tersentak di posisi knocked mengikuti getaran; Arlo ikut tersentak mundur (startled).', 'Langsung berganti ke frame rahang tertutup; karakter diam.'],
+  ['Tenggelam', T.rise + R.sinkFrom, 'Kepala meluncur diagonal kembali ke laut dan kail Ayah terlepas mengayun bebas. Satria perlahan bangkit (knocked → rise → idle) dengan joran tetap terangkat bersih; Arlo kembali tenang bicara.', 'Tidak ada: berganti ke ekor dengan percikan; karakter diam.'],
+  ['Ekor', T.rise + R.tailFrom + .25, 'Ekor sabit mengayun naik lalu menampar air keras. Satria membungkuk menangkis semburan (shield) sambil tetap memegang joran; Arlo merunduk menutupi kepala dengan kedua lengan (shield).', 'Ekor naik dalam 4 frame, diam, lalu memudar; karakter diam.'],
+  ['Kartu', T.rise + R.card, 'Kartu "Bertemu" muncul dan memudar halus sementara badai kembali. Satria terengah kelelahan (tired); Arlo menyelesaikan kata-katanya (talk) lalu tenang.', 'Kartu "Bertemu" muncul dan hilang dalam satu frame; karakter tetap kaku.'],
+];
+const AWAY = [['Lepas', 13, 'Tali putus dan memantul kendur sementara bayangan menyelam menjauh. Satria tersentak balik dari tarikan lalu terengah (tired); Arlo mundur diam membisu.', 'Dia hilang dalam satu frame, ada riak dan cipratan; karakter diam.']];
+const beats = () => path === 'away' ? [...BEATS.slice(0, 3), ...AWAY] : BEATS;
+const SUBS = [
+  [T.fin + .6, T.fin + 4.6, 'Si Gigi Batu... dia cuma lewat kalau laut sedang marah.'],
+  [T.breath + .2, T.breath + 2.8, '...Hujannya berhenti. Jangan bergerak, Nak.'],
+  [T.rise + .6, T.rise + 3.2, 'Tahan, Satria! Jangan lepaskan!'],
+  [T.rise + 6.45, T.rise + 12.7, 'Dia sudah melihatmu. Itu cukup buatnya.']
+];
+
+// ---- Continuous C1-smooth swim wave phase (ZERO phase jumps when speed changes!)
+function swimPhase(t) {
+  let ph = 0;
+  // 0..6: speed 2.4
+  const t1 = Math.min(t, 6); ph += 2.4 * t1; if (t <= 6) return ph;
+  // 6..9: speed 2.0
+  const t2 = Math.min(t, 9) - 6; ph += 2.0 * t2; if (t <= 9) return ph;
+  // 9..10: ramp 2.0 -> 7.6
+  const t3 = Math.min(t, 10) - 9; ph += 2.0 * t3 + 0.5 * 5.6 * t3 * t3; if (t <= 10) return ph;
+  if (path === 'away') {
+    const t4 = Math.min(t, 13) - 10; ph += 7.6 * t4; if (t <= 13) return ph;
+    const u = t - 13; ph += 3.0 * u + 6.4 * (1 - Math.exp(-u * 1.15)) / 1.15;
+    return ph;
+  }
+  // 10..13.2: speed 7.6
+  const t4 = Math.min(t, 13.2) - 10; ph += 7.6 * t4; if (t <= 13.2) return ph;
+  // 13.2..14.0: ramp 7.6 -> 4.2 as he coils
+  const t5 = Math.min(t, 14.0) - 13.2; ph += 7.6 * t5 - 0.5 * (3.4 / 0.8) * t5 * t5; if (t <= 14.0) return ph;
+  return ph + 4.2 * (t - 14.0);
+}
+const waveCont = (t, amp, len = .052) => {
+  const ph = swimPhase(t);
+  return x => Math.round(amp * clamp((x - 130) / 165) * Math.sin(x * len - ph));
+};
+
+// Fight lunge horizontal displacement (biased toward open water so shadow never spills under the jetty)
+function fightPos(t, p = path) {
+  const f = t - T.bite;
+  if (f <= 0) return { x: 0, y: 0, env: 0 };
+  const rampIn = smooth(f, 0.45, 1.35);
+  const rampOut = p === 'away' ? 1 : (1 - smooth(f, 4.15, 4.95));
+  const env = rampIn * rampOut;
+  const u = Math.max(0, f - 0.6);
+  const rawX = 11 * Math.sin(u * 1.75) + 5 * Math.sin(u * 3.85 + 0.7) + 8;
+  const x = env * Math.max(-5, rawX);
+  const y = env * (2.4 * Math.sin(u * 2.55) + 1.0 * Math.cos(u * 4.4));
+  return { x, y, env };
+}
+
+// 4x4 Bayer ordered dither matrix for crisp pixel-art soft edges on underwater shadows
+const BAYER4 = [
+   0,  8,  2, 10,
+  12,  4, 14,  6,
+   3, 11,  1,  9,
+  15,  7, 13,  5,
+];
+
+// Sea-aware underwater shadow compositor: depth-faded dithered edges, sea wave highlights & lantern reflections pass OVER it
+function drawSeaShadow(res, t, opacity, calm) {
+  if (!res || opacity <= 0.01) return;
+  const { field, x0, x1, y0, y1 } = res;
+  const drift = Math.floor(t * 7);
+  for (let y = y0; y <= y1; y++) {
+    const row = y * W;
+    const bRow = (y & 3) * 4;
+    for (let x = x0; x <= x1; x++) {
+      const raw = field[row + x];
+      if (!raw) continue;
+      // Keep strictly out on the open water, never spilling under the jetty (x <= 197) or its reflections
+      let dens = (raw / 255) * opacity;
+      if (x < 206) {
+        if (x < 199) continue;
+        dens *= (x - 199) / 7;
+      }
+      if (dens <= 0.02) continue;
+
+      // Quantize into 3 soft depth tiers with 4x4 Bayer dithering so boundaries break into organic pixel clusters
+      const b = (BAYER4[bRow + (x & 3)] + 0.5) / 16;
+      const lvl = Math.min(3, Math.floor(dens * 3.35 + b));
+      if (lvl <= 0) continue;
+
+      let darkK = lvl === 1 ? 0.25 : lvl === 2 ? 0.46 : 0.66;
+
+      // Inspect the live sea pixel so the sea's own wave highlights, foam rings, and lantern reflection pass OVER the shadow
+      const bgCol = buf[row + x];
+      const r = bgCol & 255, g = (bgCol >> 8) & 255, bl = (bgCol >> 16) & 255;
+      const lum = (r * 3 + g * 6 + bl) * 0.1;
+
+      let seaPass = 1.0;
+      if (lum > 120) seaPass = 0.06;        // bright whitecaps, rain rings, sparkles sit cleanly on top
+      else if (lum > 72) seaPass = 0.28;    // sea wave crests glide over the fish's back
+      else if (r > bl + 10) seaPass = 0.14; // warm lantern reflection stays on the water surface
+
+      // Subtle animated calm-sea sheen ripples passing across the submerged back
+      if (calm > 0.25 && lvl >= 2 && (y % 6 === 2) && (((x + drift + y * 5) % 23 + 23) % 23) < 6) {
+        darkK *= 0.45;
+      }
+
+      const k = darkK * seaPass;
+      if (k > 0.02) buf[row + x] = mix(bgCol, C.SUB_ABYSS, k);
+    }
+  }
+}
+
+// Organic pixel-art surface churn during fight (matches fin/collar palette & broken whitewater style)
+function fightChurn(t, lineX, fx, env) {
+  if (env <= 0.02) return;
+  const step = Math.floor(t * 10);
+  // 1. Foam swirl & cut wake right where the taut line slices the water
+  const lx = Math.round(lineX), ly = 146;
+  for (let dx = -12; dx <= 12; dx++) {
+    const ad = Math.abs(dx), r = hash((lx + dx) * 17 + step * 7);
+    if (ad < 4 || (ad < 9 && r < 0.65) || r < 0.35) {
+      const col = ad < 3 ? C.FOAM_HI : ad < 7 ? C.FOAM_MID : C.FOAM_SHADE;
+      put(lx + dx, ly + Math.round(Math.sin((dx + step) * .6) * .8), col, env * (1 - ad / 15));
+      if (ad < 6 && r > 0.4) put(lx + dx, ly + 1, C.FOAM_SHADE, env * 0.7);
+    }
+  }
+  // 2. Churning whitewater boil over his thrashing flank & tail (open water)
+  const ph = swimPhase(t);
+  for (let k = 0; k < 6; k++) {
+    const cx = Math.round(234 + k * 14 + fx * 0.45 + Math.sin(t * 3.1 + k * 2.1) * 5);
+    const cy = Math.round(142 + Math.sin(cx * 0.052 - ph) * 4 + (k % 2 ? 4 : -2));
+    const w = Math.round((4 + (k % 3) * 2) * env);
+    for (let dx = -w; dx <= w; dx++) {
+      if ((Math.abs(dx) + step + k) % 4 === 3) continue;
+      const col = Math.abs(dx) < w * 0.4 ? C.FOAM_HI : Math.abs(dx) < w * 0.75 ? C.FOAM_MID : C.FOAM_SHADE;
+      put(cx + dx, cy, col, env * 0.9);
+      if (Math.abs(dx) < w * 0.65) put(cx + dx, cy + 1, C.FOAM_SHADE, env * 0.65);
+    }
+  }
+  // 3. Occasional dark-blue dorsal-ridge swell catching the light just beneath the churning surface on lunge peaks
+  const swell = Math.max(0, Math.abs(fx - 8) - 8) / 10;
+  if (swell > 0.1) {
+    const bx = Math.round(258 + fx * 0.5), by = 141;
+    for (let dx = -10; dx <= 10; dx++) {
+      const h = Math.round(2 * Math.cos(dx / 10 * Math.PI / 2));
+      for (let dy = 0; dy <= h; dy++) put(bx + dx, by - dy, dy === h ? C.SEA_MID : C.SKIN_DEEP, swell * 0.75);
+    }
+  }
+}
+
+// Irregular, heaving breach foam mound with broken pixel-art outline (zero flat bottom edge, cool sea-foam palette)
+function bulge(h, t, k = 1) {
+  if (h <= 0.35 || k <= 0.02) return;
+  const st = Math.floor(t * 10);
+  const grow = clamp(h / 13.5);
+  const cx = lerp(262, 258, grow);
+  const rx = lerp(26, 52, Math.pow(grow, 0.55));
+  const xMin = Math.max(206, Math.floor(cx - rx - 3));
+  const xMax = Math.min(W - 1, Math.ceil(cx + rx + 3));
+
+  for (let x = xMin; x <= xMax; x++) {
+    const d = (x - cx) / rx;
+    if (Math.abs(d) >= 1.02) continue;
+    const dc = clamp(Math.abs(d), 0, 1);
+    const dome = Math.pow(Math.cos(dc * Math.PI * 0.5), 1.3);
+
+    // Multi-lobe turbulent wave crest (irregular organic peaks, not a smooth arch)
+    const waveA = Math.sin(x * 0.17 - t * 5.6);
+    const waveB = Math.cos(x * 0.31 + t * 4.1);
+    const waveC = Math.sin(x * 0.49 - t * 7.2);
+    const crestLift = (0.76 + 0.24 * waveA + 0.14 * waveB + 0.07 * waveC) * dome;
+    const topF = 144.2 - (1.8 + h * 0.92) * crestLift;
+
+    // Irregular curved lower boundary tapering cleanly at both ends into broken water wisps
+    const botLift = Math.pow(Math.cos(dc * Math.PI * 0.5), 1.1) * (3.2 + h * 0.48);
+    const botWave = (1.6 * Math.sin(x * 0.19 + t * 3.2) + 0.9 * Math.cos(x * 0.37 - t * 4.6)) * (1 - 0.5 * dc * dc);
+    const botF = 145.6 + botLift + botWave;
+
+    const yTop = Math.floor(topF);
+    const yBot = Math.ceil(botF);
+    if (yBot <= yTop) continue;
+
+    for (let y = yTop; y <= yBot; y++) {
+      const dd = y - topF;
+      const fromBot = botF - y;
+      const hPix = hash(x * 31 + y * 17 + st * 13);
+
+      // Broken lacy pixel outline at the crest and ragged horizontal dashes along the base
+      if (dd < 0.75 && (dc > 0.55 ? hPix < 0.55 : hPix < 0.24)) continue;
+      if (fromBot < 1.2 && ((x + st + y * 3) % 5 >= 2)) continue;
+      if (fromBot < 2.6 && ((x + st * 2 + y * 5) % 7 >= 5)) continue;
+      if (dc > 0.82 && hPix < (dc - 0.82) * 4.2) continue;
+
+      const billow = 1.6 * Math.sin(x * 0.24 - t * 4.5 + y * 0.2);
+      let col;
+      if (dd < 1.7 + Math.max(0, waveB) * 0.5) {
+        col = (dc < 0.72 || hPix > 0.4) ? C.FOAM_HI : C.FOAM_MID;
+      } else if (dd < 3.6 + Math.max(0, billow)) {
+        col = (hPix > 0.82 && dd < 3.2) ? C.FOAM_HI : C.FOAM_MID;
+      } else if (dd < 6.5 + billow && fromBot > 1.8) {
+        col = ((x + y * 3 + st) % 9 === 0) ? C.FOAM_MID : C.FOAM_SHADE;
+      } else {
+        // Lower boiling water merges naturally into the calm sea with broken foam flecks
+        if ((x + y * 5 + st) % 7 < 3) col = C.FOAM_SHADE;
+        else if ((x + y * 3 - st) % 11 < 2) col = C.FOAM_MID;
+        else col = C.SEA_MID;
+      }
+      const edgeK = clamp(fromBot / 2.2) * (1 - clamp((dc - 0.8) / 0.22) * 0.5);
+      put(x, y, col, k * (0.55 + 0.45 * edgeK));
+    }
+
+    // Occasional lively spray pixel leaping just off the heaving whitewater peaks
+    if (dc < 0.75 && waveA > 0.65 && hash(x * 43 + st * 19) > 0.86) {
+      put(x, yTop - 1 - (hash(x * 7 + st) > 0.5 ? 1 : 0), C.FOAM_HI, k * 0.85);
+    }
+  }
+
+  // Broken horizontal ripple dashes flaring beneath and around the heaving foam mound
+  const ringRows = [
+    [cx - rx * 0.45, 148 + Math.round(grow * 3), Math.round(10 + grow * 8)],
+    [cx + rx * 0.10, 150 + Math.round(grow * 4), Math.round(14 + grow * 10)],
+    [cx + rx * 0.52, 148 + Math.round(grow * 2), Math.round(10 + grow * 7)],
+    [cx - rx * 0.15, 153 + Math.round(grow * 4), Math.round(12 + grow * 8)],
+  ];
+  for (let i = 0; i < ringRows.length; i++) {
+    const [rx0, ry0, rw] = ringRows[i];
+    const half = Math.floor(rw / 2);
+    const shift = Math.round(Math.sin(t * 2.4 + i * 1.9) * 2);
+    for (let dx = -half; dx <= half; dx++) {
+      if (Math.abs(dx) < half - 1 && (dx + st + i) % 3 === 0) continue;
+      const col = Math.abs(dx) < half * 0.45 ? C.FOAM_MID : C.FOAM_SHADE;
+      put(rx0 + shift + dx, ry0, col, k * 0.75);
+    }
+  }
+}
+
+// Live waterline clipping for the breaching/sinking head so NOTHING ever leaks below the collar
+function collarClipY(x, t, boil) {
+  // Matches the crest/midline of collar(t, boil) so the head sits cleanly tucked behind the churning wave wall
+  const base = x < 214 ? 146 : x < 245 ? 140 : 141;
+  return base + Math.sin(t * 2.6 + x * 0.08) * 1.2 - boil * 6.5;
+}
+
+// Glistening water runnels flowing down the risen head (pure function of time, clipped to head pixels)
+function runnels(t, ox, oy, L, clipFn) {
+  const bh = L.length / W;
+  for (let i = 0; i < 30; i++) {
+    const cycle = 1.55 + hash(i + 3) * 0.7;
+    const phase = (t - T.rise - R.burst + hash(i * 11) * cycle);
+    if (phase < 0) continue;
+    const age = phase % cycle;
+    const x = Math.round(182 + hash(i * 3 + 1) * 116);
+    // Find top pixel of head in column x inside tall buffer
+    let topBy = 0; while (topBy < bh && !L[topBy * W + x]) topBy++;
+    if (topBy >= bh) continue;
+    const y0 = topBy - TOP_PAD;
+    const y = y0 + 5 + age * (22 + hash(i + 9) * 18);
+    const fade = (1 - age / cycle) * clamp(age / 0.15);
+    for (let k = 0; k < 5; k++) {
+      const sy = Math.round(y - k), by = sy + TOP_PAD;
+      if (by >= 0 && by < bh && L[by * W + x]) {
+        const X = x + ox, Y = sy + oy;
+        if (!clipFn || clipFn(X, Y)) put(X, Y, k < 2 ? C.SKIN_HI : C.SKIN_LIGHT, fade);
+      }
+    }
+  }
+}
+
+// Animated water runnels & subtle lantern shimmer on the eye close-up
+function eyeOverlay(r, dy, k) {
+  const ecx = 186, ecy = 98;
+  const streams = [[78, 12, 16, 11], [134, 8, 13, 9], [220, 14, 15, 10], [276, 36, 18, 12], [56, 78, 15, 10], [258, 116, 15, 11], [108, 140, 12, 9]];
+  for (let i = 0; i < streams.length; i++) {
+    const [rx, ry0, rlen, spd] = streams[i];
+    const cyc = 2.1 + hash(i + 20) * 0.7;
+    const age = ((r - R.eyeIn + hash(i * 5) * cyc) % cyc + cyc) % cyc;
+    const yStart = ry0 + age * spd;
+    const fade = Math.sin(clamp(age / cyc) * Math.PI) * k;
+    for (let s = 0; s < rlen; s++) {
+      const sy = Math.round(yStart + s);
+      // Skip eye socket ellipse
+      const dx = (rx - ecx) / 57, ddy = (sy - ecy) / 36;
+      if (dx * dx + ddy * ddy < 1.04) continue;
+      const Y = sy + dy;
+      if (Y >= 0 && Y < H) put(rx, Y, s < 4 || s === rlen - 1 ? C.SKIN_HI : C.SKIN_LIGHT, fade * 0.9);
+    }
+  }
+  // Subtle warm shimmer on the lantern reflection in the eye (only before membrane covers it)
+  if (r < 4.95) {
+    const flick = 0.5 + 0.5 * Math.sin(r * 11.5);
+    put(181, 103 + dy, flick > 0.5 ? C.LAMP_HI : C.LAMP_WARM, k * 0.8);
+  }
+}
+
+function nearestStep(val, steps) {
+  let best = steps[0], bd = Infinity;
+  for (const s of steps) { const d = Math.abs(val - s); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+
+// ---- Cast rendering, Father's rod, dynamic reflections & deterministic springs (v4)
+const castBuf = new Uint32Array(N);
+const SEA_WAVES = [[4.6, 0, -1.4, .5, .9], [7.5, 1.6, -2.1, .3, 0], [11, -2.3, 2.8, .14, 0]];
+function seaSlope(u, v, t, dvdr) {
+  let s = 0;
+  for (const w of SEA_WAVES) {
+    const rows = 2 * Math.PI / (w[0] * dvdr);
+    const lod = clamp((rows - 2.5) / 3);
+    if (lod > 0) s += Math.cos(w[0] * v + w[1] * u + w[2] * t + (w[4] > 0 ? Math.sin(.9 * u + .3 * t) * 1.2 : 0)) * w[0] * w[3] * lod;
+  }
+  return s / 4;
+}
+
+function putTo(to, x, y, c) {
+  if (x >= 0 && x < W && y >= 0 && y < H) to[y * W + x] = c;
+}
+
+// Exact port of FishingScene.Ant(...) (lines 438-459): row-by-row lean & squash over feet, returns hand [x, y]
+function drawAnt(to, id, pose, frameOpt, q, x, y, lean = 0, squash = 1) {
+  const info = CHARS.chars[id].poses[pose];
+  const frames = info.frames;
+  const f = (frameOpt !== null && frameOpt !== undefined ? frameOpt : Math.floor(q * info.fps)) % frames;
+  const sh = info.sheet || sheets[id];
+  const sq = clamp(squash, 0.78, 1.22);
+  const dMin = -Math.ceil(FEET_Y * 1.22), dMax = CELL - FEET_Y;
+  const rowBase = info.sheet ? 0 : info.row * CELL;
+  for (let d = dMin; d < dMax; d++) {
+    const src = d >= 0 ? d : pixRound(d / sq);
+    const sy = FEET_Y + src;
+    if (sy < 0 || sy >= CELL) continue;
+    const dy = y + d;
+    if (dy < 0 || dy >= H) continue;
+    const dx0 = x - FEET_X + (d < 0 ? pixRound(lean * -src / 34) : 0);
+    const sRow = (rowBase + sy) * sh.w + f * CELL;
+    const dRow = dy * W;
+    for (let sx = 0; sx < CELL; sx++) {
+      const v = sh.p[sRow + sx];
+      const a = v >>> 24;
+      if (a === 0) continue;
+      const dx = dx0 + sx;
+      if (dx < 0 || dx >= W) continue;
+      to[dRow + dx] = a === 255 ? v : mix(to[dRow + dx] || buf[dRow + dx], v | 0xff000000, a / 255);
+    }
+  }
+  const [hx, hy] = info.hand[f];
+  return [x + hx + pixRound(lean * -hy / 34), y + pixRound(hy * sq)];
+}
+
+// Exact port of Ant's foot ellipse shadow onto buf (after propsNC is drawn)
+function drawAntShadow(x, y) {
+  for (let dy = -1; dy <= 1; dy++) {
+    const w = Math.round(8 * Math.sqrt(1 - dy * dy));
+    for (let dx = -w; dx <= w; dx++) {
+      const px = x - 2 + dx, py = y + dy;
+      if (px >= 0 && px < W && py >= 0 && py < H) buf[py * W + px] = mix(buf[py * W + px], ANT_SHADOW, 0.28);
+    }
+  }
+}
+
+function drawReel(to, hand, dx, dy) {
+  const rx = Math.round(hand[0] + dx * 4), ry = Math.round(hand[1] + dy * 4) + 1;
+  putTo(to, rx, ry, ROD_NODE);
+  putTo(to, rx + 1, ry, ROD_REEL);
+  putTo(to, rx, ry + 1, ROD_REEL);
+  putTo(to, rx + 1, ry + 1, ROD_REEL);
+}
+
+// Exact port of FishingScene.RodLine / RodBent + Reel for Father's rod ("ayah")
+function drawRod(to, hand, target, tens, baseTheta) {
+  const dx0 = Math.cos(baseTheta), dy0 = Math.sin(baseTheta);
+  if (tens <= 0.005 || !target) {
+    const tip = [pixRound(hand[0] + dx0 * ROD_LEN), pixRound(hand[1] + dy0 * ROD_LEN)];
+    let x0 = hand[0], y0 = hand[1], x1 = tip[0], y1 = tip[1];
+    const adx = Math.abs(x1 - x0), ady = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let e = adx + ady, i = 0;
+    for (;;) {
+      putTo(to, x0, y0, i++ % 7 === 6 ? ROD_NODE : ROD_CANE);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * e;
+      if (e2 >= ady) { e += ady; x0 += sx; }
+      if (e2 <= adx) { e += adx; y0 += sy; }
+    }
+    drawReel(to, hand, dx0, dy0);
+    return tip;
+  }
+  const tClamped = clamp(tens, 0, 1.05);
+  let tx = target[0] - hand[0], ty = target[1] - hand[1];
+  const tl = Math.hypot(tx, ty) || 1;
+  tx /= tl; ty /= tl;
+  let dirX = lerp(dx0, tx, 0.65 * tClamped), dirY = lerp(dy0, ty, 0.65 * tClamped);
+  const dl = Math.hypot(dirX, dirY) || 1;
+  dirX /= dl; dirY /= dl;
+  const len = ROD_LEN * (1 - 0.18 * tClamped);
+  const tipX = hand[0] + dirX * len, tipY = hand[1] + dirY * len;
+  const cx = hand[0] + dx0 * len * 0.6, cy = hand[1] + dy0 * len * 0.6;
+  let lx = -9999, ly = -9999;
+  for (let i = 0; i <= 50; i++) {
+    const s = i / 50, om = 1 - s;
+    const px = Math.round(om * om * hand[0] + 2 * om * s * cx + s * s * tipX);
+    const py = Math.round(om * om * hand[1] + 2 * om * s * cy + s * s * tipY);
+    if (px !== lx || py !== ly) putTo(to, px, py, i % 12 === 11 ? ROD_NODE : ROD_CANE);
+    lx = px; ly = py;
+  }
+  drawReel(to, hand, dx0, dy0);
+  return [Math.round(tipX), Math.round(tipY)];
+}
+
+// Dynamic reflection of castBuf in the water below the jetty (ported from FishingScene.Sea lines 720-728)
+function drawCastReflection(t, calm) {
+  const swell = lerp(1.6, 0, calm);
+  for (let y = WATER; y < H; y++) {
+    const r = y - HORIZON, k = r / (H - HORIZON), z = 1 / (r + 40), v = 3000 * z, dvdr = 3000 * z * z;
+    const row = y * W;
+    const alpha = 0.58 - k * 0.2;
+    for (let x = 88; x < 224; x++) {
+      if (x < 92 && y < 160) continue; // keep green boat hull untouched
+      const bgCol = buf[row + x];
+      const br = bgCol & 255, bgG = bgCol >> 8 & 255, bb = bgCol >> 16 & 255;
+      const lum = (br * 3 + bgG * 6 + bb) * 0.1;
+      if (lum > 115) continue; // bright wave crests, foam lips & rain rings pass over reflection
+      if (x >= 195 && br > bb + 12) continue; // warm lantern streak stays on top
+      const s = swell > 0.001 ? clamp(seaSlope((x - 160) * z * 49, v, t, dvdr) * swell, -1, 1) : 0;
+      if (s >= 0.55) continue;
+      const sy = 2 * WATER - y - 1 + pixRound(s * 1.5);
+      const sx = x + pixRound(s * (2 + k * 3) + Math.sin(y * 0.9 + t * 3) * k);
+      if (sy < 0 || sy >= H || sx < 0 || sx >= W) continue;
+      const m = castBuf[sy * W + sx];
+      if (!m) continue;
+      const mr = Math.round((m & 255) * 0.8), mg = Math.round((m >> 8 & 255) * 0.8), mb = Math.round((m >> 16 & 255) * 0.9);
+      const darkM = (0xff000000 | (mb << 16) | (mg << 8) | mr) >>> 0;
+      buf[row + x] = mix(bgCol, darkM, alpha);
+    }
+  }
+}
+
+// Shared head offset for risen() and rodTargetFor() so line and rod always aim at the exact jaw corner
+function headOffset(r) {
+  let ox = 0, oy = 152;
+  if (r >= R.burst && r < R.sinkFrom) {
+    const upK = span(r, R.burst, R.up);
+    if (upK < 1) {
+      const riseCurve = backOut(upK, 1.35);
+      oy = Math.round(148 * (1 - riseCurve));
+      ox = Math.round(24 * (1 - riseCurve));
+    } else {
+      const h = r - R.up;
+      const swayK = smooth(h, 0, 0.45);
+      ox = Math.round(swayK * (Math.sin(h * 1.45) * 1.4 + Math.sin(h * 0.72) * 0.6));
+      oy = Math.round(swayK * (Math.sin(h * 1.95) * 1.5 + Math.cos(h * 0.9) * 0.5));
+    }
+    if (r >= R.brace && r < R.snap) oy -= Math.round(2.2 * smooth(r, R.brace, R.snap));
+    else if (r >= R.snap && r < R.snapEnd) oy += Math.round(lerp(-2.2, 1.5, easeIn(span(r, R.snap, R.snapEnd))));
+    else if (r >= R.snapEnd) {
+      const dt = r - R.snapEnd;
+      oy += Math.round(Math.exp(-dt * 7.5) * Math.cos(dt * 19) * 3.2);
+    }
+  } else if (r >= R.sinkFrom && r < R.sinkTo) {
+    const pre = Math.sin(span(r, R.sinkFrom, R.sinkFrom + 0.16) * Math.PI) * -2.5;
+    const sk = span(r, R.sinkFrom + 0.14, R.sinkTo);
+    oy = Math.round(pre + 168 * easeIn(sk));
+    ox = Math.round(28 * easeIO(sk));
+  }
+  return [ox, oy];
+}
+
+function bulgeLinePt(r) {
+  const k = span(r, 0, R.burst);
+  const p14 = fightPos(14, 'met');
+  const x0 = LAND[0] + p14.x * 0.55;
+  const bulgeH = 13.5 * easeIn(k);
+  return [Math.round(lerp(x0, CORNER[0] + 24, k)), Math.round(lerp(LAND[1] + 1, 143, k) - bulgeH * 0.35)];
+}
+
+function rodTargetFor(t, p) {
+  if (t < T.bite) {
+    const taut = smooth(t, 5.55, 6.3);
+    const bob = Math.sin(t * 3.0) * 0.7 * (1 - taut);
+    const nibble = t > 8.55 ? Math.round(Math.sin((t - 8.55) * 28) * 0.9 * smooth(t, 8.55, 8.85)) : 0;
+    const dip = Math.round(lerp(bob, 3, taut)) + nibble;
+    return [LAND[0], LAND[1] - 9 + dip];
+  }
+  if (p === 'away' && t >= 13) {
+    const d = t - 13, p0 = fightPos(13, 'away'), xStart = LAND[0] + p0.x * 0.55;
+    const rec = easeOut(span(d, 0, 0.55)), sp = Math.sin(d * 10) * Math.exp(-d * 3.5);
+    return [lerp(xStart, LAND[0] - 4, rec) + sp * 4, lerp(LAND[1] - 1, LAND[1] - 2, rec) - Math.abs(sp) * 6];
+  }
+  if (t < T.rise) {
+    const fp = fightPos(t, p);
+    return [LAND[0] + fp.x * 0.55, LAND[1] - 1 + smooth(t, 13.3, 14.0) * 2];
+  }
+  const r = t - T.rise, hookRelease = R.sinkFrom + 0.42;
+  if (r < R.burst) return bulgeLinePt(r);
+  if (r < hookRelease) {
+    const [ox, oy] = headOffset(r);
+    return [CORNER[0] + ox, Math.min(143, CORNER[1] + oy)];
+  }
+  const dt = r - hookRelease, fly = easeOut(span(dt, 0, 0.58));
+  const arcY = Math.sin(clamp(dt / 0.58) * Math.PI) * -14;
+  const swing = Math.sin(dt * 5.2) * Math.exp(-dt * 0.55) * 4.5 * smooth(dt, 0.25, 0.7);
+  return [lerp(262, 231, fly) + swing, lerp(140, 117, fly) + arcY + Math.abs(swing) * 0.25];
+}
+
+// Target values for all springs as a pure function of (t, path)
+function castTargets(t, p) {
+  let cLean = 0, cSquash = 1, cStep = 0, aLean = 0, aSquash = 1, aX = ARLO_X, rodTens = 0, rodTheta = -0.46;
+
+  if (t < T.breath) {
+    // Beat 1: Fin — Satria leans forward staring; Arlo shocked, steps back one step
+    const notice = smooth(t, 0.3, 1.4);
+    cLean = lerp(0, 3.6, notice) + Math.sin(t * 1.4) * 0.35;
+    cStep = lerp(0, 1.8, smooth(t, 0.8, 2.5));
+    if (t >= 0.22) {
+      aX = ARLO_X - 6; // steps back one step (110)
+      aLean = -2.0 + Math.sin(t * 2.2) * 0.3;
+    }
+    rodTens = smooth(t, 5.55, 6.0) * 0.08;
+    rodTheta = lerp(-0.46, -0.52, notice);
+  } else if (t < T.bite) {
+    // Beat 2: Held breath — Satria holds dead still with slight squash; Arlo talks then eases back slightly
+    const nib = t > 8.55 ? Math.sin((t - 8.55) * 28) * 0.5 * smooth(t, 8.55, 8.85) : 0;
+    cLean = 2.6 + nib;
+    cSquash = 0.94;
+    cStep = 1.8;
+    aX = ARLO_X - 8; // eases back slightly (108)
+    aLean = t < 8.8 ? -1.4 + Math.sin(t * 4.5) * 0.45 : -1.0;
+    rodTens = 0.14 + (t > 8.55 ? 0.1 * smooth(t, 8.55, 8.95) : 0);
+    rodTheta = -0.55;
+  } else if (p === 'away' && t >= 13) {
+    // Beat 9: Lepas — line snaps, Satria recoils then slumps tired; Arlo steps back and stands silent & still
+    const d = t - 13;
+    if (d < 0.45) {
+      cLean = -6.5; cStep = -1; cSquash = 0.94;
+    } else {
+      cLean = 2.4 + Math.sin(d * 6) * 0.35;
+      cStep = -3;
+      cSquash = 0.96 + Math.sin(d * 6) * 0.02;
+    }
+    aX = ARLO_X;
+    aLean = d < 0.35 ? -4.0 : 0;
+    rodTens = 0;
+    rodTheta = d < 0.45 ? -0.95 : -0.40;
+  } else if (t < T.fight) {
+    // Beat 3: Bite (9..10s) — Satria jerked forward; Arlo shocked, then hurries to HaulX
+    const f = t - T.bite;
+    cLean = lerp(7.8, 4.5, smooth(f, 0.3, 0.9));
+    cStep = lerp(6.0, 4.0, smooth(f, 0.35, 0.95));
+    cSquash = f < 0.3 ? 0.92 : 0.96;
+    if (f < 0.5) {
+      aX = ARLO_X - 10;
+      aLean = -5.0;
+    } else {
+      aX = HAUL_X + 2; // rushes to haul behind Satria
+      aLean = 3.2;
+    }
+    rodTens = 0.98;
+    rodTheta = -1.0;
+  } else if (t < T.rise) {
+    // Beat 4: Fight (10..14s) — dragged & digging in (stronger than Raja Muara); Arlo hauls behind him
+    const fp = fightPos(t, p);
+    const pull = clamp((fp.x + 2) / 22, 0, 1);
+    const coil = p === 'met' ? smooth(t, 13.2, 14.0) : 0;
+    const hard = pull > 0.48 || coil > 0.35;
+    cStep = hard ? lerp(3.5, 6.8, Math.max(pull, coil)) : lerp(1.0, 3.0, pull);
+    cLean = hard
+      ? 5.4 + Math.sin(t * 31) * 1.15 - coil * 2.5
+      : -5.2 - 1.8 * Math.abs(Math.sin(t * 9));
+    cSquash = hard ? 0.92 : 0.97;
+    aX = HAUL_X - 1 + clamp(cStep, 0, 6.8) * 0.45;
+    aLean = hard ? 3.4 + Math.sin(t * 27) * 0.7 : -4.4 - Math.abs(Math.sin(t * 9)) * 0.9;
+    aSquash = hard ? 0.94 : 0.98;
+    rodTens = clamp(0.70 + 0.30 * Math.max(pull, coil) + 0.14 * Math.abs(Math.sin(t * 5.2)), 0.55, 1.0);
+    rodTheta = -1.0;
+  } else {
+    // Met path: Rise -> Eye -> Jaw Snap -> Sink -> Tail -> Card
+    const r = t - T.rise;
+    const hookRelease = R.sinkFrom + 0.42;
+    if (r < R.burst) {
+      // Pre-breach bulge: both braced back hard
+      cStep = 2.0; cLean = -4.5 + Math.sin(t * 34) * 0.8; cSquash = 0.90;
+      aX = HAUL_X + 1; aLean = -4.5; aSquash = 0.92;
+      rodTens = 0.95; rodTheta = -1.0;
+    } else if (r < 1.05) {
+      // Thrown back (slip) through breach spray!
+      cStep = -8.5; cLean = -7.5; cSquash = 1.04;
+      aX = 104; aLean = -4.5; aSquash = 0.92;
+      rodTens = 0.88; rodTheta = -1.0;
+    } else if (r < R.brace) {
+      // Landed sprawled back (knocked) staring up; Arlo far back in startled
+      cStep = -8.5; cLean = -1.8 + Math.sin(r * 1.8) * 0.35; cSquash = 0.98;
+      aX = 104; aLean = -2.0 + Math.sin(r * 2.1) * 0.3; aSquash = 0.98;
+      rodTens = 0.68 + Math.sin(r * 2.0) * 0.06; rodTheta = -1.0;
+    } else if (r < R.snapEnd) {
+      // Jaw braces & snaps shut
+      cStep = -8.5; cLean = -2.4; cSquash = 0.95;
+      aX = 104; aLean = -2.6; aSquash = 0.95;
+      rodTens = lerp(0.72, 0.96, span(r, R.brace, R.snapEnd)); rodTheta = -1.0;
+    } else if (r < R.sinkFrom) {
+      // Jaw slam shudder!
+      const dt = r - R.snapEnd;
+      const shud = Math.sin(dt * 58) * Math.exp(-dt * 6.5);
+      cStep = -9.5; cLean = -3.6 + shud * 3.0; cSquash = 0.94;
+      aX = 102; aLean = -3.6 + shud * 2.4; aSquash = 0.95;
+      rodTens = lerp(0.95, 0.78, span(r, R.snapEnd, R.sinkFrom)); rodTheta = -1.0;
+    } else if (r < R.tailEnd - 0.07) {
+      // Sink & Tail rise: Satria gets up slowly (knocked -> rise -> idle), rod slack; Arlo eases forward talking
+      const gotUp = smooth(r, 8.55, 9.6);
+      cStep = r < 7.75 ? -9.5 : r < 8.55 ? -7.5 : lerp(-7.5, -5.5, gotUp);
+      cLean = r < 7.75 ? -1.4 : r < 8.55 ? 1.8 : 1.0 + Math.sin(r * 1.6) * 0.3;
+      cSquash = r < 7.75 ? 0.96 : r < 8.55 ? 0.95 : 1.0;
+      aX = r < 7.55 ? 102 : lerp(102, 112, smooth(r, 7.55, 8.8));
+      aLean = r < 7.55 ? -2.2 : 0.6 * Math.sin(r * 4.5);
+      rodTens = r < hookRelease ? lerp(0.78, 0.55, span(r, R.sinkFrom, hookRelease)) : 0;
+      rodTheta = r < hookRelease ? -1.0 : lerp(-0.62, -0.46, smooth(r, hookRelease, 9.2));
+    } else if (r < 11.05) {
+      // Tail slap & spray hit! Satria & Arlo shield themselves from the spray
+      cStep = -8.5; cLean = -2.8; cSquash = 0.93;
+      aX = 106; aLean = -2.4; aSquash = 0.93;
+      rodTens = 0; rodTheta = -0.58;
+    } else {
+      // Card beat: Satria tired & panting; Arlo talks until Sub 3 ends (12.7s), then calm
+      const pant = Math.sin(r * 6.0);
+      cStep = -8.5; cLean = 2.2 + pant * 0.4; cSquash = 0.96 + pant * 0.022;
+      aX = lerp(106, ARLO_X, smooth(r, 11.05, 12.6));
+      aLean = r < 12.7 ? 0.5 * Math.sin(r * 4.8) : 0;
+      aSquash = 1.0;
+      rodTens = 0; rodTheta = -0.40;
+    }
+  }
+  return [cLean, cSquash, cStep, aLean, aSquash, aX, rodTens, rodTheta];
+}
+
+// Deterministic 240Hz spring pre-bake (exact Spring.Step semi-implicit Euler from Spring.cs)
+const SP_HZ = 240, SP_DT = 1 / SP_HZ, SP_MAX_T = 30.5, SP_N = Math.ceil(SP_MAX_T * SP_HZ) + 2;
+function bakeSprings(p) {
+  const out = new Float32Array(SP_N * 8);
+  const val = [0, 1, 0, 0, 1, ARLO_X, 0, -0.46];
+  const vel = [0, 0, 0, 0, 0, 0, 0, 0];
+  const stiff = [130, 240, 90, 130, 240, 90, 180, 120];
+  const damp = [11, 12, 12, 11, 12, 12, 14, 14];
+  const impulses = p === 'away' ? [
+    [0.22, [0, 0, 0, -24, -1.4, -18, 0, 0]],
+    [9.00, [50, 2.0, 34, -32, -1.6, -16, 9, -2.5]],
+    [13.00, [-72, 2.2, -34, -36, -1.4, -85, -10, -4.2]],
+  ] : [
+    [0.22, [0, 0, 0, -24, -1.4, -18, 0, 0]],
+    [9.00, [50, 2.0, 34, -32, -1.6, -16, 9, -2.5]],
+    [T.rise + R.burst, [-85, 2.5, -95, -55, -1.8, -125, 4, -1.5]],
+    [T.rise + 1.05, [-18, -4.2, -8, 0, 0, 0, 0, 0]],
+    [T.rise + R.snapEnd, [-62, -3.8, -18, -54, -3.2, -18, 6, -1.2]],
+    [T.rise + R.sinkFrom + 0.42, [0, 0, 0, 0, 0, 0, -7, -2.0]],
+    [T.rise + 7.75, [8, -1.5, 10, 0, 0, 0, 0, 0]],
+    [T.rise + 8.55, [0, 1.8, 8, 0, 0, 0, 0, 0]],
+    [T.rise + R.tailEnd - 0.07, [-58, -3.5, -30, -52, -3.2, -28, 0, -2.0]],
+  ];
+  let impIdx = 0;
+  for (let i = 0; i < SP_N; i++) {
+    const t = i * SP_DT;
+    const base = i * 8;
+    for (let k = 0; k < 8; k++) out[base + k] = val[k];
+    const nextT = (i + 1) * SP_DT;
+    while (impIdx < impulses.length && impulses[impIdx][0] <= nextT) {
+      const kick = impulses[impIdx++][1];
+      for (let k = 0; k < 8; k++) vel[k] += kick[k];
+    }
+    const tgt = castTargets(t, p);
+    for (let k = 0; k < 8; k++) {
+      vel[k] += ((tgt[k] - val[k]) * stiff[k] - vel[k] * damp[k]) * SP_DT;
+      val[k] += vel[k] * SP_DT;
+    }
+    val[1] = clamp(val[1], 0.76, 1.24);
+    val[2] = clamp(val[2], -18, 7.5);
+    val[4] = clamp(val[4], 0.76, 1.24);
+    val[5] = clamp(val[5], 98, 165);
+  }
+  return out;
+}
+
+function sampleSprings(t, p) {
+  const arr = SPRINGS[p];
+  const f = clamp(t, 0, SP_MAX_T) * SP_HZ;
+  const i0 = Math.min(SP_N - 2, Math.floor(f)), frac = f - i0;
+  const b0 = i0 * 8, b1 = b0 + 8;
+  return {
+    cLean: lerp(arr[b0], arr[b1], frac),
+    cSquash: lerp(arr[b0 + 1], arr[b1 + 1], frac),
+    cStep: lerp(arr[b0 + 2], arr[b1 + 2], frac),
+    aLean: lerp(arr[b0 + 3], arr[b1 + 3], frac),
+    aSquash: lerp(arr[b0 + 4], arr[b1 + 4], frac),
+    aX: lerp(arr[b0 + 5], arr[b1 + 5], frac),
+    rodTens: Math.max(0, lerp(arr[b0 + 6], arr[b1 + 6], frac)),
+    rodTheta: lerp(arr[b0 + 7], arr[b1 + 7], frac),
+  };
+}
+
+// Pose selection per beat (timed to spray curtains & shakes, zero hard-cut feel)
+function castPoses(t, p, sp) {
+  let cPose = 'idle', cFrame = null, aPose = 'fish', aFrame = null, strain = false;
+  if (t < T.breath) {
+    cPose = 'idle'; cFrame = t > 0.6 ? 0 : null; // staring intently at the fin
+    aPose = t < 0.22 ? 'fish' : 'startled';
+    if (aPose === 'startled') aFrame = t < 0.55 ? 0 : 1; // recoil snap then held trembling
+  } else if (t < T.bite) {
+    cPose = 'idle'; cFrame = 0; // dead still, holding breath
+    aPose = t >= 6.2 && t < 8.8 ? 'talk' : (t < 6.2 ? 'startled' : 'idle');
+    if (aPose === 'startled') aFrame = 1;
+    if (aPose === 'idle') aFrame = 0;
+  } else if (p === 'away' && t >= 13) {
+    const d = t - 13;
+    cPose = d < 0.42 ? 'slip' : 'tired';
+    if (d < 0.42) cFrame = d < 0.22 ? 0 : 1;
+    aPose = d < 0.35 ? 'startled' : (sp.aX > ARLO_X + 3 ? 'walk' : 'idle');
+    if (aPose === 'startled') aFrame = d < 0.18 ? 0 : 1;
+    if (aPose === 'idle') aFrame = 0; // silent and still
+  } else if (t < T.fight) {
+    const f = t - T.bite;
+    cPose = f < 0.14 ? 'idle' : 'reel';
+    if (cPose === 'idle') cFrame = 0;
+    aPose = f < 0.5 ? 'startled' : (sp.aX < HAUL_X - 5 ? 'walk' : 'haul');
+    if (aPose === 'startled') aFrame = f < 0.25 ? 0 : 1;
+  } else if (t < T.rise) {
+    const fp = fightPos(t, p);
+    const pull = clamp((fp.x + 2) / 22, 0, 1);
+    cPose = 'reel';
+    strain = pull > 0.46 || (p === 'met' && t > 13.2);
+    aPose = sp.aX < HAUL_X - 5 ? 'walk' : 'haul';
+  } else {
+    const r = t - T.rise;
+    if (r < R.burst) {
+      cPose = 'reel'; strain = true;
+      aPose = 'haul';
+    } else if (r < 1.05) {
+      cPose = 'slip';
+      aPose = 'startled'; aFrame = 0; // thrown back & startled recoil through breach spray
+    } else if (r < 7.75) {
+      // Sprawled back on planks (knocked): impact landing at 1.05..1.38s and on jaw slam, held stare between
+      cPose = 'knocked';
+      cFrame = (r < 1.38 || (r >= R.snapEnd && r < R.snapEnd + 0.28)) ? 0 : 1;
+      aPose = r < 7.45 ? 'startled' : 'talk';
+      if (aPose === 'startled') aFrame = (r < 1.25 || (r >= R.snapEnd && r < R.snapEnd + 0.28)) ? 0 : 1;
+    } else if (r < 8.55) {
+      cPose = 'rise'; cFrame = r < 8.15 ? 0 : 1; // pushing up off the planks, rod held clear
+      aPose = 'talk';
+    } else if (r < R.tailEnd - 0.07) {
+      cPose = 'idle'; cFrame = 0; // standing shakily watching the tail rise
+      aPose = 'talk';
+    } else if (r < 11.05) {
+      const sf = r - (R.tailEnd - 0.07);
+      cPose = 'shield'; cFrame = sf < 0.32 ? 0 : (Math.floor(sf * 4) % 2);
+      aPose = 'shield'; aFrame = sf < 0.32 ? 0 : (Math.floor(sf * 4) % 2);
+    } else {
+      cPose = 'tired'; // panting during card
+      aPose = r < 12.7 ? 'talk' : 'idle';
+    }
+  }
+  return { cPose, cFrame, aPose, aFrame, strain };
+}
+
+// Render the "Pose baru" side-by-side comparison strip under the canvas
+function renderPoseStrip(imgCourier, imgArlo) {
+  const host = document.getElementById('poses-strip');
+  const arloHost = document.getElementById('poses-arlo');
+  if (!host) return;
+  host.innerHTML = '';
+  if (arloHost) arloHost.innerHTML = '';
+  const imgs = { courier: imgCourier, arlo: imgArlo };
+
+  function drawTile(cv, scale, drawFn) {
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#312b38';
+    g.fillRect(0, FEET_Y * scale + (scale > 1 ? scale - 1 : 0), cv.width, 1);
+    drawFn(g);
+  }
+
+  function makeTileCanvas(src, scale) {
+    const cv = document.createElement('canvas');
+    cv.width = CELL * scale;
+    cv.height = CELL * scale;
+    cv.className = scale > 1 ? 'zoom' : 'real';
+    drawTile(cv, scale, g => g.drawImage(src, 0, 0, CELL, CELL, 0, 0, cv.width, cv.height));
+    return cv;
+  }
+
+  // Satria v5 vs v6 side-by-side (zoomed 3x AND real 1x)
+  const satriaItems = [
+    {
+      pose: 'knocked',
+      title: 'Satria · knocked (v5 → v6)',
+      desc: 'Terhempas rebah di punggung/pantat: badan miring jauh ke belakang, satu tangan menumpu papan di belakang, kaki terjulur ke depan, joran di sisi kanan bersih.',
+      fLabels: ['f0 · jatuh', 'f1 · rebah'],
+    },
+    {
+      pose: 'rise',
+      title: 'Satria · rise (v5 → v6)',
+      desc: 'Transisi jelas dari knocked ke berdiri: f0 mendorong papan dengan tangan belakang & lutut depan tertekuk, f1 hampir tegak — joran selalu di sisi kanan.',
+      fLabels: ['f0 · dorong bangkit', 'f1 · hampir berdiri'],
+    },
+    {
+      pose: 'shield',
+      title: 'Satria · shield (v5 → v6)',
+      desc: 'Lengan penangkis terangkat di depan wajah dengan batas gelap tegas (tidak menyatu dengan kepala); tangan joran di kanan-bawah sehingga joran tidak menyilang badan/lengan.',
+      fLabels: ['f0 · menangkis', 'f1 · bertahan'],
+    },
+  ];
+
+  const v5Ref = window.CAST_V5_REF;
+  for (const it of satriaItems) {
+    const card = document.createElement('div');
+    card.className = 'pose-card';
+    card.innerHTML = `<h3>${it.title}</h3><p class="pose-desc">${it.desc}</p>`;
+
+    const newInfo = CHARS.chars.courier.poses[it.pose];
+    const v5Frames = [0, 1].map(f => ({ cv: v5Ref.renderFrame(it.pose, f), hand: v5Ref.handOffset(it.pose, f) }));
+    const v6Frames = Array.from({ length: newInfo.frames }, (_, f) => ({ cv: newInfo.canvases[f], hand: newInfo.hand[f] }));
+
+    // Row 1: Zoomed 3x (v5 left, v6 right)
+    const compare = document.createElement('div');
+    compare.className = 'pose-compare';
+
+    const gV5 = document.createElement('div');
+    gV5.className = 'pose-group v5';
+    gV5.innerHTML = '<div class="pose-group-label">v5 (3×)</div>';
+    const rV5 = document.createElement('div');
+    rV5.className = 'pose-row';
+    v5Frames.forEach((fr, f) => {
+      const slot = document.createElement('div');
+      slot.className = 'pose-slot old';
+      slot.append(
+        makeTileCanvas(fr.cv, 3),
+        Object.assign(document.createElement('span'), { textContent: `v5 f${f} · [${fr.hand.join(',')}]` })
+      );
+      rV5.append(slot);
+    });
+    gV5.append(rV5);
+
+    const arr = document.createElement('div');
+    arr.className = 'pose-arrow';
+    arr.textContent = '→';
+
+    const gV6 = document.createElement('div');
+    gV6.className = 'pose-group v6';
+    gV6.innerHTML = '<div class="pose-group-label">v6 (3×)</div>';
+    const rV6 = document.createElement('div');
+    rV6.className = 'pose-row';
+    v6Frames.forEach((fr, f) => {
+      const slot = document.createElement('div');
+      slot.className = 'pose-slot new';
+      slot.append(
+        makeTileCanvas(fr.cv, 3),
+        Object.assign(document.createElement('span'), { textContent: `${it.fLabels[f] || ('f' + f)} · [${fr.hand.join(',')}]` })
+      );
+      rV6.append(slot);
+    });
+    gV6.append(rV6);
+
+    // Side-by-side 1x real size block inside the same card
+    const div = document.createElement('div');
+    div.className = 'pose-divider';
+
+    const g1x = document.createElement('div');
+    g1x.className = 'pose-group v6';
+    g1x.innerHTML = '<div class="pose-group-label">Ukuran asli 1× (40×40) · v5 → v6</div>';
+    const r1x = document.createElement('div');
+    r1x.className = 'pose-row';
+    v5Frames.forEach((fr, f) => {
+      const slot = document.createElement('div');
+      slot.className = 'pose-slot old';
+      slot.append(
+        makeTileCanvas(fr.cv, 1),
+        Object.assign(document.createElement('span'), { textContent: `v5 f${f}` })
+      );
+      r1x.append(slot);
+    });
+    const arr1x = document.createElement('div');
+    arr1x.className = 'pose-arrow';
+    arr1x.style.paddingBottom = '18px';
+    arr1x.textContent = '→';
+    r1x.append(arr1x);
+    v6Frames.forEach((fr, f) => {
+      const slot = document.createElement('div');
+      slot.className = 'pose-slot new';
+      slot.append(
+        makeTileCanvas(fr.cv, 1),
+        Object.assign(document.createElement('span'), { textContent: `v6 f${f}` })
+      );
+      r1x.append(slot);
+    });
+    g1x.append(r1x);
+
+    compare.append(gV5, arr, gV6, div, g1x);
+    card.append(compare);
+    host.append(card);
+  }
+
+  // Approved Arlo poses (unchanged from v5)
+  if (!arloHost) return;
+  const arloItems = [
+    { id: 'arlo', title: 'Arlo · startled (disetujui di v5)', desc: 'Menggantikan shocked di semua beat (sirip, gigitan, naik, rahang, lepas).', oldPose: 'shocked', oldFrame: 0, newPose: 'startled', fLabels: ['f0 · hentakan', 'f1 · bertahan'] },
+    { id: 'arlo', title: 'Arlo · shield (disetujui di v5)', desc: 'Menggantikan shocked saat semburan ekor (merunduk, kedua lengan di atas kepala).', oldPose: 'shocked', oldFrame: 0, newPose: 'shield', fLabels: ['f0 · merunduk', 'f1 · bertahan'] },
+  ];
+  for (const it of arloItems) {
+    const card = document.createElement('div');
+    card.className = 'pose-card';
+    card.innerHTML = `<h3>${it.title}</h3><p class="pose-desc">${it.desc}</p>`;
+    const row = document.createElement('div');
+    row.className = 'pose-row';
+
+    const oldInfo = CHARS.chars[it.id].poses[it.oldPose];
+    const oldSlot = document.createElement('div');
+    oldSlot.className = 'pose-slot old';
+    const oldCv = document.createElement('canvas');
+    oldCv.width = 120; oldCv.height = 120; oldCv.className = 'zoom';
+    drawTile(oldCv, 3, g => {
+      g.drawImage(imgs[it.id], it.oldFrame * CELL, oldInfo.row * CELL, CELL, CELL, 0, 0, 120, 120);
+    });
+    oldSlot.append(oldCv, Object.assign(document.createElement('span'), { textContent: `Lama: ${it.oldPose}` }));
+    row.append(oldSlot);
+
+    const arr = document.createElement('div');
+    arr.className = 'pose-arrow';
+    arr.textContent = '→';
+    row.append(arr);
+
+    const newInfo = CHARS.chars[it.id].poses[it.newPose];
+    for (let f = 0; f < newInfo.frames; f++) {
+      const slot = document.createElement('div');
+      slot.className = 'pose-slot new';
+      slot.append(
+        makeTileCanvas(newInfo.canvases[f], 3),
+        Object.assign(document.createElement('span'), { textContent: it.fLabels[f] })
+      );
+      row.append(slot);
+    }
+
+    card.append(row);
+    arloHost.append(card);
+  }
+}
+
+// Pure-function-of-t character FX: strain ticks & sweat (FishingScene.Bits), boot dust, landing thump dust, tail-spray mist
+function drawCastBits(t, p, sp, strain) {
+  const cx = COURIER_X + pixRound(sp.cStep);
+  if (strain) {
+    // Effort ticks beside Satria's head (matches FishingScene.Bits lines 895-901)
+    if (Math.floor(t * 10) % 3 !== 0) {
+      const hx = cx + 10, hy = FEET - 33;
+      put(hx, hy - 2, INK_COL); put(hx, hy - 1, INK_COL);
+      put(hx + 2, hy + 1, INK_COL); put(hx + 3, hy + 1, INK_COL);
+      put(hx + 1, hy - 4, INK_COL);
+    }
+    // Sweat drops flicked back off his brow (3 Hz, parabolic arc)
+    const iStart = Math.floor(T.fight * 3), iEnd = Math.floor(t * 3);
+    for (let i = Math.max(iStart, iEnd - 5); i <= iEnd; i++) {
+      const t0 = i / 3, age = t - t0;
+      if (age < 0 || age > 0.65 || t0 < T.fight) continue;
+      const sx = cx + 2 + (-20 - hash(i * 19) * 30) * age;
+      const sy = FEET - 32 - 60 * age + 150 * age * age;
+      if (sy <= FEET) put(sx, sy, SPRAY_COL);
+    }
+  }
+  // Boot-drag dust puffs during bite & fight lunges
+  const dustTimes = p === 'away'
+    ? [9.02, 9.18, 10.35, 10.55, 11.25, 11.45, 12.15, 12.55, 13.02]
+    : [9.02, 9.18, 10.35, 10.55, 11.25, 11.45, 12.15, 12.55, 13.35, T.rise + R.burst, T.rise + 1.05];
+  for (let idx = 0; idx < dustTimes.length; idx++) {
+    const t0 = dustTimes[idx], age = t - t0;
+    if (age < 0 || age > 0.42) continue;
+    const isLand = p === 'met' && idx === dustTimes.length - 1;
+    const cnt = isLand ? 5 : 2;
+    const bx = isLand ? COURIER_X - 13 : cx;
+    const fade = 1 - age / 0.42;
+    for (let k = 0; k < cnt; k++) {
+      const h1 = hash(idx * 31 + k * 7 + 1), h2 = hash(idx * 31 + k * 7 + 2);
+      const vx = isLand ? (k % 2 ? 1 : -1) * (10 + h1 * 22) : (-12 - h1 * 24);
+      const vy = -6 - h2 * 12;
+      const px = bx - 2 + (h1 - 0.5) * 4 + vx * age * 0.72;
+      const py = FEET - 1 - h2 * 2 + vy * age;
+      put(px, py, DUST_COL, fade);
+      if (age < 0.16) put(px + 1, py, DUST_COL, fade);
+    }
+  }
+  // Foreground tail-slap spray mist sweeping across the jetty over Satria & Arlo
+  if (p === 'met' && t >= T.rise + R.tailEnd - 0.05) {
+    burst(t, T.rise + R.tailEnd - 0.05, 38, 109, 194, 224, 114, -155, -45, -96, -24, [C.FOAM_HI, C.FOAM_MID, C.LAMP_HI], 140, 123, 1.0);
+    burst(t, T.rise + R.tailEnd + 0.06, 22, 117, 140, 186, 102, -78, -16, -52, -10, [C.FOAM_HI, C.FOAM_MID], 130, 123, 0.78);
+  }
+}
+
+// ---- main frame renderer
+function frame(t) {
+  const calm = calmAt(t), fi = Math.floor(t * 12) % BGN;
+  const old = mode === 'old';
+  const bset = old ? bg : bgNC;
+  const st = bset.storm[fi], ca = bset.calm[fi];
+  for (let i = 0; i < N; i++) buf[i] = calm <= 0 ? st[i] : calm >= 1 ? ca[i] : mix(st[i], ca[i], calm);
+  let shake = 0, ln = null, eye = null, floatDip = null, floatMaxY = H;
+  let rodTip = TIP, sp = null, poses = null;
+
+  if (!old) {
+    // Render live cast + Father's rod into castBuf first, then lay their dynamic reflection onto the water
+    castBuf.fill(0);
+    sp = sampleSprings(t, path);
+    poses = castPoses(t, path, sp);
+    const q = Math.floor(t * 8) / 8;
+    const ax = pixRound(sp.aX), cx = COURIER_X + pixRound(sp.cStep);
+    drawAnt(castBuf, 'arlo', poses.aPose, poses.aFrame, q, ax, FEET, sp.aLean, sp.aSquash);
+    const hand = drawAnt(castBuf, 'courier', poses.cPose, poses.cFrame, q, cx, FEET, sp.cLean, sp.cSquash);
+    const rTarget = rodTargetFor(t, path);
+    rodTip = drawRod(castBuf, hand, rTarget, sp.rodTens, sp.rodTheta);
+    drawCastReflection(t, calm);
+  }
+
+  if (old) {
+    // ---- LAMA MODE: untouched comparison with current shipped game
+    if (t < T.breath) {
+      const k = t / 6, x = Math.round(84 * (1 - easeOut(k)));
+      floatDip = Math.round(Math.sin(t * 3) * .6);
+      blit(A.finShadowOld, x);
+      blit(A.finOld[Math.floor(t * 6) % 3], x);
+      ln = { to: [LAND[0], LAND[1] - 9 + floatDip], sag: 6 };
+    } else if (t < T.bite) {
+      const b = t - T.breath, x = Math.round(36 * (1 - easeOut(b / 3)));
+      blit(A.breathOld, x, 0, clamp(b * 3));
+      floatDip = 3; ln = { to: [LAND[0], LAND[1] - 6], sag: 0 };
+    } else if (path === 'away' && t >= 13) {
+      const d = t - 13;
+      ring(LAND[0], LAND[1], d, 16); ring(LAND[0], LAND[1], d - .35, 12);
+      burst(t, 13, 22, 5, LAND[0] - 6, LAND[0] + 6, LAND[1] - 1, -40, 40, -110, -50, [C.FOAM_HI, C.FOAM_MID]);
+      ln = { to: [LAND[0] - 4, LAND[1]], sag: 14 };
+    } else if (t < T.rise) {
+      blit(A.breathOld, 0, 0);
+      ln = { to: [LAND[0], LAND[1] - 1], sag: 0 };
+    } else {
+      const r = t - T.rise;
+      if (r < 3.4 + .3) { const y = Math.round(120 * (1 - easeOut(clamp(r / 1.4)))); blit(A.riseOld[0], 0, y); blit(A.collarOld, 0, y); ln = { to: [CORNER[0], Math.min(142, CORNER[1] + y)], sag: 0, hook: true }; }
+      if (r >= 3.4 && r < 6) { const p = [0, .2, .41, .7, 1][clamp(Math.floor((r - 4.4) / .3) + 1, 0, 4)]; eye = { L: A.gazeOld[p], k: r < 3.7 ? (r - 3.4) / .3 : r > 5.7 ? (6 - r) / .3 : 1, old: true }; if (r > 5.7) { blit(A.riseOld[0], 0, 0); blit(A.collarOld, 0, 0); } }
+      else if (r >= 6 && r < 7.2) { blit(A.riseOld[1], 0, 0); blit(A.collarOld, 0, 0); ln = { to: CORNER, sag: 0, hook: true }; }
+      else if (r >= 7.2) {
+        const k = r < 10 ? 1 : 1 - (r - 10) / 1.2;
+        if (k > 0) blit(A.leaveOld[3 - Math.min(3, Math.floor((r - 7.2) / .5))], 0, 0, Math.min(1, k * 1.2));
+        burst(t, T.rise + 7.2, 26, 77, 250, 290, 146, -50, 50, -130, -60, [C.FOAM_HI, C.FOAM_MID]);
+        ln = { to: [231, 117], sag: 14 };
+      }
+    }
+  } else {
+    // ---- BARU v3 MODE ----
+    // 1. Continuous organic underwater fish shadow across Fin -> Breath -> Bite -> Fight -> Early Rise / Lepas Dive
+    if ((path === 'away' && t < 15.3) || (path === 'met' && t < T.rise + R.burst + 0.32)) {
+      const ph = swimPhase(t);
+      const approach = easeOut(clamp(t / 4.8));
+      const diveDrift = easeIO(span(t, 4.65, 5.85));
+      const fxFin = 84 * (1 - approach) - 6 * diveDrift;
+      let headX = 228 + fxFin, headY = 140, len = 104, scaleY = 0.96, waveAmp = 1.9, pitch = 0, arch = -1.8, shOp = 0.80;
+
+      if (t < 5.0) {
+        // Under the torn fin on the storm sea (snout stays cleanly in open water, shoulders directly beneath the fin)
+        headX = 224 + fxFin;
+        headY = 144 + Math.sin(t * 2.1) * 0.7;
+        scaleY = 1.02;
+        shOp = 0.88;
+      } else if (t < T.bite) {
+        // Fin dives & storm hushes: the same fish glides smoothly forward & slightly lower to stalk beneath the float
+        const g = easeIO(span(t, 5.0, 8.35));
+        const hover = smooth(t, 8.1, 9.0) * Math.sin((t - 8.1) * 3.0) * 1.4;
+        headX = lerp(224 + fxFin, 212, g) + hover;
+        headY = lerp(144, 148, g) + Math.sin(t * 1.6) * 0.9;
+        scaleY = lerp(1.02, 1.0, g);
+        waveAmp = lerp(1.9, 1.6, g);
+        shOp = lerp(0.88, 0.88, g);
+      } else if (path === 'away' && t >= 13) {
+        // Lepas dive: match exact fight pose at t=13, kick tail hard, pitch down & glide right into deep sea
+        const d = t - 13;
+        const p0 = fightPos(13);
+        const kick = easeIn(span(d, 0, 2.0));
+        headX = 212 + p0.x + kick * 92;
+        headY = 148 + p0.y + easeIO(span(d, 0.06, 2.0)) * 22;
+        len = lerp(104, 92, smooth(d, 0.2, 2.0));
+        scaleY = lerp(1.0, 0.76, smooth(d, 0.15, 2.0));
+        pitch = 0.13 * smooth(d, 0.05, 0.7);
+        waveAmp = lerp(5.4, 2.0, smooth(d, 0.3, 1.7));
+        shOp = (1 - smooth(d, 0.35, 2.05)) * 0.86;
+      } else if (t < T.rise) {
+        // Bite + Fight + Pre-breach coil (stays in open water near float, flexes strongly, coils beneath breach point)
+        const f = t - T.bite;
+        const fp = fightPos(t);
+        const jolt = Math.sin(span(f, 0, 0.35) * Math.PI) * -2.2;
+        const coil = smooth(t, 13.2, 14.0);
+        const coilY = smooth(t, 13.2, 13.85) * 3.2 - smooth(t, 13.85, 14.0) * 4.5;
+        headX = 212 + fp.x + jolt + coil * 10;
+        headY = 148 + fp.y + coilY;
+        len = lerp(104, 90, coil);
+        scaleY = lerp(1.0, 0.96, coil);
+        arch = lerp(-1.8, -3.2, coil);
+        waveAmp = lerp(1.7, 4.4, smooth(f, 0.1, 1.0)) * (1 - 0.38 * coil);
+        shOp = 0.88;
+      } else {
+        // Start of Rise (14.0..14.8): fish pitches up & compacts directly beneath the heaving breach foam, fading smoothly
+        const r = t - T.rise;
+        const lift = span(r, 0, R.burst + 0.28);
+        headX = 222 + lift * 5;
+        headY = 146.7 - lift * 4.5;
+        len = lerp(90, 78, lift);
+        scaleY = lerp(0.96, 0.90, lift);
+        arch = -3.4;
+        waveAmp = 2.4;
+        shOp = (1 - smooth(r, 0.16, R.burst + 0.28)) * 0.86;
+      }
+
+      if (shOp > 0.01) {
+        drawSeaShadow(G.fishShadowField({ headX, headY, len, scaleY, ph, waveAmp, pitch, arch, t }), t, shOp, calm);
+      }
+
+      // Beat-specific surface churn & wake effects over the shadow
+      if (path === 'away' && t >= 13) {
+        const d = t - 13, p0 = fightPos(13);
+        burst(t, 13.05, 18, 29, 255 + p0.x * .4, 305, 144, -20, 55, -95, -40, [C.FOAM_HI, C.FOAM_MID, C.FOAM_SHADE], 145, 150, 1.4);
+        ring(278 + p0.x * .3, 145, d - 0.05, 20, 0.9);
+      } else if (t >= T.bite && t < T.rise) {
+        const fp = fightPos(t);
+        const lineX = LAND[0] + fp.x * 0.55;
+        fightChurn(t, lineX, fp.x, fp.env);
+        for (const [bt, sd] of [[1.35, 11], [2.25, 22], [3.15, 33], [3.95, 44]]) {
+          burst(t, T.bite + bt, 14, sd, lineX - 8, lineX + 10, 145, -38, 38, -105, -45, [C.FOAM_HI, C.FOAM_MID]);
+        }
+      }
+    }
+
+    // 2. Fin + smooth submerge + collapsing wake (spans cleanly across t=6.0 so nothing pops!)
+    if (t < 6.35) {
+      const approach = easeOut(clamp(t / 4.8));
+      const diveDrift = easeIO(span(t, 4.65, 5.85));
+      const fx = Math.round(84 * (1 - approach) - 6 * diveDrift);
+      // Anticipation crest before diving, then smooth 1px-precision submerge under the waterline
+      const preLift = Math.sin(span(t, 4.25, 4.72) * Math.PI) * -2.2;
+      const bob = (Math.sin(t * 2.5) * 1.5 + Math.sin(t * 5.1) * 0.5) * (1 - smooth(t, 4.8, 5.7));
+      const sink = 58 * easeIn(span(t, 4.68, 5.75)) + preLift + bob;
+      const wakeK = 1 - smooth(t, 5.25, 6.22);
+      if (wakeK > 0.01 || sink < 57) blit(conv(G.finSmooth(t, sink, wakeK)), fx, 0, 1);
+      // Expanding cover rings over the dive spot as the fin vanishes under
+      ring(266 + fx, 134, t - 5.35, 16, 0.85);
+      ring(278 + fx, 136, t - 5.65, 14, 0.7);
+    }
+
+    // 3. Float & Fishing Line across Fin -> Breath -> Bite -> Fight -> Lepas
+    if (t < T.bite) {
+      // Smooth transition from wave-bobbing slack line to taut pulled-down float (no snap at t=6.0!)
+      const taut = smooth(t, 5.55, 6.3);
+      const bob = Math.sin(t * 3.0) * 0.7 * (1 - taut);
+      // Tiny anticipation nibble/tremor right before the bite
+      const nibble = t > 8.55 ? Math.round(Math.sin((t - 8.55) * 28) * 0.9 * smooth(t, 8.55, 8.85)) : 0;
+      floatDip = Math.round(lerp(bob, 3, taut)) + nibble;
+      if (t > 8.6) ring(LAND[0], LAND[1], t - 8.6, 8, 0.6);
+      ln = { to: [LAND[0], LAND[1] - 9 + floatDip], sag: lerp(6, 0, taut) };
+    } else if (path === 'away' && t >= 13) {
+      // Smooth damped-spring line recoil from exact fight position at t=13 (ZERO teleport!)
+      const d = t - 13;
+      const p0 = fightPos(13);
+      const xStart = LAND[0] + p0.x * 0.55;
+      const rec = easeOut(span(d, 0, 0.55));
+      const spring = Math.sin(d * 10) * Math.exp(-d * 3.5);
+      const lx = lerp(xStart, LAND[0] - 4, rec) + spring * 4;
+      const ly = lerp(LAND[1] - 1, LAND[1] - 2, rec) - Math.abs(spring) * 6;
+      const sag = 14 * (1 - Math.exp(-d * 6) * Math.cos(d * 11));
+      ring(xStart, LAND[1], d, 18); ring(xStart, LAND[1], d - .35, 13);
+      burst(t, 13, 24, 5, xStart - 6, xStart + 6, LAND[1] - 1, -45, 45, -120, -55, [C.FOAM_HI, C.FOAM_MID]);
+      ln = { to: [lx, ly], sag };
+    } else if (t < T.rise) {
+      const f = t - T.bite;
+      const fp = fightPos(t);
+      // Float plunges cleanly UNDER the waterline (clipped at y <= 147!) covered by crisp vertical splash
+      if (f < 0.24) {
+        floatDip = Math.round(3 + 22 * easeIn(f / 0.24));
+        floatMaxY = 147;
+      }
+      ring(LAND[0], LAND[1], f, 15);
+      ring(LAND[0], LAND[1], f - 0.25, 10, 0.7);
+      burst(t, T.bite, 20, 3, LAND[0] - 4, LAND[0] + 4, LAND[1] - 1, -35, 35, -135, -65, [C.FOAM_HI, C.FOAM_MID]);
+      // Line pulls sharply down into the water during fight & pre-breach coil
+      const lx = LAND[0] + fp.x * 0.55;
+      const ly = LAND[1] - 1 + smooth(t, 13.3, 14.0) * 2;
+      ln = { to: [lx, ly], sag: 0 };
+    } else {
+      // 4. Risen sequence (Rise, Eye, Snap, Sink, Tail)
+      risen(t, t - T.rise, o => {
+        if (o.line) ln = o.line;
+        if (o.eye) eye = o.eye;
+        if (o.shake) shake = Math.max(shake, o.shake);
+      });
+    }
+  }
+
+  if (floatDip !== null) drawFloat(floatDip, floatMaxY);
+  // the jetty, the ants and the lamp stand in front of him
+  const prLayer = old ? props : propsNC;
+  for (let i = 0; i < N; i++) { const v = prLayer[i]; if (v >>> 24 > 128) buf[i] = v; }
+  if (!old) {
+    drawAntShadow(pixRound(sp.aX), FEET);
+    drawAntShadow(COURIER_X + pixRound(sp.cStep), FEET);
+    for (let i = 0; i < N; i++) { const v = castBuf[i]; if (v) buf[i] = v; }
+    drawCastBits(t, path, sp, poses.strain);
+  }
+  if (ln) {
+    if (ln.sag > 0.2) sagLine(rodTip, ln.to, ln.sag); else line(rodTip[0], rodTip[1], ln.to[0], ln.to[1], LINE);
+    if (ln.hook) sprite(hookPx, ln.to[0] - 1, ln.to[1] - 1);
+    if (ln.free) for (const [x, y, c] of A.freeHook) put(ln.to[0] + x, ln.to[1] + y, c);
+  }
+  if (eye) {
+    if (eye.old) {
+      blit(eye.L, 0, 0, clamp(eye.k));
+    } else {
+      // Crisp dip-through-dark cut (no muddy double-exposure ghosting between wide shot & eye close-up)
+      if (eye.dark > 0.01) {
+        const dk = clamp(eye.dark);
+        for (let i = 0; i < N; i++) buf[i] = mix(buf[i], C.INK, dk);
+      }
+      if (eye.show > 0.01) {
+        const sk = clamp(eye.show);
+        blitTall(eye.L, 0, eye.dy || 0, sk, EYE_PAD);
+        eyeOverlay(t - T.rise, eye.dy || 0, sk);
+      }
+    }
+  }
+  return shake;
+}
+
+function risen(t, r, out) {
+  // ---- 1. Pre-breach water heave -> seamless handoff into surging wave collar
+  const bulgeH = r < R.burst ? 13.5 * easeIn(span(r, 0, R.burst)) : 13.5 * (1 - span(r, R.burst, R.burst + 0.14));
+  const bulgeK = r < R.burst ? smooth(r, 0, 0.12) : 1 - span(r, R.burst, R.burst + 0.14);
+  if (bulgeK > 0.02) bulge(bulgeH, t, bulgeK);
+  // Precursor spray popping off the swelling dome right before breach
+  burst(t, T.rise + 0.26, 22, 61, 226, 286, 138, -32, 32, -85, -35, [C.FOAM_HI, C.FOAM_MID], 150, 148, 0.9);
+
+  // ---- 2. Head trajectory: diagonal breach with overshoot & weighty settle -> alive sway -> snap recoil -> diagonal sink
+  const [ox, oy] = headOffset(r);
+
+  // ---- 3. Jaw shut & gill flare state
+  let shutVal = 0, gillVal = 0;
+  if (r < R.up) {
+    shutVal = 0;
+    gillVal = 0.35 * smooth(r, R.burst + 0.6, R.up);
+  } else if (r < R.brace) {
+    // Subtle alive jaw tension & smooth multi-step gill breathing
+    shutVal = Math.sin((r - R.up) * 2.2) > 0.35 ? 0.04 : 0;
+    gillVal = 0.5 + 0.5 * Math.sin((r - R.up) * 2.7 - 0.6);
+  } else if (r < R.snap) {
+    // Anticipation: jaw braces slightly wider, gills tighten
+    shutVal = lerp(0, -0.08, smooth(r, R.brace, R.snap));
+    gillVal = 0;
+  } else if (r < R.snapEnd) {
+    // Accelerating heavy snap (k^2.4) through clean arc-pivoting frames
+    const k = span(r, R.snap, R.snapEnd);
+    shutVal = Math.pow(k, 2.4);
+    gillVal = 0;
+  } else {
+    shutVal = 1;
+    // On jaw slam impact, trapped water vents violently out the five gill slits!
+    const dt = r - R.snapEnd;
+    gillVal = dt < 0.06 ? span(dt, 0, 0.06) : Math.max(0, 1 - span(dt, 0.06, 0.42));
+  }
+  const sKey = nearestStep(shutVal, SHUT_STEPS);
+  const gKey = (sKey === 0 || sKey === 0.04 || sKey === 1) ? nearestStep(gillVal, GILL_STEPS) : 0;
+  const headL = A.rise[sKey + '/' + gKey];
+
+  // ---- 4. Collar boil & seamless collar -> wake handoff
+  let boil = 0;
+  if (r < R.up) {
+    // Peaks strongly right at breach to hide head emergence, then settles smoothly
+    const risePeak = Math.exp(-(((r - R.burst - 0.04) / 0.48) ** 2)) * 1.25;
+    boil = Math.max(risePeak, (1 - span(r, R.burst, R.up)) * 0.85);
+  } else if (r >= R.sinkFrom - 0.1) {
+    const sk = span(r, R.sinkFrom, R.sinkTo);
+    boil = Math.sin(Math.min(1, sk * 1.15) * Math.PI) * 1.15;
+  }
+
+  // ---- 5. Draw organic submerged leaving shadow (fades in smoothly beneath water as head sinks, glides right & fades on tail exit)
+  if (r >= R.sinkFrom + 0.4 && r < R.fadeEnd) {
+    const mIn = smooth(r, R.sinkFrom + 0.4, R.sinkTo - 0.05);
+    const mOut = 1 - smooth(r, R.tailDown + 0.25, R.fadeEnd - 0.15);
+    const mDrift = easeIO(span(r, R.tailTop, R.fadeEnd)) * 58;
+    if (mIn * mOut > 0.01) {
+      drawSeaShadow(G.leaveShadowField({ driftX: mDrift, ph: swimPhase(t), t }), t, mIn * mOut * 0.82, calmAt(t));
+    }
+  }
+
+  // ---- 6. Draw tall head cleanly clipped behind the live collar waterline
+  const headClip = (X, Y) => Y < collarClipY(X, t, boil);
+  if (r >= R.burst && r < R.sinkTo) {
+    blitTall(headL, ox, oy, 1, TOP_PAD, headClip);
+    if (r > R.burst + 0.35 && r < R.sinkFrom + 0.25) runnels(t, ox, oy, headL, headClip);
+  }
+
+  // ---- 7. Draw pivoting crescent tail lobe (behind wake foam, clipped at wavy waterline)
+  if (r >= R.tailFrom && r < R.tailEnd + 0.05) {
+    let tSink = 126, tAng = 0.22;
+    if (r < R.tailTop) {
+      const u = easeOut(span(r, R.tailFrom, R.tailTop));
+      tSink = lerp(126, -3, u);
+      tAng = lerp(0.22, -0.06, u);
+    } else if (r < R.tailDown) {
+      // Apex hang & anticipation cock-back (never stops dead!)
+      const h = easeIO(span(r, R.tailTop, R.tailDown));
+      tSink = lerp(-3, -5, h);
+      tAng = lerp(-0.06, -0.11, h);
+    } else {
+      // Accelerating heavy downward slap all the way below the waterline (sink -> 130)
+      const dn = Math.pow(span(r, R.tailDown, R.tailEnd), 2.35);
+      tSink = lerp(-5, 130, dn);
+      tAng = lerp(-0.11, 0.28, dn);
+    }
+    if (tSink < 126) blit(conv(G.leaveTail(tSink, tAng, t)), 0, 0, 1);
+
+    // Whipping arc of spray droplets trailing the rising & slapping tail tip
+    for (let i = 0; i < 18; i++) {
+      const t0 = R.tailFrom + 0.1 + i * 0.115;
+      if (t0 > R.tailEnd - 0.04) continue;
+      const age = r - t0; if (age < 0 || age > 0.85) continue;
+      let s0 = 126, a0 = 0.22;
+      if (t0 < R.tailTop) { const u = easeOut(span(t0, R.tailFrom, R.tailTop)); s0 = lerp(126, -3, u); a0 = lerp(0.22, -0.06, u); }
+      else if (t0 < R.tailDown) { const h = easeIO(span(t0, R.tailTop, R.tailDown)); s0 = lerp(-3, -5, h); a0 = lerp(-0.06, -0.11, h); }
+      else { const dn = Math.pow(span(t0, R.tailDown, R.tailEnd), 2.35); s0 = lerp(-5, 130, dn); a0 = lerp(-0.11, 0.28, dn); }
+      if (s0 > 92) continue;
+      const ca = Math.cos(a0), sa = Math.sin(a0);
+      const dxp = 313 - 292, dyp = 21 - 148;
+      const tx0 = 292 + dxp * ca - dyp * sa + (hash(i * 3) - 0.5) * 6;
+      const ty0 = 148 + dxp * sa + dyp * ca + s0;
+      const vx = t0 >= R.tailDown ? 14 + hash(i) * 18 : -10 + hash(i) * 16;
+      const x = tx0 + vx * age, y = ty0 - 28 * age + 95 * age * age;
+      if (y < 138) { put(x, y, C.FOAM_HI, 1 - age / 0.85); put(x + 1, y, C.FOAM_MID, 1 - age / 0.85); }
+    }
+  }
+
+  // ---- 8. Collar & Boiling Wake (covered seamless cross-fade during breach & sink splash, then gradual fade out)
+  const collarK = r < R.burst - 0.06 ? 0
+    : r < R.sinkFrom + 0.55 ? smooth(r, R.burst - 0.06, R.burst + 0.06)
+    : 1 - smooth(r, R.sinkFrom + 0.55, R.sinkTo + 0.05);
+  if (collarK > 0.01) blit(conv(G.collar(t, boil)), 0, 0, collarK);
+
+  const wakeIn = smooth(r, R.sinkFrom + 0.55, R.sinkTo + 0.02);
+  const wakeOut = 1 - smooth(r, R.tailEnd + 0.05, R.fadeEnd);
+  const wakeK = wakeIn * wakeOut;
+  if (wakeK > 0.01) {
+    const slapSwell = Math.exp(-(((r - R.tailEnd + 0.02) / 0.22) ** 2)) * 1.15;
+    const sinkSwell = Math.exp(-(((r - R.sinkTo + 0.15) / 0.35) ** 2)) * 0.7;
+    blit(conv(G.leaveWake(t, Math.max(slapSwell, sinkSwell))), 0, 0, wakeK);
+  }
+
+  // ---- 9. Splashes, Drips, Recoil Shake & Expanding Rings (all pure functions of time)
+  // Breach explosion curtain (fast high plumes + warm lamp-lit spray covering snout emergence!)
+  burst(t, T.rise + R.burst - 0.05, 65, 1, 210, 308, 134, -72, 72, -230, -110, [C.FOAM_HI, C.FOAM_MID, C.FOAM_SHADE], 165, 150, 2.2);
+  burst(t, T.rise + R.burst + 0.05, 48, 2, 204, 250, 136, -62, 18, -175, -65, [C.LAMP_HI, C.LAMP_WARM, C.FOAM_HI], 155, 150, 1.9);
+  burst(t, T.rise + R.burst + 0.16, 36, 4, 215, 290, 108, -55, 45, -135, -55, [C.FOAM_HI, C.FOAM_MID], 165, 150, 1.6);
+  ring(252, 147, r - R.burst, 32);
+  ring(262, 149, r - R.burst - 0.25, 24, 0.75);
+
+  // Continuous heavy drips off snout, teeth & chin while he stands (with tiny splash ticks on water!)
+  if (r > R.burst + 0.5 && r < R.sinkFrom + 0.2) {
+    drips(t, T.rise + R.burst + 0.5, T.rise + R.sinkFrom, 6.5, 41, (t0, h) => {
+      const k = Math.floor(h * 5);
+      const pts = [[171, 22], [178, 27], [193, 41], [213, 104], [248, 72]];
+      return [pts[k][0] + ox, pts[k][1] + oy];
+    });
+  }
+
+  // Jaw snap impact: sharp decaying screen shake, pressurized mouth foam blast & gill-vent mist
+  if (r >= R.snapEnd && r < R.snapEnd + 0.38) {
+    out({ shake: Math.round(4.2 * Math.exp(-(r - R.snapEnd) * 8.5)) });
+  }
+  burst(t, T.rise + R.snapEnd, 38, 9, 186, 248, 42, -92, -12, -55, 42, [C.FOAM_HI, C.FOAM_MID, C.LAMP_HI], 165, 146, 1.35);
+  burst(t, T.rise + R.snapEnd + 0.02, 18, 19, 268, 304, 86, 8, 55, -25, 35, [C.FOAM_HI, C.FOAM_MID], 150, 146, 0.9);
+
+  // Heavy displacement splash as head plunges under
+  burst(t, T.rise + R.sinkFrom + 0.3, 56, 13, 205, 315, 136, -45, 45, -155, -60, [C.FOAM_HI, C.FOAM_MID, C.FOAM_SHADE], 150, 150, 1.9);
+
+  // Tail slap impact: heavy twin-wing splash plumes, thump shake & wide radiating foam rings!
+  if (r >= R.tailEnd - 0.08 && r < R.tailEnd + 0.26) {
+    out({ shake: Math.round(2.4 * Math.exp(-Math.max(0, r - (R.tailEnd - 0.06)) * 10)) });
+  }
+  burst(t, T.rise + R.tailEnd - 0.07, 46, 83, 256, 294, 132, -98, -18, -195, -80, [C.FOAM_HI, C.FOAM_MID, C.FOAM_SHADE], 165, 150, 1.6);
+  burst(t, T.rise + R.tailEnd - 0.05, 40, 84, 286, 319, 132, 12, 85, -185, -75, [C.FOAM_HI, C.FOAM_MID, C.FOAM_SHADE], 165, 150, 1.6);
+  burst(t, T.rise + R.tailEnd - 0.02, 24, 85, 240, 274, 134, -55, -12, -135, -55, [C.LAMP_HI, C.LAMP_WARM, C.FOAM_HI], 160, 150, 1.3);
+  ring(284, 146, r - (R.tailEnd - 0.05), 34);
+  ring(272, 149, r - (R.tailEnd + 0.18), 26, 0.75);
+
+  // ---- 10. Fishing line & smooth brass hook release (NO teleport at tailFrom!)
+  const hookRelease = R.sinkFrom + 0.42; // right as jaw corner slips into the boiling collar
+  if (r < hookRelease) {
+    if (r >= R.burst) {
+      const hy = Math.min(143, CORNER[1] + oy);
+      out({ line: { to: [CORNER[0] + ox, hy], sag: 0, hook: hy < 141 } });
+    } else {
+      out({ line: { to: bulgeLinePt(r), sag: 0 } });
+    }
+  } else {
+    const dt = r - hookRelease;
+    // Small splash where hook whips free from water
+    burst(t, T.rise + hookRelease, 10, 52, 256, 266, 138, -42, -10, -85, -35, [C.FOAM_HI, C.LAMP_HI], 170, 148, 0.7);
+    const fly = easeOut(span(dt, 0, 0.58));
+    const arcY = Math.sin(clamp(dt / 0.58) * Math.PI) * -14;
+    const swing = Math.sin(dt * 5.2) * Math.exp(-dt * 0.55) * 4.5 * smooth(dt, 0.25, 0.7);
+    const hx = lerp(262, 231, fly) + swing;
+    const hy = lerp(140, 117, fly) + arcY + Math.abs(swing) * 0.25;
+    const sag = 14 * easeOut(span(dt, 0.05, 0.65));
+    out({ line: { to: [hx, hy], sag, free: true } });
+    // Occasional water drop dripping off the free brass hook
+    drips(t, T.rise + hookRelease + 0.5, T.rise + R.fadeEnd, 1.4, 71, () => [hx - 1, hy + 6], 180, 146);
+  }
+
+  // ---- 11. Eye Close-Up (dip-through-dark blink cut, 8-step pupil focus, 14-step membrane roll, breathing)
+  if (r >= R.eyeIn && r < R.eyeOut) {
+    // 0.11s wide->dark, 0.02s dark beat, 0.11s dark->eye (and symmetric on exit) -> ZERO double-exposure ghosting!
+    let dark = 0, showEye = 1;
+    if (r < R.eyeIn + 0.11) {
+      dark = easeIn(span(r, R.eyeIn, R.eyeIn + 0.11)); showEye = 0;
+    } else if (r < R.eyeIn + 0.13) {
+      dark = 1; showEye = 0;
+    } else if (r < R.eyeIn + 0.25) {
+      dark = 1; showEye = easeOut(span(r, R.eyeIn + 0.13, R.eyeIn + 0.25));
+    } else if (r > R.eyeOut - 0.11) {
+      dark = 1 - easeOut(span(r, R.eyeOut - 0.11, R.eyeOut)); showEye = 0;
+    } else if (r > R.eyeOut - 0.13) {
+      dark = 1; showEye = 0;
+    } else if (r > R.eyeOut - 0.25) {
+      dark = 1; showEye = 1 - easeIn(span(r, R.eyeOut - 0.25, R.eyeOut - 0.13));
+    }
+    const qPre = span(r, R.eyeIn + 0.15, R.eyeIn + 0.35);
+    const qFocus = easeIO(span(r, R.eyeIn + 0.35, R.eyeIn + 0.92));
+    const qVal = qFocus > 0 ? lerp(-0.06, 1, qFocus) : lerp(0, -0.06, qPre);
+    let qIdx = 0, qBest = Infinity;
+    PUPIL_STEPS.forEach((v, i) => { const d = Math.abs(v - qVal); if (d < qBest) { qBest = d; qIdx = i; } });
+    const m = easeIO(span(r, R.eyeIn + 1.0, R.eyeOut - 0.42));
+    const L = m > 0.02 ? A.gazeM[clamp(Math.round(m * MEM_STEPS) - 1, 0, MEM_STEPS - 1)] : A.gazeQ[qIdx];
+    const dy = Math.round(Math.sin((r - R.eyeIn) * 1.45) * 1.6);
+    out({ eye: { L, dark, show: showEye, dy } });
+  }
+}
+
+// ---- the player
+const cv = document.getElementById('cv'), g = cv.getContext('2d'), im = g.createImageData(W, H), view = new Uint32Array(im.data.buffer);
+let t = 0, playing = true, speed = 1, last = performance.now(), ready = false;
+const $ = id => document.getElementById(id), scrub = $('scrub');
+function show() {
+  const shake = frame(t);
+  if (shake) {
+    const sx = Math.round(shake * Math.sin(t * 88)), sy = Math.round(shake * Math.cos(t * 71));
+    view.fill(0xff141016);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + sx, Y = y + sy; if (X >= 0 && X < W && Y >= 0 && Y < H) view[Y * W + X] = buf[y * W + x]; }
+  } else view.set(buf);
+  g.putImageData(im, 0, 0);
+
+  // Subtitles (gentle pure-t fade in Baru mode, instant in Lama mode)
+  const subList = path === 'away' ? SUBS.slice(0, 2) : SUBS, s = subList.find(([a, b]) => t >= a && t < b);
+  const subEl = $('sub');
+  if (s) {
+    subEl.style.display = 'block';
+    subEl.innerHTML = '<b>Arlo:</b> ' + s[2];
+    subEl.style.opacity = mode === 'old' ? '1' : String(Math.min(span(t, s[0], s[0] + .16), 1 - span(t, s[1] - .16, s[1])));
+  } else subEl.style.display = 'none';
+
+  // Card: matches FishingView.cs (ShowGift / LayGift / AnimateGift).
+  // Baru mode: fades in over 0.4 s while rising the last 4 UI px into place (eased), holds, then fades out softly.
+  // Lama mode: exact same game card, appearing and disappearing in one frame.
+  const cardEl = $('card'), c0 = cardAt(), c1 = cardEnd();
+  if (path === 'met' && t >= c0 && t < c1) {
+    cardEl.style.display = 'flex';
+    if (mode === 'old') {
+      cardEl.style.opacity = '1';
+      cardEl.style.transform = 'none';
+    } else {
+      const age = t - c0;
+      const opIn = clamp(age / 0.4);
+      const opOut = 1 - easeIO(span(t, c1 - 0.4, c1));
+      const riseUiPx = 4 * (1 - easeOut(clamp(age / 0.5)));
+      const risePx = riseUiPx * (cv.clientWidth / 640);
+      cardEl.style.opacity = Math.min(opIn, opOut).toFixed(3);
+      cardEl.style.transform = `translateY(${risePx.toFixed(2)}px)`;
+    }
+  } else cardEl.style.display = 'none';
+
+  scrub.value = Math.round(t / length() * 1000); $('time').textContent = t.toFixed(1) + ' s';
+  const bs = beats(); let cur = 0; bs.forEach((b, i) => { if (t >= b[1] - 1e-6) cur = i; });
+  [...$('beats').children].forEach((b, i) => b.classList.toggle('on', i === cur));
+  $('now').querySelector('h3').textContent = bs[cur][0] + (mode === 'old' ? ' · game sekarang' : ' · baru');
+  $('now').querySelector('p').textContent = mode === 'old' ? bs[cur][3] : bs[cur][2];
+}
+function beatsBar() { $('beats').innerHTML = ''; beats().forEach(b => { const e = document.createElement('button'); e.textContent = b[0]; e.onclick = () => { t = b[1]; show(); }; $('beats').append(e); }); }
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (ready && playing) { t += dt * speed; if (t > length()) t = 0; show(); }
+  requestAnimationFrame(tick);
+}
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Jeda' : 'Putar'; };
+$('restart').onclick = () => { t = 0; show(); };
+scrub.oninput = () => { t = scrub.value / 1000 * length(); show(); };
+const group = (attr, set) => document.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => { document.querySelectorAll(`[data-${attr}]`).forEach(o => o.classList.toggle('on', o === b)); set(b.dataset[attr]); beatsBar(); show(); });
+group('mode', v => mode = v); group('path', v => { path = v; t = Math.min(t, length()); }); group('speed', v => speed = +v);
+load().then(() => { ready = true; $('loading').remove(); beatsBar(); show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>
