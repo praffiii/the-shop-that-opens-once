@@ -11,6 +11,10 @@ namespace Shop
         public string Courier, Arlo;
         /// <summary>How far each leans forward (px at the head; back is negative) and is squashed (1 none, under 1 flatter),
         /// and how far Satria has staggered toward the sea (px).</summary>
+        /// <summary>Senandung Senja's rock off the jetty's end (the post-game's dusks), and seconds into her visit on it
+        /// (null: she is not there).</summary>
+        public bool Rock;
+        public float? Singer;
         public float CourierLean, CourierSquash, CourierStep, ArloLean;
         /// <summary>Satria straining against a fish that is getting away: effort ticks at his head, sweat flicked off.</summary>
         public bool Strain;
@@ -100,7 +104,7 @@ namespace Shop
             (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
-            (Wave, WaveBack, Below, Friend) = (null, false, null, null);
+            (Wave, WaveBack, Below, Friend, Rock, Singer) = (null, false, null, null, false, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX, Tooth) = (null, 0, false, false, null, false, false, false, null, false);
             (Calm, Gigi, GigiT, GigiBite, GigiSwim, GigiLunge, ArloSquash) = (0, null, 0, 0, 0, Vector2.zero, 1);
             (Myth, MythBeat, MythT, MythLunge) = (null, null, 0, Vector2.zero);
@@ -280,6 +284,7 @@ namespace Shop
             // Si Gigi Batu under the float, the jetty, the ants and the lamp's glow; a later mythic as well
             GigiUnder(s);
             MythUnder(s, light, t);
+            SenandungRock(s, t);
 
             // the float, its rings, the bite and the fight on the water
             if (s.Dip is { } dip)
