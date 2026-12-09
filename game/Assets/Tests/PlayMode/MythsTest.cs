@@ -92,6 +92,33 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void SiMataMalamRisesOnlyOnAMoonlessNightWithoutRain() => InSky(() =>
+        {
+            var squid = Myths.SiMataMalam;
+            void NewMoon(WeatherMix sky)
+            {
+                Ready(Phase.Night, sky);
+                while (Almanac.Moon(Game.Day) != 0) Game.Day++;
+            }
+            void Breaks(string what, System.Action change)
+            {
+                NewMoon(default);
+                change();
+                Assert.IsFalse(Myths.Rises(squid, false), what);
+            }
+            NewMoon(default);
+            Assert.IsTrue(Myths.Rises(squid, false), "every condition holds");
+            Assert.AreSame(squid, Myths.Rising(false));
+            Breaks("only at night", () => Game.Phase = Phase.Dusk);
+            Breaks("only with no moon", () => Game.Day++);
+            Breaks("not in rain", () => Sky.Show(WeatherMix.Of(Weather.Drizzle), Vector2.zero));
+            Breaks("not in a storm", () => Sky.Show(WeatherMix.Of(Weather.Storm), Vector2.zero));
+            Breaks("only till it is met", () => Catches.Meet(squid.Id, Game.Day - 1));
+            NewMoon(WeatherMix.Of(Weather.Cloudy));
+            Assert.IsTrue(Myths.Rises(squid, false), "cloud is no rain");
+        });
+
+        [Test]
         public void EveryMythHasItsIndonesian()
         {
             var language = Lang.Current;
@@ -108,6 +135,24 @@ namespace Shop.Tests
                 CollectionAssert.IsEmpty(Lang.Missing);
             }
             finally { Lang.Current = language; }
+        }
+
+        [Test]
+        public void EveryMythsArtIsExported()
+        {
+            foreach (var m in Myths.All)
+            {
+                var risen = Art.Json($"fish/{m.Id}_risen");
+                Assert.AreEqual((int)risen["w"], Art.Texture($"fish/{m.Id}_risen").width, m.Id);
+                Assert.IsNotNull(risen["hook"], $"{m.Id}: where Father's hook is");
+                Assert.IsNotNull(risen["water"], $"{m.Id}: the sea row he rises out of");
+                var gaze = Art.Json($"fish/{m.Id}_gaze");
+                Assert.AreEqual(MythBeats.GazeFrames, (int)gaze["frames"], m.Id);
+                Assert.AreEqual(MythBeats.GazeFrames * FishingScene.W, Art.Texture($"fish/{m.Id}_gaze").width, $"{m.Id}: full frames side by side");
+                Assert.IsNotNull(Art.Texture($"fish/{m.Id}_icon"), m.Id);
+                Assert.IsNotNull(Art.Texture($"book/{m.Id}_plate"), m.Id);
+            }
+            Assert.IsNotNull(Art.Texture("book/legenda_myth"));
         }
 
         [Test]
