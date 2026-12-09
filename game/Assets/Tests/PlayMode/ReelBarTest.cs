@@ -265,5 +265,48 @@ namespace Shop.Tests
             });
             Assert.LessOrEqual(never, 1);
         }
+
+        [Test]
+        public void ATurtleIsHeavyToLiftAndSlowToMove()
+        {
+            // Penyu Pulau is very heavy and slow: holding lifts the zone more slowly than for any other fish, it drifts
+            // slowly, and even an attentive player needs a long while to bring it up
+            float Lifted(ReelKind kind)
+            {
+                var b = Bar(kind, 1);
+                var from = b.ZoneY;
+                for (var t = 0f; t < .5f; t += Dt) b.Step(Dt, true);
+                return b.ZoneY - from;
+            }
+            Assert.Less(Lifted(ReelKind.Heavy), Lifted(ReelKind.Common) * .8f, "holding lifts it slowly");
+            var (top, took) = (0f, float.MaxValue);
+            foreach (var seed in Enumerable.Range(1, 10))
+            {
+                var b = Bar(ReelKind.Heavy, seed);
+                var t = 0f;
+                for (; t < 60 && !b.Landed && !b.Lost; t += Dt)
+                {
+                    var was = b.FishY;
+                    b.Step(Dt, Attentive(b));
+                    top = Mathf.Max(top, Mathf.Abs(b.FishY - was) / Dt);
+                }
+                took = Mathf.Min(took, t);
+            }
+            Assert.Less(top, 12, "never faster than 12 px a second");
+            Assert.Greater(took, 7, "a long pull every time");
+        }
+
+        [Test]
+        public void AnAttentivePlayerLandsATurtleButACarelessOneDoesNot()
+        {
+            Assert.GreaterOrEqual(Enumerable.Range(1, 10).Count(seed => Play(Bar(ReelKind.Heavy, seed), 60)), 9);
+            var never = Enumerable.Range(1, 10).Count(seed =>
+            {
+                var b = Bar(ReelKind.Heavy, seed);
+                for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt) b.Step(Dt, false);
+                return b.Landed;
+            });
+            Assert.LessOrEqual(never, 1);
+        }
     }
 }
