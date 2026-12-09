@@ -258,7 +258,12 @@ namespace Shop
             // and the tooth Si Gigi Batu left in the jetty's end post
             World.ShowItemIfAny("gigi_tooth", Game.Chapter == Game.PostGame && Catches.Met(SiGigiBatu.Id) != null);
             // and what each later mythic left behind once he is met
-            foreach (var m in Myths.All) World.ShowItemIfAny(m.Trace, Game.Chapter == Game.PostGame && Catches.Met(m.Id) != null);
+            foreach (var m in Myths.All) // what each left, and its glow at night if it has one
+            {
+                var left = Game.Chapter == Game.PostGame && Catches.Met(m.Id) != null;
+                World.ShowItemIfAny(m.Trace, left);
+                World.ShowItemIfAny(m.Trace + "_lit_0", left);
+            }
         }
 
         /// <summary>Puts the courier at a spawn point, or else at an exported anchor of that name.</summary>

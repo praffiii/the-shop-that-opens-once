@@ -689,6 +689,8 @@
         at('naga_scale', V.nagaScale(), 477, 722, { walk: true });
         // Si Mata Malam's sucker rings on the lantern post at the jetty's end, once it is met (Place.FollowStory)
         at('squid_rings', V.squidRings(), 519, 758, { walk: true });
+        // Lentera Laut's jar of glowing sea water on the jetty bench's far end, once it is met (Place.FollowStory)
+        at('whale_jar', V.whaleJar(), 509, 687, { walk: true });
         at('boat_0', V.boat(1), 590, 740, { walk: true }); at('boat_1', V.boat(2), 380, 770, { walk: true }); at('rowboat', V.rowboat(), 430, 680, { walk: true });
       },
       // the salt works on the sand: two shallow pans, a rim of packed wet sand round beds raked into rows of salt
