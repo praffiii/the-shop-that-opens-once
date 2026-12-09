@@ -193,5 +193,45 @@ namespace Shop.Tests
             });
             Assert.LessOrEqual(never, 1);
         }
+
+        [Test]
+        public void ASquidJerksOneWayThenTheOther()
+        {
+            // Si Mata Malam's line jerks: each new place it picks is a quick snap the other way from its last
+            var (snaps, turns) = (0, 0);
+            foreach (var seed in Enumerable.Range(1, 10))
+            {
+                var b = Bar(ReelKind.Jerk, seed);
+                var (fast, last) = (false, 0);
+                for (var t = 0f; t < 60 && !b.Landed && !b.Lost; t += Dt)
+                {
+                    var was = b.FishY;
+                    b.Step(Dt, Attentive(b));
+                    var v = (b.FishY - was) / Dt;
+                    if (Mathf.Abs(v) > 40 && !fast)
+                    {
+                        var way = v > 0 ? 1 : -1;
+                        if (last != 0) turns += way != last ? 1 : 0;
+                        (snaps, last) = (snaps + 1, way);
+                    }
+                    fast = Mathf.Abs(v) > 40;
+                }
+            }
+            Assert.GreaterOrEqual(snaps, 30, "it snaps again and again");
+            Assert.GreaterOrEqual(turns, (snaps - 10) * 8 / 10, "each snap the other way from the last");
+        }
+
+        [Test]
+        public void AnAttentivePlayerLandsASquidButACarelessOneDoesNot()
+        {
+            Assert.GreaterOrEqual(Enumerable.Range(1, 10).Count(seed => Play(Bar(ReelKind.Jerk, seed), 60)), 8);
+            var never = Enumerable.Range(1, 10).Count(seed =>
+            {
+                var b = Bar(ReelKind.Jerk, seed);
+                for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt) b.Step(Dt, false);
+                return b.Landed;
+            });
+            Assert.LessOrEqual(never, 1);
+        }
     }
 }
