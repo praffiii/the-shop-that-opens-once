@@ -1,0 +1,240 @@
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Shop
+{
+    /// <summary>
+    /// The later mythics in the fishing scene (<see cref="Myth"/>, <see cref="MythBeats"/>). Each one's risen drawing and
+    /// eye are baked from Gemini Neon's approved stills (ArtSource/mythics: fish/&lt;id&gt;_risen, &lt;id&gt;_gaze); what
+    /// moves with time is drawn here: his first sign, the hush of the held breath, his shadow under the sea through the
+    /// bite and the fight, his rise out of the sea and his leaving (the risen drawing moved and dissolved in or out), the
+    /// line to Father's brass hook in his jaw, and the cut to his eye.
+    /// </summary>
+    public sealed partial class FishingScene
+    {
+        // where the line ends this frame (null: the float has it), how slack it is, and whether the hook shows at its end
+        (Vector2 To, float Sag, bool Hook)? mythLine;
+        readonly Dictionary<string, (JObject Art, Color32[] Px, int W, int H, int Stride)> mythArt = new();
+
+        // Naga Kabut's scales and frill, from his drawing (ArtSource/mythics/naga_kabut.py)
+        static readonly Color32 NScaleDeep = new(30, 60, 76, 255), NScaleMid = new(64, 126, 128, 255), NScaleHi = new(148, 210, 186, 255);
+        static readonly Color32 NFrill = new(204, 108, 126, 255), NFrillHi = new(250, 208, 202, 255), NShadow = new(36, 58, 74, 255);
+
+        /// <summary>A baked layer, its pixels top row first, a frame's size and a row's length, read once.</summary>
+        (JObject Art, Color32[] Px, int W, int H, int Stride) MythArt(string name)
+        {
+            if (mythArt.TryGetValue(name, out var a)) return a;
+            var (tex, art) = (Art.Texture("fish/" + name), Art.Json("fish/" + name));
+            var (src, tw, th) = (tex.GetPixels32(), tex.width, tex.height);
+            var px = new Color32[src.Length];
+            for (var y = 0; y < th; y++) System.Array.Copy(src, (th - 1 - y) * tw, px, y * tw, tw);
+            return mythArt[name] = (art, px, (int)art["w"], (int)art["h"], tw);
+        }
+
+        void MythUnder(Shot s, FishLight L, float t)
+        {
+            mythLine = null;
+            if (s.Myth is not { } m || s.MythBeat is not { } phase) return;
+            var k = s.MythT;
+            switch (phase)
+            {
+                case MythPhase.Sign:
+                    MythSign(m, s, L, k, t);
+                    break;
+                case MythPhase.Breath:
+                    MythHush(m, L, Mathf.Clamp01(k / 1.2f), t);
+                    break;
+                case MythPhase.Bite:
+                case MythPhase.Fight:
+                    MythHush(m, L, 1, t);
+                    MythShadow(m, s, k, t);
+                    break;
+                case MythPhase.Rise:
+                case MythPhase.Gaze:
+                    MythHush(m, L, 1, t);
+                    MythRisen(m, phase == MythPhase.Rise ? MythBeats.Up(k) : 1, false);
+                    break;
+                case MythPhase.Leave:
+                    var gone = MythBeats.Out(k);
+                    MythHush(m, L, 1 - gone, t);
+                    MythRisen(m, 1 - gone, true);
+                    break;
+                case MythPhase.Away:
+                    MythHush(m, L, 1 - Mathf.Clamp01(k / MythBeats.Away), t);
+                    break;
+            }
+        }
+
+        // ---- his first sign, out on the water while the float waits
+        void MythSign(Myth m, Shot s, FishLight L, float k, float t)
+        {
+            if (m == Myths.NagaKabut) NagaHumps(s, L, k, t);
+        }
+
+        // the arches of his back, finned in rose, rising and sinking in turn through the fog as he swims to the float
+        void NagaHumps(Shot s, FishLight L, float k, float t)
+        {
+            var veil = FogColour(L);
+            var head = Mathf.Lerp(338, s.Land.x + 10, Smooth(k, 0, MythBeats.Sign));
+            var y0 = Pix.Round(Mathf.Lerp(128, s.Land.y - 6, Smooth(k, 0, MythBeats.Sign)));
+            for (var i = 0; i < 4; i++)
+            {
+                var up = Mathf.Sin(t * 2.1f - i * 1.25f);
+                if (up <= .05f) continue;
+                int cx = Pix.Round(head + i * 15), rx = 5 - (i == 3 ? 1 : 0), ry = Pix.Round(up * (4 - i * .5f)) + 1;
+                for (var y = -ry; y <= 0; y++)
+                {
+                    var half = Pix.Round(rx * Mathf.Sqrt(Mathf.Max(0, 1 - (float)(y * y) / (ry * ry))));
+                    for (var x = -half; x <= half; x++)
+                    {
+                        var c = y == -ry ? NScaleHi : x < 0 ? NScaleMid : NScaleDeep;
+                        if (x == -half || x == half || y == -ry) c = y == -ry && x != -half && x != half ? NScaleHi : Ink;
+                        screen.Put(cx + x, y0 + y, Pix.Mix(c, veil, .38f));
+                    }
+                }
+                for (var j = -1; j <= 1; j++) // the frill's spines along the top of the arch
+                {
+                    var sx = cx + j * 3;
+                    var top = y0 - ry - 2 + (j == 0 ? -1 : 0);
+                    screen.Put(sx, top, Pix.Mix(NFrillHi, veil, .38f));
+                    screen.Put(sx, top + 1, Pix.Mix(NFrill, veil, .38f));
+                }
+                for (var x = -rx - 2; x <= rx + 2; x++) // the water parting round it
+                    if ((x + (int)(t * 6)) % 3 != 0) screen.Put(cx + x, y0 + 1, Pix.Mix(Foam, veil, .3f));
+            }
+        }
+
+        // ---- the held breath's hush, held through his rise and lifted as he leaves (0-1)
+        void MythHush(Myth m, FishLight L, float k, float t)
+        {
+            if (k <= 0) return;
+            if (m == Myths.NagaKabut) NagaFog(L, k, t);
+        }
+
+        // the fog thickening till the lighthouse is gone: a veil over sky and far sea, banks drifting in it
+        void NagaFog(FishLight L, float k, float t)
+        {
+            var veil = FogColour(L);
+            for (var y = 0; y < Horizon + 44; y++)
+            {
+                var at = y < Horizon ? .42f + .2f * (y / (float)Horizon) : .62f * (1 - (y - Horizon) / 44f);
+                var band = y / 4;
+                var (len, at0, speed) = (.015f + .01f * Pix.Hash(band + 40), Pix.Hash(band + 43) * 6.3f, .12f + .12f * Pix.Hash(band + 47));
+                for (var x = 0; x < W; x++)
+                {
+                    var bank = Mathf.Clamp01(Mathf.Sin(x * len + t * speed + at0) * 1.6f - .5f);
+                    var a = Mathf.Round(Mathf.Clamp01((at + .22f * bank) * k) * 6) / 6;
+                    if (a > 0) screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], veil, a);
+                }
+            }
+            // the lighthouse goes first
+            for (var y = 30; y < Horizon; y++)
+                for (var x = 84; x < 114; x++)
+                {
+                    var edge = Mathf.Min(x - 84, 113 - x, y - 30) / 6f;
+                    screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], veil, Mathf.Clamp01(k * Mathf.Min(1, .5f + edge)));
+                }
+        }
+
+        // ---- his shadow under the sea from the bite through the fight: a long dark shape that runs with the bar's fish,
+        // the line taut to its head
+        void MythShadow(Myth m, Shot s, float k, float t)
+        {
+            var head = new Vector2(s.Land.x - 4 + s.MythLunge.x, s.Land.y + 4 + s.MythLunge.y);
+            var len = m == Myths.NagaKabut ? 64 : 48;
+            for (var i = 0; i < len; i++)
+            {
+                var u = i / (float)len;
+                var x = head.x + i * 1.1f;
+                var y = head.y + Mathf.Sin(t * 5 - i * .22f) * 3 * u + i * .12f;
+                var r = Mathf.Lerp(3.2f, .8f, u);
+                for (var dy = -Pix.Round(r); dy <= Pix.Round(r); dy++)
+                {
+                    var py = Pix.Round(y) + dy;
+                    if (py <= Water || py >= H) continue;
+                    var at = py * W + Pix.Round(x);
+                    if (Pix.Round(x) is >= 0 and < W) screen.P[at] = Pix.Mix(screen.P[at], NShadow, .5f * (1 - u * .5f));
+                }
+            }
+            mythLine = (head, 0, false);
+        }
+
+        // ---- his risen drawing, `up` of the way risen (0 under the sea, 1 risen); leaving, the same in reverse
+        void MythRisen(Myth m, float up, bool leaving)
+        {
+            var (art, px, w, h, stride) = MythArt(m.Id + "_risen");
+            int x0 = (int)art["x"], y0 = (int)art["y"], water = (int)art["water"];
+            var hook = new Vector2((float)art["hook"][0], (float)art["hook"][1]);
+            var low = 1 - up;
+            var cover = up * up * (3 - 2 * up);
+            // Naga Kabut: the trunk on the right rises out of the sea, the neck and head come down out of the fog (and go
+            // back up into it); the fog and the sea round him part in
+            int Shift(int x) => m == Myths.NagaKabut && x < 250 ? -Pix.Round(low * 70) : Pix.Round(low * 95);
+            for (var ly = 0; ly < h; ly++)
+                for (var lx = 0; lx < w; lx++)
+                {
+                    var c = px[ly * stride + lx];
+                    if (c.a < 128) continue;
+                    int x = x0 + lx, y = y0 + ly;
+                    if (y >= water) // the sea's part: dissolved in where he breaks it
+                    {
+                        if (Pix.Dither(x, y) < cover) screen.P[y * W + x] = c;
+                        continue;
+                    }
+                    var shift = Shift(x);
+                    var to = y + shift;
+                    if (shift > 0 && to >= water || to < 0 || to >= H) continue; // under the sea yet, or off the frame
+                    if (shift < 0 && Pix.Dither(x, y) >= cover) continue; // in the fog yet
+                    screen.P[to * W + x] = c;
+                }
+            var hookAt = hook + new Vector2(0, Shift(Pix.Round(hook.x)));
+            mythLine = leaving && up < .7f ? (new Vector2(hook.x + 18, Water + 14), 10, true) : (hookAt, 0, false);
+        }
+
+        /// <summary>The line to him from the rod's tip: taut to his shadow or his jaw, or slack with Father's hook free on it.</summary>
+        void MythLine(Vector2Int tip)
+        {
+            if (mythLine is not { } ln) return;
+            var to = new Vector2Int(Pix.Round(ln.To.x), Pix.Round(ln.To.y));
+            if (ln.Sag > .2f) Sag(tip, to, ln.Sag);
+            else screen.Line(tip.x, tip.y, to.x, to.y, LineColour);
+            if (ln.Hook) Mark("hook_small", to.x - 1, to.y - 1);
+        }
+
+        /// <summary>How dark the cut to his eye is and how much of the eye shows, at seconds into the gaze.</summary>
+        public static (float Dark, float Show) MythCut(float g)
+        {
+            const float span = MythBeats.GazeOut - MythBeats.GazeIn, down = MythBeats.Cut * .9f;
+            if (g < 0 || g >= span) return (0, 0);
+            if (g < down) return (Span(g, 0, down), 0);
+            if (g < MythBeats.Cut) return (1, 0);
+            if (g < MythBeats.Cut + .12f) return (1, Span(g, MythBeats.Cut, MythBeats.Cut + .12f));
+            if (g > span - down) return (1 - Span(g, span - down, span), 0);
+            if (g > span - MythBeats.Cut - .12f) return (1, 1 - Span(g, span - MythBeats.Cut - .12f, span - MythBeats.Cut));
+            return (1, 1);
+        }
+
+        /// <summary>Over everything: his eye fills the frame.</summary>
+        void MythEye(Shot s)
+        {
+            if (s.Myth is not { } m || s.MythBeat != MythPhase.Gaze) return;
+            var (dark, show) = MythCut(s.MythT);
+            if (dark > .01f)
+                for (var i = 0; i < screen.P.Length; i++) screen.P[i] = Pix.Mix(screen.P[i], Ink, Mathf.Clamp01(dark));
+            if (show <= .01f) return;
+            var (_, px, w, h, stride) = MythArt(m.Id + "_gaze");
+            var frame = MythBeats.GazeFrame(s.MythT);
+            var bob = Pix.Round(Mathf.Sin(s.MythT * 1.3f) * 1.2f);
+            for (var y = 0; y < H; y++)
+            {
+                var sy = Mathf.Clamp(y - bob, 0, h - 1);
+                for (var x = 0; x < W; x++)
+                {
+                    var c = px[sy * stride + frame * w + x];
+                    screen.P[y * W + x] = show >= 1 ? c : Pix.Mix(screen.P[y * W + x], c, show);
+                }
+            }
+        }
+    }
+}

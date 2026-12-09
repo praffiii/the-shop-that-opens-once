@@ -87,6 +87,12 @@ namespace Shop
         public Vector2 GigiLunge;
         /// <summary>Arlo squashed (under 1) or stretched, as CourierSquash is Satria's.</summary>
         public float ArloSquash = 1;
+        /// <summary>A later mythic (null when none is here), his beat and its seconds, and how far the fight has lunged
+        /// his shadow from under the float (px).</summary>
+        public Myth Myth;
+        public MythPhase? MythBeat;
+        public float MythT;
+        public Vector2 MythLunge;
 
         public void Clear()
         {
@@ -97,6 +103,7 @@ namespace Shop
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX, Tooth) = (null, 0, false, false, null, false, false, false, null, false);
             (Calm, Gigi, GigiT, GigiBite, GigiSwim, GigiLunge, ArloSquash) = (0, null, 0, 0, 0, Vector2.zero, 1);
+            (Myth, MythBeat, MythT, MythLunge) = (null, null, 0, Vector2.zero);
         }
     }
 
@@ -246,6 +253,7 @@ namespace Shop
             if (s.Panel != null) Panel(s);
             if (s.Bar != null) Bar(s, floatId, t); // over the bloom, so night and rain darken the sea, not the bar
             GigiEye(s); // over everything: the frame cannot hold him
+            MythEye(s);
             if (s.Wave is { } wave) Wave(wave, s.WaveBack);
 
             Texture.SetPixels32(screen.P);
@@ -268,8 +276,9 @@ namespace Shop
             Striders(light, dt);
             Marks(light);
 
-            // Si Gigi Batu under the float, the jetty, the ants and the lamp's glow
+            // Si Gigi Batu under the float, the jetty, the ants and the lamp's glow; a later mythic as well
             GigiUnder(s);
+            MythUnder(s, light, t);
 
             // the float, its rings, the bite and the fight on the water
             if (s.Dip is { } dip)
@@ -325,7 +334,11 @@ namespace Shop
                 var slack = s.Bar is { InZone: false };
                 screen.Line(t2.x + (slack ? (int)(q * 16) % 2 : 0), t2.y, mouth.x, mouth.y, slack ? Pull : LineColour);
             }
-            if (tip is { } t3) GigiLine(t3);
+            if (tip is { } t3)
+            {
+                GigiLine(t3);
+                MythLine(t3);
+            }
             if (s.Lift is { } lift) Lift(s, lift, hand, tip, fr, q, dt);
             if (s.King != null) Hook(s, hand, t);
             if (s.Sparks && s.Held)
