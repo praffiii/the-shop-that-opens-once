@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Shop
 {
-    public enum ReelKind { Common, Star, Mythic, Deep, Coil, Jerk, Gentle }
+    public enum ReelKind { Common, Star, Mythic, Deep, Coil, Jerk, Gentle, Heavy }
 
     /// <summary>
     /// The catch bar beside the fishing scene, as the mock fishing-reel draws it: a column of water with a zone the player
@@ -23,6 +23,7 @@ namespace Shop
             public bool Weave; // each pick in the other half of the column, as a serpent's line weaves
             public bool Jerk; // each pick a quick snap the other way from the last, as a squid's arms pull in turn
             public bool High; // every pick in the column's upper half, as a whale swims near the surface
+            public float Lift = 1; // how much of the hand's push lifts the zone: under 1 a heavy fish, slow to bring up
             public Vector2 Every;
             public Vector2? Lunge;
         }
@@ -33,6 +34,7 @@ namespace Shop
         static readonly Settings Deep = new() { Zone = 26, Fill = 8, Drain = 7, Rate = 1.5f, Reach = 34, Every = new(1, 1.8f), Lunge = new(1.8f, 3), Height = 20 };
         static readonly Settings Jerk = new() { Zone = 26, Fill = 7, Drain = 6, Rate = 1.6f, Reach = 26, Every = new(.7f, 1.2f), Height = 20, Jerk = true };
         static readonly Settings Gentle = new() { Zone = 30, Fill = 10, Drain = 7, Rate = .5f, Reach = 20, Every = new(2, 3), Height = 20, High = true };
+        static readonly Settings Heavy = new() { Zone = 28, Fill = 14, Drain = 6, Rate = .4f, Reach = 24, Every = new(2.5f, 4), Height = 20, Lift = .6f };
         static readonly Settings Coil = new() { Zone = 28, Fill = 7, Drain = 8, Rate = 2.6f, Reach = 20, Every = new(.8f, 1.3f), Height = 20, Weave = true };
 
         readonly Settings k;
@@ -43,7 +45,7 @@ namespace Shop
         public ReelBar(ReelKind kind, System.Random rng)
         {
             (Kind, this.rng) = (kind, rng);
-            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, ReelKind.Deep => Deep, ReelKind.Coil => Coil, ReelKind.Jerk => Jerk, ReelKind.Gentle => Gentle, _ => Common };
+            k = kind switch { ReelKind.Star => Star, ReelKind.Mythic => Mythic, ReelKind.Deep => Deep, ReelKind.Coil => Coil, ReelKind.Jerk => Jerk, ReelKind.Gentle => Gentle, ReelKind.Heavy => Heavy, _ => Common };
         }
 
         /// <summary>A ★ fish fights on the bar as a ★; every other fish that bites is a common.</summary>
@@ -74,7 +76,7 @@ namespace Shop
             Darted = false;
 
             // the zone has weight: it stops dead on the floor and bounces back a little off the top
-            zoneV = Mathf.Clamp((zoneV + (holding ? Push : -Sink) * dt) * Mathf.Exp(-Damp * dt), -MaxSpeed, MaxSpeed);
+            zoneV = Mathf.Clamp((zoneV + (holding ? Push * k.Lift : -Sink) * dt) * Mathf.Exp(-Damp * dt), -MaxSpeed, MaxSpeed);
             ZoneY += zoneV * dt;
             if (ZoneY < 0) (ZoneY, zoneV) = (0, 0);
             if (ZoneY > Column - k.Zone) (ZoneY, zoneV) = (Column - k.Zone, Mathf.Min(0, -zoneV * .2f));
