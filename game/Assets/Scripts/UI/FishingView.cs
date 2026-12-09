@@ -97,6 +97,8 @@ namespace Shop
         /// <summary>What the scene shows this frame, and seconds into the beat (for tests).</summary>
         public Shot Shot => shot;
         public float Tau => tau;
+        /// <summary>Seconds into Senandung Senja's visit to her rock, or null while she is not there.</summary>
+        public float? Singer { get; private set; }
         /// <summary>Seconds into Raja Muara's pass under the jetty, or null while he is not passing.</summary>
         public float? Friend { get; private set; }
 
@@ -139,7 +141,7 @@ namespace Shop
         // the wave's way across the screen (null when none), and whether it is going back to the jetty
         float? waving;
         bool waveBack;
-        string spoken;
+        string spoken, speaker = Speaker, voice = "arlo"; // the line typed out, and whose name and voice it has
         float typed;
         int lines;
         float[] twitches = Array.Empty<float>();
@@ -239,6 +241,12 @@ namespace Shop
             (king, breath, Line, gaveHook) = (false, false, null, false);
             (gigi, finFrom, calm, calming) = (false, null, 0, 0);
             (myth, signFrom) = (null, null);
+            Singer = Senandung.Due() ? 0 : null; // she is on her rock, singing, as the view comes in
+            if (Singer != null)
+            {
+                Senandung.Hear(Game.Day);
+                Sound.Mood("senandung", false, "coast");
+            }
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -846,6 +854,15 @@ namespace Shop
             tau += dt;
             sinceTalk += dt;
             if (Friend is { } f) Friend = f + dt < RajaMuara.PassSeconds ? f + dt : null; // on his own clock, whatever the float does
+            if (Singer is { } g) // and Senandung Senja on hers: her song, then her hint at a mythic, the fishing music back
+            {
+                if (g < Senandung.Song && g + dt >= Senandung.Song)
+                {
+                    Sound.Mood("fishing", false, "coast");
+                    Speak(Senandung.Hint, Senandung.Name);
+                }
+                Singer = g + dt < Senandung.Gone ? g + dt : null;
+            }
             if (calming != 0) // the calm comes in quickly, and goes back slowly; once it is gone the storm is whole again
             {
                 calm = Mathf.Clamp01(calm + calming * dt / (calming > 0 ? CalmIn : CalmBack));
@@ -958,8 +975,8 @@ namespace Shop
             var was = (int)typed;
             typed = Mathf.Min(spoken.Length, typed + TypeSpeed * Settings.Pace * Time.deltaTime);
             var n = (int)typed;
-            if (n > was && char.IsLetterOrDigit(spoken[n - 1])) Sound.Blip("arlo", 1f + (char.ToLowerInvariant(spoken[n - 1]) * 7 % 9 - 4) * .025f);
-            words.text = Speaker + spoken[..n] + "<color=#00000000>" + spoken[n..] + "</color>";
+            if (n > was && char.IsLetterOrDigit(spoken[n - 1])) Sound.Blip(voice, 1f + (char.ToLowerInvariant(spoken[n - 1]) * 7 % 9 - 4) * .025f);
+            words.text = speaker + spoken[..n] + "<color=#00000000>" + spoken[n..] + "</color>";
         }
 
         // Who does what in the scene now, as the mockup choreographs each beat.
@@ -969,6 +986,7 @@ namespace Shop
             s.Clear();
             s.Tooth = Catches.Met(SiGigiBatu.Id) != null;
             (s.Tau, s.Below, s.Friend) = (tau, Below, Friend is { } f ? f / RajaMuara.PassSeconds : null);
+            (s.Rock, s.Singer) = (Game.Chapter == Game.PostGame && Game.Phase == Phase.Dusk, Singer);
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State switch { Beat.Card => "cheer", Beat.Telling => "talk", _ => "fish" };
             var q = Mathf.Floor(Time.time * 8) / 8;
@@ -1446,18 +1464,19 @@ namespace Shop
             return true;
         }
 
-        // Arlo says this line now, in his bubble (or the film's subtitle while Satria dozes).
-        void Speak(string line)
+        // Arlo (or Senandung Senja) says this line now, in his bubble (or the film's subtitle while Satria dozes).
+        void Speak(string line, string who = null)
         {
             (Line, spoken, typed) = (line, Lang.T(line), 0);
+            (speaker, voice) = who == null ? (Speaker, "arlo") : ($"<color=#b0487a>{Lang.T(who)}:</color> ", "senandung");
             if (dozing) // in the film his words are a subtitle, not a bubble
             {
-                (subText, subLeft, sinceTalk) = ("Arlo: " + spoken, TalkSeconds + spoken.Length / TypeSpeed, 0);
+                (subText, subLeft, sinceTalk) = ((who == null ? "Arlo" : Lang.T(who)) + ": " + spoken, TalkSeconds + spoken.Length / TypeSpeed, 0);
                 return;
             }
-            words.text = Speaker + spoken; // sized for the whole line, then typed out
+            words.text = speaker + spoken; // sized for the whole line, then typed out
             Look.Place(bubble.rectTransform, new Rect(area.x + Margin, area.y + Margin, BubbleWidth, Mathf.Ceil(words.preferredHeight) + 10));
-            words.text = Speaker;
+            words.text = speaker;
             bubble.gameObject.SetActive(true);
             (sinceTalk, talkLeft) = (0, TalkSeconds + spoken.Length / TypeSpeed);
         }
