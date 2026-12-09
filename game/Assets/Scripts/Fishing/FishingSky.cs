@@ -25,7 +25,8 @@ namespace Shop
         static readonly Dictionary<string, Pixmap> cache = new();
         static string blend;
 
-        public static void Draw(Pixmap screen, FishLight L, float t)
+        /// <summary>The sky and the coast; the far island raised by `lift` pixels as it breathes, or gone (Penyu Pulau).</summary>
+        public static void Draw(Pixmap screen, FishLight L, float t, int lift = 0, bool islandGone = false)
         {
             if (L.Id.Contains('@') && L.Id != blend)
             {
@@ -69,6 +70,12 @@ namespace Shop
                 screen.Over(Cached($"cu|{L.Id}|{seed}-{w}x{h}", () => Cumulus(L, seed, w, h)), Mathf.RoundToInt((Pix.Hash(seed) * span + t * cu[4]) % span) - w - 20, (int)cu[3], L.CumulusCover?[k] ?? 1);
             }
             if (L.Curtains != null && L.CurtainCover > 0) Curtains(screen, L, t);
+            if (!islandGone)
+            {
+                var island = Cached($"island|{L.Id}|", () => Island(L));
+                screen.Over(island, 0, 0);
+                if (lift > 0) screen.Over(island, 0, -lift);
+            }
             screen.Over(Cached($"coast|{L.Id}|", () => Coast(L)), 0, 0);
             if (L.Beam > 0) Lighthouse(screen, t, L.Beam);
         }
@@ -263,9 +270,8 @@ namespace Shop
             return Mathf.Max(0, Pix.Round(5 - (x - 105) * .28f + Mathf.Sin(x * .9f) * 1.2f));
         }
 
-        // The coast in the haze: the far island in two layers; the point with its strata, grass and trees, Theo's
-        // studio, the rope bridge's remains and the lighthouse.
-        static Pixmap Coast(FishLight L)
+        // The far island in the haze, in two layers, its trees on top: the shell of Penyu Pulau.
+        static Pixmap Island(FishLight L)
         {
             var p = new Pixmap(W, Horizon);
             var C = L.Coast;
@@ -283,6 +289,17 @@ namespace Shop
                 p.Put(x, Horizon - h, Tint(x > 178 && C.Side > 0 ? C.Rim : C.Top, .45f));
             }
             foreach (var (cx, r) in new[] { (172, 3), (177, 4), (183, 3) }) p.Disc(cx, Horizon - 9 - r + 2, r, Tint(C.Tree, .45f));
+            return p;
+        }
+
+        // The coast in the haze: the point with its strata, grass and trees, Theo's studio, the rope bridge's remains
+        // and the lighthouse.
+        static Pixmap Coast(FishLight L)
+        {
+            var p = new Pixmap(W, Horizon);
+            var C = L.Coast;
+            var haze = L.Sky[^1];
+            Color32 Tint(Color32 c, float k) => Pix.Mix(c, haze, k);
 
             var face = Pix.Mix(C.Rock, C.Rim, .45f);
             for (var x = 0; x < 125; x++)
