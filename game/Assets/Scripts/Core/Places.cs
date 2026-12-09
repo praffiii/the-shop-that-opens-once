@@ -1135,6 +1135,8 @@ namespace Shop
                     new Hotspot { Id = "tackle", At = V(490, 682), Label = "Tackle box", Area = R(-8, -10, 16, 12), Spot = V(10, 4), Chapters = new[] { 1, 2, 3, 4, 5, 6, 7, Game.PostGame } },
                     // the post-game's bench along the jetty's east rail, facing the sea: it rests Satria like his bed
                     new Hotspot { Id = "bench", At = V(511, 686), Label = "Bench", Area = R(-7, -38, 14, 39), Spot = V(-12, 4), Blocks = R(-7, -24, 13, 24), Chapters = new[] { Game.PostGame } },
+                    // the tooth Si Gigi Batu left in the jetty's west end post, once he is met (Place.FollowStory)
+                    new Hotspot { Id = "tooth", At = V(474, 758), Label = "Shark tooth", Area = R(-5, -10, 12, 10), Spot = V(10, -6), Item = "gigi_tooth", Text = SiGigiBatu.Tooth, Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef

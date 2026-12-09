@@ -683,6 +683,8 @@
         [[140, 740], [760, 772], [300, 790]].forEach(([x, y], i) => at('sea_rock_' + i, V.rockStack(i + 1), x, y, { walk: true }));
         // the post-game's bench on the jetty, along its east rail between the middle posts, facing the sea (Place.FollowStory)
         at('jetty_bench', V.jettyBench(), 511, 686, { walk: true });
+        // Si Gigi Batu's tooth in the west end post, once he is met (Place.FollowStory)
+        at('gigi_tooth', V.gigiTooth(), 477, 758, { walk: true });
         at('boat_0', V.boat(1), 590, 740, { walk: true }); at('boat_1', V.boat(2), 380, 770, { walk: true }); at('rowboat', V.rowboat(), 430, 680, { walk: true });
       },
       // the salt works on the sand: two shallow pans, a rim of packed wet sand round beds raked into rows of salt
