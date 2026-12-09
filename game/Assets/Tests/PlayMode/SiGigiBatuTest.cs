@@ -117,75 +117,137 @@ namespace Shop.Tests
             Assert.Less(Colours(1), Colours(0) / 2, "glassy: the swell's lit faces, dark backs and foam gone");
         }
 
-        [Test]
-        public void TheEyeFillsTheFrame()
+        // one frame of him: his beat at t seconds into it, under the given light (night storm by default), the rod at rest
+        static Color32[] Drawn(FishingScene scene, GigiPhase? phase, float t, FishLight? light = null, System.Action<Shot> also = null)
         {
-            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Storm), 4));
+            var shot = new Shot();
             shot.Clear();
-            shot.Gigi = ("eye", 0, Vector2Int.zero);
-            scene.Draw(shot, night, "ayah", "merahputih", 0);
-            var (p, eye) = (scene.Texture.GetPixels32(), Art.Texture("fish/gigi_eye").GetPixels32()); // the scene top row first, the strip bottom row first
-            var w = Art.Texture("fish/gigi_eye").width;
-            for (var y = 0; y < FishingScene.H; y++)
-                for (var x = 0; x < FishingScene.W; x++)
-                    Assert.AreEqual(eye[(FishingScene.H - 1 - y) * w + x], p[y * FishingScene.W + x], $"({x}, {y})");
+            (shot.Gigi, shot.GigiT, shot.GigiSwim, shot.Rod, shot.Land) = (phase, t, t * 2.4f, FishingView.RestRod, new Vector2Int(262, 147));
+            also?.Invoke(shot);
+            scene.Draw(shot, light ?? FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4), "ayah", "merahputih", 0);
+            return scene.Texture.GetPixels32();
         }
 
         [Test]
-        public void TheEyeFadesOverHimRisen()
+        public void TheEyeFillsTheFrame()
         {
-            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
-            Color32[] Drawn((string, int, Vector2Int) gigi, float cover)
-            {
-                shot.Clear();
-                (shot.Gigi, shot.GigiCover) = (gigi, cover);
-                scene.Draw(shot, night, "ayah", "merahputih", 0);
-                return scene.Texture.GetPixels32();
-            }
-            CollectionAssert.AreEqual(Drawn(("rise", 0, Vector2Int.zero), 1), Drawn(("eye", 0, Vector2Int.zero), 0),
-                "under the eye, before it shows, he is risen, the line in his jaw");
+            var r = GigiBeats.EyeIn + .5f;
+            var p = Drawn(new FishingScene(), GigiPhase.Rise, r);
+            var (art, tex) = (Art.Json("fish/gigi_gaze"), Art.Texture("fish/gigi_gaze"));
+            var (eye, w, h) = (tex.GetPixels32(), (int)art["w"], (int)art["h"]); // the strip bottom row first
+            var (frame, dy) = (FishingScene.GazeFrame(r), Pix.Round(Mathf.Sin(.5f * 1.45f) * 1.6f));
+            var streams = new HashSet<int> { 78, 134, 220, 276, 56, 258, 108, 181 }; // water running down his brow, the lamp's glint
+            for (var y = 0; y < FishingScene.H; y++)
+                for (var x = 0; x < FishingScene.W; x++)
+                {
+                    if (streams.Contains(x)) continue;
+                    var ly = y - (int)art["y"] - dy;
+                    Assert.AreEqual(eye[(h - 1 - ly) * tex.width + frame * w + x], p[y * FishingScene.W + x], $"({x}, {y})");
+                }
+        }
+
+        [Test]
+        public void TheEyeCutDipsThroughDark()
+        {
+            var scene = new FishingScene();
+            var dark = Drawn(scene, GigiPhase.Rise, GigiBeats.EyeIn + .12f);
+            var ink = new Color32(42, 27, 34, 255);
+            for (var i = 0; i < dark.Length; i++) Assert.AreEqual(ink, dark[i], $"pixel {i}: the cut is dark between him and his eye");
+            var before = Drawn(scene, GigiPhase.Rise, GigiBeats.EyeIn - .01f);
+            Assert.Greater(System.Array.FindAll(before, c => !c.Equals(ink)).Length, before.Length / 2, "not dark before the cut");
         }
 
         [Test]
         public void TheHookStaysOnTheSlackLine()
         {
             // at midday: the lamp's glow, which flickers on the clock, is out
-            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Midday, 0, WeatherMix.Of(Weather.Clear), 4));
-            Color32[] Drawn(float cover)
+            var (scene, noon) = (new FishingScene(), FishLight.Now(Phase.Midday, 0, WeatherMix.Of(Weather.Clear), 4));
+            var bare = Drawn(scene, null, 0, noon);
+            var (art, tex) = (Art.Json("fish/gigi_hook"), Art.Texture("fish/gigi_hook").GetPixels32());
+            int w = (int)art["w"], h = (int)art["h"];
+            foreach (var r in new[] { GigiBeats.FadeEnd - .3f, GigiBeats.FadeEnd + .5f }) // as the tail fades, and after
             {
-                shot.Clear();
-                (shot.Gigi, shot.GigiCover, shot.Rod, shot.Sag) = (("tail", 0, Vector2Int.zero), cover, FishingView.RestRod, 14);
-                scene.Draw(shot, night, "ayah", "merahputih", 0);
-                return scene.Texture.GetPixels32();
+                var p = Drawn(scene, GigiPhase.Rise, r, noon);
+                var end = FishingScene.FreeHook(r - GigiBeats.SinkFrom - .42f);
+                int x0 = Pix.Round(end.x) + (int)art["x"] - (int)art["at"][0], y0 = Pix.Round(end.y) + (int)art["y"] - (int)art["at"][1];
+                int painted = 0, shows = 0;
+                for (var y = 0; y < h; y++)
+                    for (var x = 0; x < w; x++)
+                    {
+                        if (tex[(h - 1 - y) * w + x].a < 128) continue;
+                        painted++;
+                        var i = (y0 + y) * FishingScene.W + x0 + x;
+                        if (!p[i].Equals(bare[i])) shows++;
+                    }
+                Assert.Greater(painted, 5);
+                Assert.GreaterOrEqual(shows, painted * .8f, $"Father's hook on the slack line at {r} s");
             }
-            var (shown, gone) = (Drawn(1), Drawn(0));
-            var art = Art.Json("fish/gigi_tail");
-            int x = (int)art["x"] + (int)art["hook"][0], y = (int)art["y"] + (int)art["hook"][1];
-            for (var dy = 1; dy <= 5; dy++) // Father's hook, just under the line's end
-                for (var dx = -3; dx <= 1; dx++)
-                {
-                    var i = (y + dy) * FishingScene.W + x + dx;
-                    Assert.AreEqual(shown[i], gone[i], $"the hook at ({x + dx}, {y + dy}) as the tail fades");
-                }
         }
 
         [Test]
         public void TheJettyStandsInFrontOfHim()
         {
-            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
-            Color32[] Drawn((string, int, Vector2Int)? gigi)
-            {
-                shot.Clear();
-                shot.Gigi = gigi;
-                scene.Draw(shot, night, "ayah", "merahputih", 0);
-                return scene.Texture.GetPixels32();
-            }
-            var (bare, under) = (Drawn(null), Drawn(("shadow", 1, Vector2Int.zero))); // frame 1: under the jetty
+            var scene = new FishingScene();
+            var (bare, under) = (Drawn(scene, null, 0), Drawn(scene, GigiPhase.Breath, 2.5f));
             var post = 125 * FishingScene.W + 194; // the jetty's end post, in the water, inside his shape
             Assert.AreEqual(bare[post], under[post], "the post stands in front of him");
             var changed = 0;
             for (var i = 0; i < bare.Length; i++) if (!bare[i].Equals(under[i])) changed++;
             Assert.Greater(changed, 1000, "his shape darkens the sea round it");
+        }
+
+        [Test]
+        public void TheShadowStaysInTheSea()
+        {
+            var scene = new FishingScene();
+            static void NoRod(Shot s) => s.Rod = null; // the line to him rises through the sky by design
+            var bare = Drawn(scene, null, 0, also: NoRod);
+            // the fin and the jerk's spray rise above the sea by design (and the bloom round them); the shadow never does
+            foreach (var (phase, top) in new[] { (GigiPhase.Breath, 100), (GigiPhase.Fight, 100), (GigiPhase.Coil, 100), (GigiPhase.Slack, 100), (GigiPhase.Fin, 66), (GigiPhase.Lepas, 66) })
+                foreach (var t in new[] { .3f, .7f, 1.6f })
+                {
+                    var p = Drawn(scene, phase, t, also: NoRod);
+                    for (var i = 0; i < top * FishingScene.W; i++) Assert.AreEqual(bare[i], p[i], $"{phase} at {t} s: ({i % FishingScene.W}, {i / FishingScene.W})");
+                }
+        }
+
+        [Test]
+        public void ClearForgetsHim()
+        {
+            var shot = new Shot { Gigi = GigiPhase.Rise, GigiT = 3, GigiSwim = 9, GigiLunge = new Vector2(4, 2), ArloSquash = .8f };
+            shot.Clear();
+            Assert.IsNull(shot.Gigi);
+            Assert.AreEqual(0, shot.GigiT);
+            Assert.AreEqual(0, shot.GigiSwim);
+            Assert.AreEqual(Vector2.zero, shot.GigiLunge);
+            Assert.AreEqual(1, shot.ArloSquash);
+        }
+
+        [Test]
+        public void HeDrawsWithinTheFrameBudget()
+        {
+            var (scene, shot, night) = (new FishingScene(), new Shot(), FishLight.Now(Phase.Night, 0, WeatherMix.Of(Weather.Clear), 4));
+            double Mean(GigiPhase? phase)
+            {
+                var watch = new System.Diagnostics.Stopwatch();
+                for (var i = 0; i < 240; i++)
+                {
+                    shot.Clear();
+                    (shot.Land, shot.Gigi, shot.GigiT, shot.GigiSwim, shot.Rod) = (new Vector2Int(262, 147), phase, i / 60f * (phase == GigiPhase.Rise ? 12 / 4f : 1), i / 25f, FishingView.RestRod);
+                    watch.Start();
+                    scene.Draw(shot, night, "ayah", "merahputih", 1 / 60f);
+                    watch.Stop();
+                }
+                return watch.Elapsed.TotalMilliseconds / 240;
+            }
+            Mean(GigiPhase.Rise); // warm the art and the JIT
+            var bare = Mean(null);
+            foreach (var phase in new[] { GigiPhase.Rise, GigiPhase.Fight })
+            {
+                var ms = Mean(phase);
+                Debug.Log($"Si Gigi Batu {phase}: {ms:F2} ms a frame, bare {bare:F2} ms");
+                Assert.LessOrEqual(ms, bare * 1.5 + 2, phase.ToString());
+            }
         }
 
         [Test]
@@ -282,22 +344,25 @@ namespace Shop.Tests
         [Test]
         public void HisLayersAndSoundsAreExported()
         {
-            foreach (var layer in new[] { "fin", "shadow", "rise", "eye", "tail" })
+            foreach (var layer in new[] { "head", "dorsal", "gaze", "lobe", "hook" })
             {
                 var path = "fish/gigi_" + layer;
                 Assert.IsTrue(Art.HasJson(path), path);
                 var (j, tex) = (Art.Json(path), Art.Texture(path));
-                Assert.IsNotNull(tex, path);
                 Assert.AreEqual((int)j["frames"] * (int)j["w"], tex.width, $"{path}: its frames side by side");
                 Assert.AreEqual((int)j["h"], tex.height, path);
                 Assert.IsNotNull(j["x"], path);
                 Assert.IsNotNull(j["y"], path);
             }
-            var eye = Art.Json("fish/gigi_eye");
-            Assert.AreEqual(FishingScene.W, (int)eye["w"], "the eye fills the frame");
-            Assert.AreEqual(FishingScene.H, (int)eye["h"]);
-            Assert.GreaterOrEqual((int)eye["frames"], 4, "the membrane rolls up in steps");
-            Assert.IsNotNull(Art.Json("fish/gigi_rise")["corner"], "where the line and the brass hook sit in his jaw");
+            var head = Art.Json("fish/gigi_head");
+            Assert.AreEqual(19, ((Newtonsoft.Json.Linq.JArray)head["steps"]).Count, "his jaw's shut and gill steps");
+            Assert.IsNotNull(head["corner"], "where the line and the brass hook sit in his jaw");
+            var gaze = Art.Json("fish/gigi_gaze");
+            Assert.AreEqual(FishingScene.W, (int)gaze["w"], "the eye fills the frame");
+            Assert.GreaterOrEqual((int)gaze["h"] + (int)gaze["y"], FishingScene.H, "and its bob never shows the frame under it");
+            Assert.AreEqual(22, (int)gaze["frames"], "8 pupil steps, then 14 of the membrane");
+            Assert.Greater(((Newtonsoft.Json.Linq.JArray)Art.Json("fish/gigi_lobe")["angles"]).Count, 30, "the tail's sweep steps a pixel at a time");
+            Assert.IsFalse(Art.HasJson("fish/gigi_shadow"), "the old strips are gone");
             Assert.IsNotNull(Art.Texture("fish/gigi_tooth"));
             foreach (var clip in new[] { "gigi_thrum", "gigi_surge", "gigi_jaws" })
                 Assert.IsNotNull(Resources.Load<AudioClip>("Art/sound/" + clip), clip);
