@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Bake the later mythics' fishing art into game/Assets/Resources/Art/fish/ (export.py's `mythics` part).
+
+Each mythic's painter (one module per mythic, Gemini Neon's approved drawings for the project-3 mock) paints its beat
+over a capture of the fishing scene in its own sky (bg/). What it painted is kept, cut out against that capture:
+- <id>_risen.png + .json: him risen beside the jetty, cropped to what was painted, with { w, h, frames, x, y, water,
+  hook }: x, y the crop's top-left in the scene, water the sea row he rises out of (rows from it down are the sea's:
+  foam and what is under it), hook where the line ends at Father's brass hook.
+- <id>_gaze.png + .json: his eye filling the frame, a strip of full 320 x 180 frames ({ w, h, frames, x, y }).
+- <id>_icon.png: the card's icon, the trace he leaves (icons.py).
+- ../book/<id>_plate.png: his gold page's plate, 112 x 90 of the risen frame round his head.
+Needs Python 3 with numpy, scipy and Pillow.
+"""
+import importlib
+import json
+import pathlib
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = pathlib.Path(__file__).resolve().parent
+ART = HERE.parent.parent / "Assets" / "Resources" / "Art" / "fish"
+BOOK = ART.parent / "book"
+W, H = 320, 180
+PLATE = (112, 90)
+
+# each mythic: its painter module, its sky's capture, the sea row he rises out of, and his plate's top-left in the frame
+MYTHS = {
+    "naga_kabut": ("naga_kabut", "fog-morning.png", 150, (134, 8)),
+}
+
+
+def write(name: str, rgba: np.ndarray, data: dict) -> None:
+    Image.fromarray(rgba, "RGBA").save(ART / f"{name}.png")
+    (ART / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")))
+
+
+def risen(myth: str, module: str, bg_name: str, water: int, plate: tuple) -> None:
+    painter = importlib.import_module(module)
+    canvas, hook = painter.paint()
+    bg = np.array(Image.open(HERE / "bg" / bg_name).convert("RGB"), dtype=np.uint8)
+    canvas = np.asarray(canvas, dtype=np.uint8)
+    painted = np.any(canvas != bg, axis=2)
+    ys, xs = np.nonzero(painted)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    rgba = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
+    rgba[..., :3] = canvas[y0:y1, x0:x1]
+    rgba[..., 3] = np.where(painted[y0:y1, x0:x1], 255, 0)
+    write(f"{myth}_risen", rgba, {"w": int(x1 - x0), "h": int(y1 - y0), "frames": 1, "x": int(x0), "y": int(y0),
+                                  "water": water, "hook": [int(round(hook[0])), int(round(hook[1])) + 1]})
+    px, py = plate
+    Image.fromarray(canvas[py:py + PLATE[1], px:px + PLATE[0]], "RGB").save(BOOK / f"{myth}_plate.png")
+
+
+def gaze(myth: str) -> None:
+    import gazes
+    rgb = gazes.strip(myth)
+    if rgb is None:
+        return
+    frames = rgb.shape[1] // W
+    rgba = np.dstack([rgb, np.full(rgb.shape[:2], 255, dtype=np.uint8)])
+    write(f"{myth}_gaze", rgba, {"w": W, "h": H, "frames": frames, "x": 0, "y": 0})
+
+
+def main() -> None:
+    sys.path.insert(0, str(HERE))
+    ART.mkdir(parents=True, exist_ok=True)
+    import icons
+    for myth, (module, bg_name, water, plate) in MYTHS.items():
+        risen(myth, module, bg_name, water, plate)
+        gaze(myth)
+        Image.fromarray(icons.ICONS[myth](), "RGBA").save(ART / f"{myth}_icon.png")
+        print(f"mythics: baked {myth}")
+
+
+if __name__ == "__main__":
+    main()
