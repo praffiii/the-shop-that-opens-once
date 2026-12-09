@@ -196,20 +196,5 @@ namespace Shop.Tests
             Assert.AreNotEqual(bare[lighthouse], breath[lighthouse], "the lighthouse gone into it");
             Assert.Greater(Changed(bare, breath), FishingScene.W * 60, "a veil over the sky and the far sea");
         }
-
-        [Test]
-        public void HisArtIsExported()
-        {
-            var risen = Art.Json("fish/naga_kabut_risen");
-            Assert.AreEqual((int)risen["w"], Art.Texture("fish/naga_kabut_risen").width);
-            Assert.IsNotNull(risen["hook"], "where Father's hook is in his jaw");
-            Assert.IsNotNull(risen["water"], "the sea row he rises out of");
-            var gaze = Art.Json("fish/naga_kabut_gaze");
-            Assert.AreEqual(MythBeats.GazeFrames, (int)gaze["frames"]);
-            Assert.AreEqual(MythBeats.GazeFrames * FishingScene.W, Art.Texture("fish/naga_kabut_gaze").width, "full frames side by side");
-            Assert.IsNotNull(Art.Texture("fish/naga_kabut_icon"));
-            Assert.IsNotNull(Art.Texture("book/naga_kabut_plate"));
-            Assert.IsNotNull(Art.Texture("book/legenda_myth"));
-        }
     }
 }

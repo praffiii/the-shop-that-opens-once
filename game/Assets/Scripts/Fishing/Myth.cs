@@ -62,8 +62,28 @@ namespace Shop
             TraceAt = "The jetty's rail",
         };
 
+        public static readonly Myth SiMataMalam = new()
+        {
+            Id = "si_mata_malam", Name = "Si Mata Malam", Epithet = "The eye under the moonless sea",
+            Tale = new[]
+            {
+                "On a night with no moon, don't hang your lantern too low.",
+                "Something down there likes the light.",
+            },
+            Comes = () => Game.Phase == Phase.Night && Almanac.Moon(Game.Day) == 0 && Sky.Now.Rain + Sky.Now.Storm < .5f,
+            Weather = "New moon, night",
+            Sign = "...Did you see that? Under the lantern.",
+            Breath = "The lantern's going out. Don't move, son.",
+            Rise = "Satria! The arms! Stay back!",
+            Leaving = "It only wanted the light. Not us. Not tonight.",
+            Reel = ReelKind.Jerk,
+            Trace = "squid_rings", TraceLabel = "Sucker rings",
+            TraceText = "Round, as big as a palm. From something that held this post.",
+            TraceAt = "The jetty's lantern post",
+        };
+
         /// <summary>Every mythic after Si Gigi Batu, in the order of Arlo's tales.</summary>
-        public static readonly Myth[] All = { NagaKabut };
+        public static readonly Myth[] All = { NagaKabut, SiMataMalam };
 
         public static Myth Get(string id) => All.FirstOrDefault(m => m.Id == id);
 
