@@ -35,6 +35,10 @@ namespace Shop
         public string Trace, TraceLabel, TraceText;
         /// <summary>Where the trace is, as the gold page writes it.</summary>
         public string TraceAt;
+        /// <summary>What the trace grows into <see cref="GrowDays"/> days after he is met (null: it stays as it is), and
+        /// the label its hotspot shows then.</summary>
+        public string Grows, GrownLabel;
+        public const int GrowDays = 2;
 
         /// <summary>The card once he is met; he is never a catch.</summary>
         public (string Title, string Line, string Footer) MetCard => (Name, "Met", "A gold page in the journal");
@@ -107,8 +111,29 @@ namespace Shop
             TraceAt = "The jetty bench",
         };
 
+        public static readonly Myth PenyuPulau = new()
+        {
+            Id = "penyu_pulau", Name = "Penyu Pulau", Epithet = "The island that swims",
+            Tale = new[]
+            {
+                "That far island, on a calm clear day, count its breaths.",
+                "Mostly it's just an island. Sometimes it breathes.",
+            },
+            Comes = () => Game.Phase == Phase.Midday && RajaMuara.Clear(Sky.Now),
+            Weather = "Clear sky, midday",
+            Sign = "...The island. Did it just rise?",
+            Breath = "The birds are all leaving it. Hold on, son.",
+            Rise = "Satria... the island has a face.",
+            Leaving = "Go well, old one. Bring our island back tomorrow.",
+            Awe = true, Song = "flutter",
+            Reel = ReelKind.Heavy,
+            Trace = "turtle_coconut", TraceLabel = "Washed-up coconut", TraceText = "From the island that swims.",
+            TraceAt = "The sand by the jetty's foot",
+            Grows = "turtle_sprout", GrownLabel = "Coconut sprout",
+        };
+
         /// <summary>Every mythic after Si Gigi Batu, in the order of Arlo's tales.</summary>
-        public static readonly Myth[] All = { NagaKabut, SiMataMalam, LenteraLaut };
+        public static readonly Myth[] All = { NagaKabut, SiMataMalam, LenteraLaut, PenyuPulau };
 
         public static Myth Get(string id) => All.FirstOrDefault(m => m.Id == id);
 

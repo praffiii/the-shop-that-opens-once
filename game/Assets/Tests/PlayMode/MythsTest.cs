@@ -143,6 +143,24 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void PenyuPulauRisesOnlyOnAClearMidday() => InSky(() =>
+        {
+            var turtle = Myths.PenyuPulau;
+            void Breaks(string what, System.Action change)
+            {
+                Ready(Phase.Midday, default);
+                change();
+                Assert.IsFalse(Myths.Rises(turtle, false), what);
+            }
+            Ready(Phase.Midday, default);
+            Assert.IsTrue(Myths.Rises(turtle, false), "every condition holds");
+            Assert.AreSame(turtle, Myths.Rising(false));
+            Breaks("only at midday", () => Game.Phase = Phase.Morning);
+            Breaks("only on a clear day", () => Sky.Show(WeatherMix.Of(Weather.Cloudy), Vector2.zero));
+            Breaks("only till it is met", () => Catches.Meet(turtle.Id, Game.Day - 1));
+        });
+
+        [Test]
         public void EveryMythHasItsIndonesian()
         {
             var language = Lang.Current;
@@ -153,7 +171,7 @@ namespace Shop.Tests
                 foreach (var m in Myths.All)
                 {
                     foreach (var words in m.Tale) Lang.T(words);
-                    foreach (var words in new[] { m.Name, m.Epithet, m.Weather, m.Sign, m.Breath, m.Rise, m.Leaving, m.TraceLabel, m.TraceText, m.TraceAt, m.MetCard.Line, m.MetCard.Footer })
+                    foreach (var words in new[] { m.Name, m.Epithet, m.Weather, m.Sign, m.Breath, m.Rise, m.Leaving, m.TraceLabel, m.TraceText, m.TraceAt, m.GrownLabel ?? m.Name, m.MetCard.Line, m.MetCard.Footer })
                         Lang.T(words);
                 }
                 CollectionAssert.IsEmpty(Lang.Missing);
