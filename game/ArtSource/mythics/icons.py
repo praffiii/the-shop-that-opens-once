@@ -33,4 +33,23 @@ def naga_kabut() -> np.ndarray:
     ], {"K": INK, "P": (250, 208, 202), "H": (206, 240, 218), "R": (234, 154, 162), "M": (148, 210, 186), "S": (98, 168, 152), "D": (64, 126, 128)})
 
 
-ICONS = {"naga_kabut": naga_kabut}
+def si_mata_malam() -> np.ndarray:
+    """Si Mata Malam's sucker rings: three round marks pressed into a weathered plank of the lantern post."""
+    return sprite([
+        "KKKKKKKKKKKK",
+        "KWWWWWWWWWWK",
+        "KWWRRRWWWWWK",
+        "KWRSDSRWWWWK",
+        "KWRDPDRWWWWK",
+        "KWRSDSRRRWWK",
+        "KWWRRRRSDRWK",
+        "KWWWWWRDPDRK",
+        "KWWWWWRSDRWK",
+        "KWRRRWWRRWWK",
+        "KWRDRWWWWWWK",
+        "KWWRWWWWWWWK",
+        "KKKKKKKKKKKK",
+    ], {"K": INK, "W": (176, 160, 134), "R": (198, 128, 156), "S": (238, 196, 204), "D": (122, 62, 98), "P": (34, 20, 46)})
+
+
+ICONS = {"naga_kabut": naga_kabut, "si_mata_malam": si_mata_malam}

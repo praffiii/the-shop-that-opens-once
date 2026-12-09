@@ -28,6 +28,7 @@ PLATE = (112, 90)
 # each mythic: its painter module, its sky's capture, the sea row he rises out of, and his plate's top-left in the frame
 MYTHS = {
     "naga_kabut": ("naga_kabut", "fog-morning.png", 150, (134, 8)),
+    "si_mata_malam": ("si_mata_malam", "newmoon-night-clean.png", 134, (130, 78)),
 }
 
 
