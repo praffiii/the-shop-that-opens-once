@@ -860,5 +860,17 @@ namespace Shop.Tests
             await PostGameTest.Use(main, "tooth");
             CollectionAssert.Contains(said, SiGigiBatu.Tooth);
         });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator HisToothIsInThePostWhenTheViewSweepsBack() => FishingTest.Run(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float down");
+            Catches.Meet(SiGigiBatu.Id, Game.Day); // met out there, as the fight ends
+            await FishingTest.Press(Key.Escape);
+            await FishingTest.Until(() => !main.Fishing.Open && main.Place.Controls, "the jetty again");
+            Assert.IsTrue(main.Place.World.Shows("gigi_tooth"), "His tooth in the end post the moment the view sweeps back");
+            Assert.IsTrue(main.Place.Hotspots().Any(h => h.Id == "tooth"), "And it can be looked at");
+        });
     }
 }
