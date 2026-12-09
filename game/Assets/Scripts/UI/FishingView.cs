@@ -1169,6 +1169,14 @@ namespace Shop
             if (arlo) (s.Arlo, s.ArloFrame) = (c.Arlo, c.ArloFrame);
             if (myth == Myths.NagaKabut && phase != MythPhase.Sign) // the float dragged aside in the held breath, not down
                 s.Land = new Vector2Int(signLand.x - Pix.Round(14 * Mathf.SmoothStep(0, 1, phase == MythPhase.Breath ? t / MythBeats.Breath : 1)), signLand.y);
+            if (myth == Myths.SiMataMalam) // the lantern gutters out in the held breath and stays out till the arms have gone under
+                s.LampOut = phase switch
+                {
+                    MythPhase.Breath => t > 1.2f || (int)(t * 7) % 3 == 0,
+                    MythPhase.Bite or MythPhase.Fight or MythPhase.Rise or MythPhase.Gaze => true,
+                    MythPhase.Leave => t < 1.6f || t < 2.4f && (int)(t * 7) % 3 == 0,
+                    _ => false,
+                };
             switch (phase)
             {
                 case MythPhase.Bite:
