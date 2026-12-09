@@ -119,6 +119,30 @@ namespace Shop.Tests
         });
 
         [Test]
+        public void LenteraLautRisesOnlyOnAClearFullMoonNight() => InSky(() =>
+        {
+            var whale = Myths.LenteraLaut;
+            void FullMoon(WeatherMix sky)
+            {
+                Ready(Phase.Night, sky);
+                while (Almanac.Moon(Game.Day) != 4) Game.Day++;
+            }
+            void Breaks(string what, System.Action change)
+            {
+                FullMoon(default);
+                change();
+                Assert.IsFalse(Myths.Rises(whale, false), what);
+            }
+            FullMoon(default);
+            Assert.IsTrue(Myths.Rises(whale, false), "every condition holds");
+            Assert.AreSame(whale, Myths.Rising(false));
+            Breaks("only at night", () => Game.Phase = Phase.Dusk);
+            Breaks("only under a full moon", () => Game.Day++);
+            Breaks("only on a clear night", () => Sky.Show(WeatherMix.Of(Weather.Cloudy), Vector2.zero));
+            Breaks("only till it is met", () => Catches.Meet(whale.Id, Game.Day - 1));
+        });
+
+        [Test]
         public void EveryMythHasItsIndonesian()
         {
             var language = Lang.Current;
