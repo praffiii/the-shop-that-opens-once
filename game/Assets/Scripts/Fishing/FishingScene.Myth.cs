@@ -20,6 +20,10 @@ namespace Shop
         // Naga Kabut's scales and frill, from his drawing (ArtSource/mythics/naga_kabut.py)
         static readonly Color32 NScaleDeep = new(30, 60, 76, 255), NScaleMid = new(64, 126, 128, 255), NScaleHi = new(148, 210, 186, 255);
         static readonly Color32 NFrill = new(204, 108, 126, 255), NFrillHi = new(250, 208, 202, 255), NShadow = new(36, 58, 74, 255);
+        // Si Mata Malam's skin and ink, from his drawing (ArtSource/mythics/si_mata_malam.py)
+        static readonly Color32 SPale = new(238, 196, 204, 255), SMid = new(198, 128, 156, 255), SDeep = new(122, 62, 98, 255);
+        static readonly Color32 SInk = new(34, 20, 46, 255), SShadow = new(44, 22, 56, 255);
+        readonly Dictionary<string, int[]> mythFoot = new();
 
         /// <summary>A baked layer, its pixels top row first, a frame's size and a row's length, read once.</summary>
         (JObject Art, Color32[] Px, int W, int H, int Stride) MythArt(string name)
@@ -70,6 +74,34 @@ namespace Shop
         void MythSign(Myth m, Shot s, FishLight L, float k, float t)
         {
             if (m == Myths.NagaKabut) NagaHumps(s, L, k, t);
+            else if (m == Myths.SiMataMalam) SquidTip(k, t);
+        }
+
+        // a pale arm's tip curling up out of the sea in the lantern's light, then gone again
+        void SquidTip(float k, float t)
+        {
+            var up = Mathf.Sin(Mathf.PI * Span(k, 1.5f, 4.5f));
+            if (up <= .02f) return;
+            const int n = 16;
+            float bx = LampX + 7, by = Water + 13, h = up * 15;
+            for (var i = n; i >= 0; i--)
+            {
+                var u = i / (float)n;
+                var x = bx - u * u * 6 + Mathf.Sin(t * 2.4f + u * 3) * u * 1.5f;
+                var y = by - u * h + (u > .8f ? (u - .8f) * 18 : 0); // the curl at its tip
+                var r = Mathf.Lerp(2.4f, .6f, u);
+                for (var dy = -Pix.Round(r); dy <= Pix.Round(r); dy++)
+                    for (var dx = -Pix.Round(r); dx <= Pix.Round(r); dx++)
+                    {
+                        if (dx * dx + dy * dy > r * r + .5f) continue;
+                        var c = dx < 0 ? SMid : dx > 0 ? SDeep : SPale;
+                        if (dx * dx + dy * dy > r * r - 1.5f) c = Ink;
+                        screen.Put(Pix.Round(x) + dx, Pix.Round(y) + dy, c);
+                    }
+                if (i % 4 == 2) screen.Put(Pix.Round(x) - 1, Pix.Round(y), SPale); // a sucker on its inner side
+            }
+            for (var x = -5; x <= 5; x++) // the water ringing round it
+                if ((x + (int)(t * 5)) % 3 != 0) screen.Put(Pix.Round(bx) + x, Pix.Round(by) + 2, Foam);
         }
 
         // the arches of his back, finned in rose, rising and sinking in turn through the fog as he swims to the float
@@ -110,6 +142,21 @@ namespace Shop
         {
             if (k <= 0) return;
             if (m == Myths.NagaKabut) NagaFog(L, k, t);
+            else if (m == Myths.SiMataMalam) SquidInk(k, t);
+        }
+
+        // dark purple ink spreading out from under the lantern, swallowing the stars on the sea
+        void SquidInk(float k, float t)
+        {
+            float cx = LampX, cy = Water + 10, rx = 30 + k * 150, ry = 8 + k * 30;
+            for (var y = Horizon; y < H; y++)
+                for (var x = 0; x < W; x++)
+                {
+                    var (dx, dy) = ((x - cx) / rx, (y - cy) / ry);
+                    var d = Mathf.Sqrt(dx * dx + dy * dy) + .25f * (Mathf.Sin(x * .09f + t * .7f) + Mathf.Sin(y * .3f - t * .5f)) * .5f;
+                    var a = Mathf.Round(Mathf.Clamp01((1.15f - d) * 2.5f) * .8f * k * 6) / 6;
+                    if (a > 0) screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], SInk, a);
+                }
         }
 
         // the fog thickening till the lighthouse is gone: a veil over sky and far sea, banks drifting in it
@@ -142,7 +189,7 @@ namespace Shop
         void MythShadow(Myth m, Shot s, float k, float t)
         {
             var head = new Vector2(s.Land.x - 4 + s.MythLunge.x, s.Land.y + 4 + s.MythLunge.y);
-            var len = m == Myths.NagaKabut ? 64 : 48;
+            var (len, shade) = m == Myths.NagaKabut ? (64, NShadow) : (48, SShadow);
             for (var i = 0; i < len; i++)
             {
                 var u = i / (float)len;
@@ -154,7 +201,7 @@ namespace Shop
                     var py = Pix.Round(y) + dy;
                     if (py <= Water || py >= H) continue;
                     var at = py * W + Pix.Round(x);
-                    if (Pix.Round(x) is >= 0 and < W) screen.P[at] = Pix.Mix(screen.P[at], NShadow, .5f * (1 - u * .5f));
+                    if (Pix.Round(x) is >= 0 and < W) screen.P[at] = Pix.Mix(screen.P[at], shade, .5f * (1 - u * .5f));
                 }
             }
             mythLine = (head, 0, false);
@@ -169,8 +216,10 @@ namespace Shop
             var low = 1 - up;
             var cover = up * up * (3 - 2 * up);
             // Naga Kabut: the trunk on the right rises out of the sea, the neck and head come down out of the fog (and go
-            // back up into it); the fog and the sea round him part in
+            // back up into it); the fog and the sea round him part in. Anything else rises out of the sea, each part out
+            // of its own waterline: a column's lowest painted row above the sea row
             int Shift(int x) => m == Myths.NagaKabut && x < 250 ? -Pix.Round(low * 70) : Pix.Round(low * 95);
+            var foot = MythFoot(m.Id + "_risen");
             for (var ly = 0; ly < h; ly++)
                 for (var lx = 0; lx < w; lx++)
                 {
@@ -184,12 +233,28 @@ namespace Shop
                     }
                     var shift = Shift(x);
                     var to = y + shift;
-                    if (shift > 0 && to >= water || to < 0 || to >= H) continue; // under the sea yet, or off the frame
+                    if (shift > 0 && to > Mathf.Min(water - 1, foot[lx]) || to < 0 || to >= H) continue; // under the sea yet, or off the frame
                     if (shift < 0 && Pix.Dither(x, y) >= cover) continue; // in the fog yet
                     screen.P[to * W + x] = c;
                 }
             var hookAt = hook + new Vector2(0, Shift(Pix.Round(hook.x)));
             mythLine = leaving && up < .7f ? (new Vector2(hook.x + 18, Water + 14), 10, true) : (hookAt, 0, false);
+        }
+
+        // each column of a risen drawing: its lowest painted row above the sea row, in the scene
+        int[] MythFoot(string name)
+        {
+            if (mythFoot.TryGetValue(name, out var foot)) return foot;
+            var (art, px, w, h, stride) = MythArt(name);
+            int y0 = (int)art["y"], water = (int)art["water"];
+            foot = new int[w];
+            for (var lx = 0; lx < w; lx++)
+            {
+                foot[lx] = water - 1;
+                for (var ly = Mathf.Min(h, water - y0) - 1; ly >= 0; ly--)
+                    if (px[ly * stride + lx].a >= 128) { foot[lx] = y0 + ly; break; }
+            }
+            return mythFoot[name] = foot;
         }
 
         /// <summary>The line to him from the rod's tip: taut to his shadow or his jaw, or slack with Father's hook free on it.</summary>
