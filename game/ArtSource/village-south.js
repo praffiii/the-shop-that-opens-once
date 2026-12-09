@@ -307,6 +307,16 @@
     return { img: b.canvas(), ax: 2, ay: 8 };
   }
 
+  /* squidRings(): Si Mata Malam's sucker rings, pressed into the face of the jetty's lantern post once it is met
+     (Place.FollowStory): three round marks 5 x 9 in its skin's mauve (mythics/si_mata_malam.py), a dark dent in each.
+     Feet (ax, ay) are a row below the post's foot, so it sorts in front of the post. */
+  function squidRings() {
+    const rows = ['.RR..', 'RDDR.', 'RDDR.', '.RRR.', '..RDR', '..RR.', 'RR...', 'RDR..', '.R...'], pal = { R: '#c6809c', D: '#7a3e62' };
+    const b = new Buf(5, 9);
+    rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) px(b, x, y, pal[ch]); }));
+    return { img: b.canvas(), ax: 2, ay: 18 };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -607,5 +617,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, squidRings, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();
