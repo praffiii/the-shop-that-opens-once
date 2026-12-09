@@ -297,6 +297,16 @@
     return { img: b.canvas(), ax: 5, ay: 8 };
   }
 
+  /* nagaScale(): Naga Kabut's scale, caught on the jetty's west rope rail once he is met (Place.FollowStory): a pearly
+     jade shield of a scale 5 x 6 in his drawing's palette (mythics/naga_kabut.py), its lit ridge rose like his frill,
+     hanging from the rope by its top. Feet (ax, ay) are a row below the rail's foot, so it sorts in front of it. */
+  function nagaScale() {
+    const rows = ['.KKK.', 'KPHMK', 'KHRMK', 'KRMSK', '.KSK.', '..K..'], pal = { K: 'ink', P: '#fad0ca', H: '#cef0da', R: '#ea9aa2', M: '#94d2ba', S: '#62a898' };
+    const b = new Buf(5, 6);
+    rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) px(b, x, y, pal[ch]); }));
+    return { img: b.canvas(), ax: 2, ay: 8 };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -597,5 +607,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, jettyBench, gigiTooth, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();
