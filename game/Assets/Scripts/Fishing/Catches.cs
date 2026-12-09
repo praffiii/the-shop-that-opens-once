@@ -44,7 +44,7 @@ namespace Shop
             public string Kept;
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
-            public int Told, ToldDay, RodDay, EscapedDay, HookDay;
+            public int Told, ToldDay, RodDay, EscapedDay, HookDay, Tales, TaleDay;
             public bool ToldGigi;
             public Dictionary<string, Mythic> Mythics = new();
         }
@@ -121,6 +121,18 @@ namespace Shop
         public static void TellTale()
         {
             S.ToldGigi = true;
+            Write();
+        }
+
+        /// <summary>How many of the later mythics' tales Arlo has told (<see cref="Myths.All"/>), and on which day the last.</summary>
+        public static int Tales => S.Tales;
+        public static int TaleDay => S.TaleDay;
+
+        /// <summary>Arlo has told the next mythic's tale today, to its last line.</summary>
+        public static void TellMythTale(int day)
+        {
+            S.Tales++;
+            S.TaleDay = day;
             Write();
         }
 
@@ -233,6 +245,7 @@ namespace Shop
             }
             if (!Enum.IsDefined(typeof(Bait), read.Bait)) read.Bait = Bait.Cacing;
             read.Told = Mathf.Clamp(read.Told, 0, RajaMuara.MemoryCount);
+            read.Tales = Mathf.Clamp(read.Tales, 0, Myths.All.Length);
             if (!FishData.Rods.Contains(read.Rod) || read.Rod == FishData.FathersRod && read.RodDay <= 0) read.Rod = FishData.Rods[0];
             if (!FishData.Floats.Contains(read.Float)) read.Float = FishData.Floats[0];
             return read;
