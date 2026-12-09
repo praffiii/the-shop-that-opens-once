@@ -1139,6 +1139,8 @@ namespace Shop
                     new Hotspot { Id = "tooth", At = V(474, 758), Label = "Shark tooth", Area = R(-5, -10, 12, 10), Spot = V(10, -6), Item = "gigi_tooth", Text = SiGigiBatu.Tooth, Chapters = new[] { Game.PostGame } },
                     // the scale Naga Kabut left on the jetty's west rope rail, once he is met
                     new Hotspot { Id = "scale", At = V(477, 722), Label = Myths.NagaKabut.TraceLabel, Area = R(-5, -8, 10, 9), Spot = V(10, -4), Item = Myths.NagaKabut.Trace, Text = Myths.NagaKabut.TraceText, Chapters = new[] { Game.PostGame } },
+                    // the sucker rings Si Mata Malam left on the jetty's lantern post, once it is met
+                    new Hotspot { Id = "rings", At = V(519, 745), Label = Myths.SiMataMalam.TraceLabel, Area = R(-5, -10, 10, 12), Spot = V(10, -4), Item = Myths.SiMataMalam.Trace, Text = Myths.SiMataMalam.TraceText, Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef

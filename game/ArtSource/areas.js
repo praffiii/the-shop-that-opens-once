@@ -687,6 +687,8 @@
         at('gigi_tooth', V.gigiTooth(), 477, 758, { walk: true });
         // Naga Kabut's scale on the west rope rail, once he is met (Place.FollowStory)
         at('naga_scale', V.nagaScale(), 477, 722, { walk: true });
+        // Si Mata Malam's sucker rings on the lantern post at the jetty's end, once it is met (Place.FollowStory)
+        at('squid_rings', V.squidRings(), 519, 758, { walk: true });
         at('boat_0', V.boat(1), 590, 740, { walk: true }); at('boat_1', V.boat(2), 380, 770, { walk: true }); at('rowboat', V.rowboat(), 430, 680, { walk: true });
       },
       // the salt works on the sand: two shallow pans, a rim of packed wet sand round beds raked into rows of salt
