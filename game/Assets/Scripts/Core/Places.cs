@@ -1137,6 +1137,8 @@ namespace Shop
                     new Hotspot { Id = "bench", At = V(511, 686), Label = "Bench", Area = R(-7, -38, 14, 39), Spot = V(-12, 4), Blocks = R(-7, -24, 13, 24), Chapters = new[] { Game.PostGame } },
                     // the tooth Si Gigi Batu left in the jetty's west end post, once he is met (Place.FollowStory)
                     new Hotspot { Id = "tooth", At = V(474, 758), Label = "Shark tooth", Area = R(-5, -10, 12, 10), Spot = V(10, -6), Item = "gigi_tooth", Text = SiGigiBatu.Tooth, Chapters = new[] { Game.PostGame } },
+                    // the scale Naga Kabut left on the jetty's west rope rail, once he is met
+                    new Hotspot { Id = "scale", At = V(477, 722), Label = Myths.NagaKabut.TraceLabel, Area = R(-5, -8, 10, 9), Spot = V(10, -4), Item = Myths.NagaKabut.Trace, Text = Myths.NagaKabut.TraceText, Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef
