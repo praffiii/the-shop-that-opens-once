@@ -75,6 +75,9 @@ namespace Shop
         Image plate;
         readonly Image[] mythGlints = new Image[2];
         Text mythName, mythEpithet, mythDay, mythWeather, mythRodLabel, mythRod, mythTrace, mythArlo;
+        RectTransform lostList; // Senandung Senja's page: the things lost at sea, each ticked once home
+        readonly Text[] lostNames = new Text[3];
+        readonly Image[] lostChecks = new Image[3];
         Vector2 origin, laidOut;
         bool closed, turning;
 
@@ -311,6 +314,14 @@ namespace Shop
             mythTrace.name = "myth_trace";
             mythArlo = Word(mythWords, new Rect(176, 129, 118, 20), Blue);
             mythArlo.name = "myth_arlo";
+            lostList = Look.Node("lost", mythWords);
+            for (var i = 0; i < lostNames.Length; i++)
+            {
+                lostChecks[i] = Look.Picture($"lost_check_{i}", lostList, Piece("check"));
+                Look.Move(lostChecks[i].rectTransform, new Vector2(172, 98 + 9 * i));
+                lostNames[i] = Word(lostList, new Rect(181, 96 + 9 * i, 116, 8));
+                lostNames[i].name = $"lost_{i}";
+            }
         }
 
         // a band of light that sweeps over the gold inside this rect (book.js glint_<height>)
@@ -678,11 +689,12 @@ namespace Shop
             Look.SetText(mythRod, "Father's brass hook");
             Look.SetText(mythTrace, Lang.F("He left this behind: {0}", Lang.T(m.TraceLabel).ToLowerInvariant() + ", " + Lang.T(m.TraceAt).ToLowerInvariant()));
             Look.SetText(mythArlo, Lang.F("Arlo: {0}", Lang.T(m.Leaving)));
+            lostList.gameObject.SetActive(false);
             Swim();
         }
 
         // Senandung Senja's page, on a later mythic's gold: her portrait, the day her song was first heard, how many
-        // songs Satria has heard, where she sings
+        // songs Satria has heard, and the things lost at sea: each named once it has come up, ticked once it is home
         void RefreshSenandung()
         {
             Look.SetText(heading, "");
@@ -694,8 +706,14 @@ namespace Shop
             Look.SetText(mythWeather, Senandung.Weather);
             Look.SetText(mythRodLabel, Senandung.Songs);
             Look.SetText(mythRod, $"{Senandung.Heard}×");
-            Look.SetText(mythTrace, Senandung.Place);
+            Look.SetText(mythTrace, "");
             Look.SetText(mythArlo, Lang.F("Arlo: {0}", Lang.T(Senandung.Arlo)));
+            lostList.gameObject.SetActive(true);
+            for (var i = 0; i < lostNames.Length; i++)
+            {
+                Look.SetText(lostNames[i], i < LostThings.Found ? LostThings.All[i].Name : "?");
+                lostChecks[i].gameObject.SetActive(i < LostThings.Returned);
+            }
             Swim();
         }
 
