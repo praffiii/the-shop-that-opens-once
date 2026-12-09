@@ -19,6 +19,7 @@ namespace Shop
         {
             KnowVillage();
             RajaMuara.KeepHook(); // a new game empties the bag; the hook comes back with Bellwood
+            LostThings.KeepCarried(); // and so does a lost thing not yet home
             await Go("satria_home", "bed");
             Tip("Bellwood is yours. Press J for your journal.");
         }
@@ -40,6 +41,11 @@ namespace Shop
                     : "The family photo over the sofa. Father squinting at the sun, Mother laughing at him for it.");
                 return;
             }
+            if (LostThings.Carried is { } thing && id == thing.Owner)
+            {
+                await BringHome(thing);
+                return;
+            }
             if (id is not ("bed" or "bench"))
             {
                 await Chat(id);
@@ -49,6 +55,18 @@ namespace Shop
             if (pick >= Times.Length) return;
             if (id == "bench") Sit(Main.Place.Find("bench").Position);
             await Rest(Times[pick]);
+        }
+
+        // A thing the sea took, home with its owner: Satria gives it over, they hold it and say a few words, and Senandung
+        // Senja's page ticks it off.
+        async Awaitable BringHome(LostThings.Thing thing)
+        {
+            await GiveKeepsake(thing.Owner, thing.Id);
+            LostThings.Return(); // home, even if the game quits in the words
+            var (label, owner) = (Main.Place.Find(thing.Owner).Label, Actor(thing.Owner));
+            foreach (var line in thing.Thanks) await Main.Talk.Say(label, thing.Owner, line, "smile", owner);
+            owner.Held = null;
+            owner.Pose = "idle";
         }
 
         // Satria sits on the bench's near end, facing the sea, and wakes there.
