@@ -212,12 +212,23 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheFightGoesOnFromTheBite()
+        {
+            // a bite answered at 0.3 s: the fight's first frame is the bite's last, its wave, churn and spray going on
+            var scene = new FishingScene();
+            var bite = Drawn(scene, GigiPhase.Bite, .3f, also: s => s.GigiBite = .3f);
+            var fight = Drawn(scene, GigiPhase.Fight, 0, also: s => (s.GigiBite, s.GigiSwim) = (.3f, .3f * 2.4f));
+            CollectionAssert.AreEqual(bite, fight);
+        }
+
+        [Test]
         public void ClearForgetsHim()
         {
-            var shot = new Shot { Gigi = GigiPhase.Rise, GigiT = 3, GigiSwim = 9, GigiLunge = new Vector2(4, 2), ArloSquash = .8f };
+            var shot = new Shot { Gigi = GigiPhase.Rise, GigiT = 3, GigiBite = 2, GigiSwim = 9, GigiLunge = new Vector2(4, 2), ArloSquash = .8f };
             shot.Clear();
             Assert.IsNull(shot.Gigi);
             Assert.AreEqual(0, shot.GigiT);
+            Assert.AreEqual(0, shot.GigiBite);
             Assert.AreEqual(0, shot.GigiSwim);
             Assert.AreEqual(Vector2.zero, shot.GigiLunge);
             Assert.AreEqual(1, shot.ArloSquash);
@@ -242,7 +253,7 @@ namespace Shop.Tests
             }
             Mean(GigiPhase.Rise); // warm the art and the JIT
             var bare = Mean(null);
-            foreach (var phase in new[] { GigiPhase.Rise, GigiPhase.Fight })
+            foreach (var phase in new[] { GigiPhase.Rise, GigiPhase.Fight, GigiPhase.Fin })
             {
                 var ms = Mean(phase);
                 Debug.Log($"Si Gigi Batu {phase}: {ms:F2} ms a frame, bare {bare:F2} ms");
@@ -754,6 +765,38 @@ namespace Shop.Tests
             await Watch(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
             await FishingTest.Reel(main);
             await Watch(() => main.Fishing.Tau >= 4, "the rise");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheMetCardLetsArloFinish() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            await FishingTest.Until(() => main.Fishing.Gift != null, "the met card");
+            var end = Time.time + 2.5f;
+            await FishingTest.Until(() => Time.time > end, "the card a while");
+            Assert.AreEqual("idle", main.Fishing.Shot.Arlo, "Arlo done talking, calm");
+            Assert.That(main.Fishing.Shot.ArloX, Is.InRange(115, 117), "back at his place before the card goes");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AFightLeavesNoLungeBehind() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await RajaMuaraTest.Unreel(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Ready, "ready again");
+            await Awaitable.NextFrameAsync();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            foreach (var name in new[] { "lungeX", "lungeY", "pull" })
+            {
+                var spring = (Spring)typeof(FishingView).GetField(name, flags).GetValue(main.Fishing);
+                Assert.AreEqual(0, spring.Value, name);
+                Assert.AreEqual(0, spring.Velocity, name);
+            }
         });
 
         [Test]

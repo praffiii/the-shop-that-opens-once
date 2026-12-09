@@ -152,7 +152,7 @@ namespace Shop
         // the way it is going (1 in, -1 back to the storm, 0 still)
         bool gigi;
         float? finFrom;
-        float calm, swim;
+        float calm, swim, sinceBite;
         int calming;
         bool hooked; // he was on the line when he got away (the line jerks), not a missed bite (it just goes slack)
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
@@ -811,6 +811,7 @@ namespace Shop
             if (!Open) return;
             if (Main.Size != laidOut) Fit(Main.Size); // the window was resized
             if (Panel != null && (panelAge += Time.deltaTime) >= panelLife) Panel = null;
+            if (gigi && State == Beat.Rising && Gift != null) tau += Time.deltaTime * Speed; // the met card: Arlo finishes, the sea settles
             Pose();
             if (waving is { } w) (shot.Wave, shot.WaveBack) = (Mathf.Min(1, w), waveBack);
             Relight();
@@ -997,6 +998,7 @@ namespace Shop
             var (phase, t) = now;
             var dt = Time.deltaTime * Speed;
             swim += GigiBeats.Speed(phase, t) * dt;
+            sinceBite = phase == GigiPhase.Bite ? t : sinceBite + dt; // on through the fight and the coil
             if (phase == GigiPhase.Fight && Bar is { } b)
             {
                 var k = b.FishY / (ReelBar.Column - b.FishHeight); // 0 the bar's top (toward the jetty) to 1 its foot
@@ -1009,7 +1011,7 @@ namespace Shop
                 lungeX.Step(0, 60, 14, dt);
                 lungeY.Step(0, 60, 14, dt);
             }
-            (s.Gigi, s.GigiT, s.GigiSwim, s.GigiLunge) = (phase, t, swim, new Vector2(lungeX.Value, lungeY.Value));
+            (s.Gigi, s.GigiT, s.GigiBite, s.GigiSwim, s.GigiLunge) = (phase, t, sinceBite, swim, new Vector2(lungeX.Value, lungeY.Value));
             var c = GigiBeats.Cast(phase, t, pull.Value);
             (s.Courier, s.Frame, s.Strain) = (c.Courier, c.Frame, c.Strain);
             if (arlo) (s.Arlo, s.ArloFrame) = (c.Arlo, c.ArloFrame);
@@ -1073,7 +1075,7 @@ namespace Shop
                 GigiReact(s, now.Phase, now.T);
                 return;
             }
-            gigiWas = null;
+            (gigiWas, lungeX, lungeY, pull) = (null, default, default, default); // nothing of him carried to the next cast
             float t = Time.time, cl = 0, ct = 0, al = 0;
             switch (State)
             {

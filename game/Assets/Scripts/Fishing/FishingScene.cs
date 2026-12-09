@@ -80,6 +80,8 @@ namespace Shop
         /// speed) and how far the fight has lunged him from his place under the float (px).</summary>
         public GigiPhase? Gigi;
         public float GigiT, GigiSwim;
+        /// <summary>Seconds since his bite, through the bite, the fight and the coil: the churn and the spray go on by it.</summary>
+        public float GigiBite;
         public Vector2 GigiLunge;
         /// <summary>Arlo squashed (under 1) or stretched, as CourierSquash is Satria's.</summary>
         public float ArloSquash = 1;
@@ -92,7 +94,7 @@ namespace Shop
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
             (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
-            (Calm, Gigi, GigiT, GigiSwim, GigiLunge, ArloSquash) = (0, null, 0, 0, Vector2.zero, 1);
+            (Calm, Gigi, GigiT, GigiBite, GigiSwim, GigiLunge, ArloSquash) = (0, null, 0, 0, 0, Vector2.zero, 1);
         }
     }
 
