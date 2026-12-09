@@ -24,7 +24,7 @@ namespace Shop.Tests
         [Test]
         public void HoldingRaisesTheZoneAndLettingGoSinksIt()
         {
-            var b = Bar(ReelKind.Mythic, 1); // the slowest meter, so the fish is still on after 2.25 s
+            var b = Bar(ReelKind.Mythic, 1); // the lowest meter, so the fish is still on after 2.25 s
             Assert.AreEqual(18, b.ZoneY);
             for (var i = 0; i < 5; i++) b.Step(.1f, true);
             Assert.Greater(b.ZoneY, 18);
@@ -228,6 +228,38 @@ namespace Shop.Tests
             var never = Enumerable.Range(1, 10).Count(seed =>
             {
                 var b = Bar(ReelKind.Jerk, seed);
+                for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt) b.Step(Dt, false);
+                return b.Landed;
+            });
+            Assert.LessOrEqual(never, 1);
+        }
+
+        [Test]
+        public void AWhaleSwimsSlowAndHigh()
+        {
+            // Lentera Laut pulls gently: it drifts slowly, and only in the column's upper half, near the surface
+            var (top, lowest) = (0f, float.MaxValue);
+            foreach (var seed in Enumerable.Range(1, 10))
+            {
+                var b = Bar(ReelKind.Gentle, seed);
+                for (var t = 0f; t < 60 && !b.Landed && !b.Lost; t += Dt)
+                {
+                    var was = b.FishY;
+                    b.Step(Dt, Attentive(b));
+                    (top, lowest) = (Mathf.Max(top, Mathf.Abs(b.FishY - was) / Dt), Mathf.Min(lowest, b.FishY));
+                }
+            }
+            Assert.Less(top, 15, "never faster than 15 px a second");
+            Assert.GreaterOrEqual(lowest, (ReelBar.Column - 20 - 3) * .5f - .01f, "never in the lower half");
+        }
+
+        [Test]
+        public void AnAttentivePlayerLandsAWhaleButACarelessOneDoesNot()
+        {
+            Assert.GreaterOrEqual(Enumerable.Range(1, 10).Count(seed => Play(Bar(ReelKind.Gentle, seed), 60)), 9);
+            var never = Enumerable.Range(1, 10).Count(seed =>
+            {
+                var b = Bar(ReelKind.Gentle, seed);
                 for (var t = 0f; t < 60 && !b.Lost && !b.Landed; t += Dt) b.Step(Dt, false);
                 return b.Landed;
             });
