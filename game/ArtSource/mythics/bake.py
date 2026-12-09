@@ -32,6 +32,7 @@ MYTHS = {
     "naga_kabut": ("naga_kabut", "fog-morning.png", 150, (134, 8)),
     "si_mata_malam": ("si_mata_malam", "newmoon-night-clean.png", 134, (130, 78)),
     "lentera_laut": ("lentera_laut", "fullmoon-night-clean.png", 142, (190, 58)),
+    "penyu_pulau": ("penyu_pulau", "clear-midday-clean.png", 135, (196, 52)),
 }
 
 
