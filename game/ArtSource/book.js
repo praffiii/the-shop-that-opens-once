@@ -241,6 +241,17 @@
       const c = { K: INK, H: '#fffaf0', M: '#eae0ca', S: '#b6aea6' }[ch]; if (c) R(g, 31 + i, 20 + j, 1, 1, c);
     }));
   }
+  // a later mythic's gold spread (Myths): his plate (book/<id>_plate, baked from his risen drawing) in a gilt window under
+  // his name, the rule and Arlo's quote mark. Book lays the rest over it: the plate, the glints and every word.
+  const PLATE = [30, 48, 112, 90];
+  function myth(g) {
+    gold(g);
+    const [x, y, w, h] = PLATE;
+    R(g, x - 2, y - 2, w + 4, h + 4, GOLD2); R(g, x - 1, y - 1, w + 2, h + 2, GOLD1); R(g, x - 1, y - 1, w + 2, 1, GOLD3);
+    for (const [cx, cy] of [[x - 3, y - 3], [x + w + 2, y - 3], [x - 3, y + h + 2], [x + w + 2, y + h + 2]]) R(g, cx, cy, 1, 1, GOLD3);
+    R(g, 172, 103, 124, 1, PENCIL);
+    for (const x of [170, 173]) { R(g, x, 129, 2, 2, BLUE); R(g, x + 1, 131, 1, 1, BLUE); }
+  }
   // a band of light leaning right, for Book to sweep over the gold: as tall as what it sweeps
   const glint = h => piece(4 + Math.ceil(h / 2), h, g => { for (let j = 0; j < h; j++) R(g, Math.round((h - 1 - j) / 2), j, 4, 1, 'rgba(255,240,190,.38)'); });
 
@@ -268,6 +279,7 @@
     png('book/legenda_gigi.png', layer(gigi));
     for (const bob of [0, 1]) png(`book/legenda_gigi_notes_${bob}.png`, layer(g => gigiNotes(g, bob)));
     png('book/gigi_post.png', piece(56, 50, gigiPost));
+    png('book/legenda_myth.png', layer(myth));
     // a pencil raindrop's slanting streak, for Book to let fall over his storm
     png('book/rain.png', piece(2, 3, g => { R(g, 1, 0, 1, 2, PENCIL); R(g, 0, 2, 1, 1, PENCIL); }));
     for (const h of [10, 42]) png(`book/glint_${h}.png`, glint(h));
