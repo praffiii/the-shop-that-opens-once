@@ -46,7 +46,7 @@ namespace Shop
         const int FinX = 52, FinTop = 64, GigiWater = 101, Raindrops = 16;
         static readonly Color Foam = Art.Color("#e8eefa");
         // the mythics with a gold spread, each once met
-        static readonly string[] Legends = { RajaMuara.Id, SiGigiBatu.Id };
+        static readonly string[] Legends = new[] { RajaMuara.Id, SiGigiBatu.Id }.Concat(Myths.All.Select(m => m.Id)).ToArray();
 
         RectTransform book, art, words, fishArt, nightArt, fishWords, nightWords, sheet;
         Image dim, page, card, cardFish, ring, nightRing, fill, marker, markerTop, separator, ruler;
@@ -70,6 +70,11 @@ namespace Shop
         Image fin, gigiNotes;
         readonly Image[] rain = new Image[Raindrops], foam = new Image[8], gigiRipples = new Image[6], gigiGlints = new Image[2];
         Text gigiDay, gigiArlo;
+        // a later mythic's page (Myths): his plate, his name and what he is, the seal's day, the weather, the trace, Arlo
+        RectTransform mythArt, mythWords;
+        Image plate;
+        readonly Image[] mythGlints = new Image[2];
+        Text mythName, mythEpithet, mythDay, mythWeather, mythTrace, mythArlo;
         Vector2 origin, laidOut;
         bool closed, turning;
 
@@ -92,7 +97,7 @@ namespace Shop
             "Raja Muara", Guardian, "crown fin", "Bellwood fishermen's hooks", "glowing spots", "MET", "Day {0}", RajaMuara.Caption,
             "Father's brass hook", "Arlo: {0}", Gave, "Seen again",
             "Si Gigi Batu", Deep, "torn fin", "longer than the jetty", "The jetty's end post", "Weather", "Storm, high tide", "Rod",
-            Left, SiGigiBatu.Leaving,
+            Left, SiGigiBatu.Leaving, "He left this behind: {0}",
         };
 
         static List<string> Met() => Legends.Where(id => Catches.Met(id) != null).OrderBy(id => Catches.Met(id).MetDay).ToList();
@@ -159,6 +164,7 @@ namespace Shop
 
             BuildLegend();
             BuildGigi();
+            BuildMyth();
 
             sheet = Look.Node("sheet", art);
             var colours = new[] { Look.Ink, Paper2, Paper, Paper3 };
@@ -274,6 +280,36 @@ namespace Shop
             Look.SetText(Word(gigiWords, new Rect(172, 108, 124, 16)), Left);
             gigiArlo = Word(gigiWords, new Rect(176, 129, 118, 20), Blue);
             gigiArlo.name = "gigi_arlo";
+        }
+
+        // A later mythic's page over the shared gold art (book/legenda_myth): his plate in its gilt window, the glints; its
+        // words, written for whichever mythic is open
+        void BuildMyth()
+        {
+            mythArt = Look.Node("legenda_myth", art);
+            plate = Look.Picture("plate", mythArt);
+            Look.Move(plate.rectTransform, new Vector2(30, 48));
+            mythGlints[0] = Glint(mythArt, new RectInt(52, 23, 70, 10));
+            mythGlints[1] = Glint(mythArt, new RectInt(180, 23, 42, 42));
+
+            mythWords = Look.Node("legenda_myth", words);
+            mythName = Word(mythWords, new Rect(36, 23, 100, 10), Gold3, TextAnchor.UpperCenter);
+            mythName.fontSize = Look.FontSize * 16 / 11;
+            mythName.name = "myth_name";
+            mythEpithet = Word(mythWords, new Rect(22, 35, 128, 8), Pencil2, TextAnchor.UpperCenter);
+            var seal = Anchor(mythWords, new Vector2(201, 44));
+            seal.localRotation = Quaternion.Euler(0, 0, .2f * Mathf.Rad2Deg);
+            Look.SetText(Word(seal, new Rect(-20, -8, 40, 8), Gold3, TextAnchor.UpperCenter), "MET");
+            mythDay = Word(seal, new Rect(-20, 0, 40, 8), Gold3, TextAnchor.UpperCenter);
+            mythDay.name = "myth_day";
+            Look.SetText(Word(mythWords, new Rect(172, 76, 0, 0), Pencil2), "Weather");
+            mythWeather = Word(mythWords, new Rect(204, 76, 96, 8));
+            Look.SetText(Word(mythWords, new Rect(172, 85, 0, 0), Pencil2), "Rod");
+            Look.SetText(Word(mythWords, new Rect(204, 85, 0, 0)), "Father's brass hook");
+            mythTrace = Word(mythWords, new Rect(172, 108, 124, 16));
+            mythTrace.name = "myth_trace";
+            mythArlo = Word(mythWords, new Rect(176, 129, 118, 20), Blue);
+            mythArlo.name = "myth_arlo";
         }
 
         // a band of light that sweeps over the gold inside this rect (book.js glint_<height>)
@@ -470,14 +506,15 @@ namespace Shop
                 tabs[i].gameObject.SetActive(i < Sections);
             }
             var gigi = Section == BookSection.Legenda && Mythic == SiGigiBatu.Id;
-            Look.SetSprite(page, Piece(gigi ? "legenda_gigi" : Ribbons[s]));
+            var later = Section == BookSection.Legenda ? Myths.Get(Mythic) : null;
+            Look.SetSprite(page, Piece(gigi ? "legenda_gigi" : later != null ? "legenda_myth" : Ribbons[s]));
             var numbers = Section == BookSection.Legenda ? 160 : 162; // above the gold frame
             Reword(pageLeft, new Rect(25, numbers, 0, 0));
             Reword(pageRight, new Rect(275, numbers, 20, 8));
             Look.SetText(pageLeft, (Spread * 2 + 1).ToString());
             Look.SetText(pageRight, (Spread * 2 + 2).ToString());
             var fish = Section is BookSection.Ikan or BookSection.Langka;
-            var king = Section == BookSection.Legenda && !gigi;
+            var king = Section == BookSection.Legenda && !gigi && later == null;
             var night = Section == BookSection.Malam;
             fishArt.gameObject.SetActive(fish);
             fishWords.gameObject.SetActive(fish);
@@ -487,9 +524,12 @@ namespace Shop
             legendWords.gameObject.SetActive(king);
             gigiArt.gameObject.SetActive(gigi);
             gigiWords.gameObject.SetActive(gigi);
+            mythArt.gameObject.SetActive(later != null);
+            mythWords.gameObject.SetActive(later != null);
             if (fish) RefreshFish();
             else if (king) RefreshLegend();
             else if (gigi) RefreshGigi();
+            else if (later != null) RefreshMyth(later);
             else RefreshNights();
         }
 
@@ -621,6 +661,20 @@ namespace Shop
             Swim();
         }
 
+        void RefreshMyth(Myth m)
+        {
+            Look.SetText(heading, "");
+            Look.SetText(rightHeading, "");
+            Look.SetSprite(plate, Piece(m.Id + "_plate"));
+            Look.SetText(mythName, m.Name);
+            Look.SetText(mythEpithet, m.Epithet);
+            Look.SetText(mythDay, Lang.F("Day {0}", Catches.Met(m.Id).MetDay));
+            Look.SetText(mythWeather, m.Weather);
+            Look.SetText(mythTrace, Lang.F("He left this behind: {0}", Lang.T(m.TraceLabel).ToLowerInvariant() + ", " + Lang.T(m.TraceAt).ToLowerInvariant()));
+            Look.SetText(mythArlo, Lang.F("Arlo: {0}", Lang.T(m.Leaving)));
+            Swim();
+        }
+
         // Si Gigi Batu's page's moving parts, as the mock: his fin bobs, cut at the water line, the pencil rain slants down
         // over his storm, the foam and the ripples drift, and the glints sweep as on Raja Muara's
         void Gigi()
@@ -686,6 +740,7 @@ namespace Shop
             if (Section == BookSection.Legenda)
             {
                 if (Mythic == SiGigiBatu.Id) Gigi();
+                else if (Myths.Get(Mythic) != null) Sweep(mythGlints, Time.time);
                 else Legend();
                 return;
             }
