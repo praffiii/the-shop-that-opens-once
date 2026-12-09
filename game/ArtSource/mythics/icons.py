@@ -72,4 +72,24 @@ def lentera_laut() -> np.ndarray:
         "H": (186, 250, 238), "Y": (252, 232, 150), "M": (58, 150, 170)})
 
 
-ICONS = {"naga_kabut": naga_kabut, "si_mata_malam": si_mata_malam, "lentera_laut": lentera_laut}
+def penyu_pulau() -> np.ndarray:
+    """Penyu Pulau's coconut: a green-brown coconut off its island, a first sprout out of its top."""
+    return sprite([
+        "......LL....",
+        ".....LHL....",
+        "....LL.L....",
+        "......S.....",
+        "....KKSKK...",
+        "...KBBSBBK..",
+        "..KBYBBBBDK.",
+        ".KBYBBBBBDDK",
+        ".KBBBBBBBDDK",
+        ".KBBBBBBDDDK",
+        "..KDBBBDDDK.",
+        "...KKDDDKK..",
+        ".....KKK....",
+    ], {"K": INK, "B": (150, 120, 70), "D": (104, 80, 52), "Y": (204, 176, 112), "S": (120, 150, 70), "L": (118, 184, 86),
+        "H": (184, 224, 130)})
+
+
+ICONS = {"naga_kabut": naga_kabut, "si_mata_malam": si_mata_malam, "lentera_laut": lentera_laut, "penyu_pulau": penyu_pulau}

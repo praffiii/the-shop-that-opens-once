@@ -2144,6 +2144,7 @@ FRAMES = {
     "naga_kabut": render_serpent_frame,
     "si_mata_malam": render_squid_frame,
     "lentera_laut": render_whale_frame,
+    "penyu_pulau": render_turtle_frame,
 }
 
 
