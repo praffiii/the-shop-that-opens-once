@@ -796,6 +796,7 @@ namespace Shop
                 {
                     if (turnHeld) Place.Turn();
                     turnHeld = false;
+                    Place.FollowStory(); // what a fish met out there left on the jetty (Si Gigi Batu's tooth)
                     Sound.Mood(Place.Def.Music, Place.Def.Indoors);
                     courier.Pose = "idle";
                     (pushFrom, pushBack) = (push, 0f);
