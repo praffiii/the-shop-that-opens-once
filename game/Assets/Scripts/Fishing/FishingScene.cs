@@ -264,7 +264,8 @@ namespace Shop
         // the jetty above the water: sky, sea, the props, the float and the fish, the line and the marks
         void Surface(Shot s, FishLight light, string rod, string floatId, float dt, float t, float q, int fr)
         {
-            FishingSky.Draw(screen, light, t);
+            var island = Island(s);
+            FishingSky.Draw(screen, light, t, island.Lift, island.Gone);
             var (hand, tip, held) = Props(s, light, rod, t, q, fr);
             Sea(light, t, s.Calm);
             FishingSky.Surf(screen, light, t);
