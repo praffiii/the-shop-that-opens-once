@@ -2143,6 +2143,7 @@ def render_turtle_frame(frame_idx):
 FRAMES = {
     "naga_kabut": render_serpent_frame,
     "si_mata_malam": render_squid_frame,
+    "lentera_laut": render_whale_frame,
 }
 
 

@@ -52,4 +52,24 @@ def si_mata_malam() -> np.ndarray:
     ], {"K": INK, "W": (176, 160, 134), "R": (198, 128, 156), "S": (238, 196, 204), "D": (122, 62, 98), "P": (34, 20, 46)})
 
 
-ICONS = {"naga_kabut": naga_kabut, "si_mata_malam": si_mata_malam}
+def lentera_laut() -> np.ndarray:
+    """Lentera Laut's jar: a stoppered glass jar of sea water glowing soft cyan, a gold glint in it like its lights."""
+    return sprite([
+        "....KKKK....",
+        "...KBBBBK...",
+        "....KCCK....",
+        "...KGGGGK...",
+        "..KGLLLLGK..",
+        ".KGLLHLLLWK.",
+        ".KGLHYHLLWK.",
+        ".KGLLHLLLWK.",
+        ".KGLLLLLLWK.",
+        ".KGMLLLLMWK.",
+        ".KGMMMMMMWK.",
+        "..KGGGGGGK..",
+        "...KKKKKK...",
+    ], {"K": INK, "B": (150, 104, 66), "C": (196, 150, 98), "G": (122, 168, 196), "W": (214, 236, 246), "L": (112, 226, 222),
+        "H": (186, 250, 238), "Y": (252, 232, 150), "M": (58, 150, 170)})
+
+
+ICONS = {"naga_kabut": naga_kabut, "si_mata_malam": si_mata_malam, "lentera_laut": lentera_laut}
