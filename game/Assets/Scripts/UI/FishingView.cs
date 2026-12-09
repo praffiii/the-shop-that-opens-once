@@ -146,7 +146,7 @@ namespace Shop
         // the way it is going (1 in, -1 back to the storm, 0 still)
         bool gigi;
         float? finFrom;
-        float calm;
+        float calm, swim;
         int calming;
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
@@ -976,40 +976,26 @@ namespace Shop
         {
             var t = tau;
             if (arlo && talkLeft > 0 && State is Beat.Waiting or Beat.Rising) s.Arlo = "talk"; // at his place, saying it
+            s.GigiSwim = swim += 2.4f * Time.deltaTime;
             switch (State)
             {
                 case Beat.Waiting when breath: // the float pulled under, the shadow passing on under the jetty
-                    var k = Mathf.Clamp01((t - (finFrom ?? t) - GigiFin) / GigiBreath);
-                    (s.Dip, s.Sag, s.Gigi) = (3, 0, ("shadow", 1, new Vector2Int(Mathf.RoundToInt(Mathf.Lerp(36, 0, Ease(k))), 0)));
-                    s.GigiCover = Mathf.Clamp01(k * 3);
+                    (s.Dip, s.Sag, s.Gigi, s.GigiT) = (3, 0, GigiPhase.Breath, t - (finFrom ?? t) - GigiFin);
                     break;
-                case Beat.Waiting when finFrom is { } came: // the fin cutting in from the right edge toward the float
-                    var f = Mathf.Clamp01((t - came) / GigiFin);
-                    s.Gigi = ("fin", (int)(Time.time * 6) % 3, new Vector2Int(Mathf.RoundToInt(Mathf.Lerp(84, 0, Ease(f))), 0));
+                case Beat.Waiting when finFrom is { } came: // the fin cutting in from the right toward the float
+                    (s.Gigi, s.GigiT) = (GigiPhase.Fin, t - came);
                     break;
-                case Beat.Bite or Beat.Fighting: // held down far under, the line taut to the float
-                    (s.Under, s.Dip, s.Sag, s.Gigi) = (null, 3, 0, ("shadow", 1, Vector2Int.zero));
+                case Beat.Bite or Beat.Fighting: // the line to him, lunging under the churned sea
+                    (s.Under, s.Gigi, s.GigiT) = (null, State == Beat.Bite ? GigiPhase.Bite : GigiPhase.Fight, t);
+                    if (State == Beat.Bite && t < .25f) (s.Dip, s.Sag) = (3, 0);
                     break;
-                case Beat.Rising when t < EyeFrom + EyeFade: // out of the sea, jaws open, the hook in their corner
-                    s.Gigi = ("rise", 0, new Vector2Int(0, Mathf.RoundToInt(Mathf.Lerp(120, 0, Ease(Mathf.Min(1, t / 1.4f))))));
-                    if (t >= EyeFrom) (s.Gigi, s.GigiCover) = (("eye", 0, Vector2Int.zero), (t - EyeFrom) / EyeFade);
-                    (s.Courier, s.Bend) = ("reel", .6f);
+                case Beat.Rising: // the met sequence: on the line till his jaw lets the hook go
+                    (s.Gigi, s.GigiT) = (GigiPhase.Rise, t);
+                    if (t < GigiBeats.SinkFrom + .42f) (s.Courier, s.Bend) = ("reel", .6f);
+                    else s.Rod = RestRod;
                     break;
-                case Beat.Rising when t < EyeTo: // the eye, and the membrane across it
-                    s.Gigi = ("eye", Mathf.Clamp((int)((t - 4.4f) / .3f) + 1, 0, 4), Vector2Int.zero);
-                    s.GigiCover = Mathf.Clamp01((EyeTo - t) / EyeFade);
-                    (s.Courier, s.Bend) = ("reel", .6f);
-                    break;
-                case Beat.Rising when t < TailFrom: // the jaws shut on the hook's corner (his head runs off the frame's top, so
-                    // he does not sink as he is: he turns, and the tail goes under)
-                    (s.Gigi, s.Rod) = (("rise", 1, Vector2Int.zero), RestRod);
-                    break;
-                case Beat.Rising: // the tail's sweep and its slipping under, fading into the sea; the hook free on the slack line
-                    (s.Gigi, s.Rod, s.Sag) = (("tail", 3 - Mathf.Min(3, (int)((t - TailFrom) / .5f)), Vector2Int.zero), RestRod, 14);
-                    s.GigiCover = Mathf.Clamp01((GigiMet - t) / TailFade);
-                    break;
-                case Beat.Diving: // gone under, the line slack
-                    (s.Rod, s.Dip, s.Sag) = (RestRod, 0, 14);
+                case Beat.Diving: // gone, the line jerked off him
+                    (s.Gigi, s.GigiT, s.Rod) = (GigiPhase.Lepas, t, RestRod);
                     break;
             }
         }
