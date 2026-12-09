@@ -39,6 +39,8 @@ namespace Shop
         /// the label its hotspot shows then.</summary>
         public string Grows, GrownLabel;
         public const int GrowDays = 2;
+        /// <summary>Senandung Senja's hint at him, after her song, while he is not yet met.</summary>
+        public string Hint;
 
         /// <summary>The card once he is met; he is never a catch.</summary>
         public (string Title, string Line, string Footer) MetCard => (Name, "Met", "A gold page in the journal");
@@ -68,6 +70,7 @@ namespace Shop
             Reel = ReelKind.Coil,
             Trace = "naga_scale", TraceLabel = "Big scale", TraceText = "Cold, and it shines like the inside of a shell.",
             TraceAt = "The jetty's rail",
+            Hint = "The long one likes the morning fog.",
         };
 
         public static readonly Myth SiMataMalam = new()
@@ -88,6 +91,7 @@ namespace Shop
             Trace = "squid_rings", TraceLabel = "Sucker rings",
             TraceText = "Round, as big as a palm. From something that held this post.",
             TraceAt = "The jetty's lantern post",
+            Hint = "The one with many arms loves a lantern on a night with no moon.",
         };
 
         public static readonly Myth LenteraLaut = new()
@@ -109,6 +113,7 @@ namespace Shop
             Trace = "whale_jar", TraceLabel = "Glowing jar",
             TraceText = "The water still glows. As if it left a little of its light.",
             TraceAt = "The jetty bench",
+            Hint = "When the moon is full and the sky is bare, the sea lights up and sings.",
         };
 
         public static readonly Myth PenyuPulau = new()
@@ -130,6 +135,7 @@ namespace Shop
             Trace = "turtle_coconut", TraceLabel = "Washed-up coconut", TraceText = "From the island that swims.",
             TraceAt = "The sand by the jetty's foot",
             Grows = "turtle_sprout", GrownLabel = "Coconut sprout",
+            Hint = "Count the far island's breaths, some clear midday.",
         };
 
         /// <summary>Every mythic after Si Gigi Batu, in the order of Arlo's tales.</summary>
