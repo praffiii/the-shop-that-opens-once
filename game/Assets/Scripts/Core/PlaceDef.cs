@@ -30,6 +30,8 @@ namespace Shop
         /// <summary>The ground it stands on, relative to <see cref="At"/>, that feet keep off in the chapters it is there
         /// (a thing the walk mask, shared by every chapter, does not know); null for none.</summary>
         public Rect? Blocks;
+        /// <summary>A world item it is on: shown only while that item is (<see cref="BakedArt.Shows"/>); null for none.</summary>
+        public string Item;
         /// <summary>The person it belongs to, whose feet it follows; null for a fixed hotspot.</summary>
         public Ant Owner;
 

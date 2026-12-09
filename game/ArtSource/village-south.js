@@ -286,6 +286,17 @@
     return { img: out.canvas(), ax: 8, ay: H + 1, base: [-6, 6], foot: 3, shadow: [7, 2] };
   }
 
+  /* gigiTooth(): Si Gigi Batu's broken tooth, left lodged in the jetty's west end post once he is met
+     (Place.FollowStory): a fang 5 x 6, its root column in the post's west face and its point hanging down and out to
+     sea, in his tooth's palette (si-gigi-batu.js) inked as the journal mock draws it. Feet (ax, ay) are a row below
+     the post's foot, so it sorts in front of the post. */
+  function gigiTooth() {
+    const rows = ['.KKKK', 'KMHHH', 'KSMHM', '.KSMK', '.KSK.', '..K..'], pal = { K: 'ink', H: '#fffaf0', M: '#eae0ca', S: '#b6aea6' };
+    const b = new Buf(5, 6);
+    rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) px(b, x, y, pal[ch]); }));
+    return { img: b.canvas(), ax: 5, ay: 8 };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -586,5 +597,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, jettyBench, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, gigiTooth, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();

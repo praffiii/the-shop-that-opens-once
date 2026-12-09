@@ -30,6 +30,9 @@ namespace Shop
             Game.Chapter == Game.PostGame && arloHere && !dozing && Catches.HookDay > 0 && Catches.HookDay != Game.Day
             && !Catches.ToldGigi;
 
+        /// <summary>The tooth he left in the jetty's end post, looked at.</summary>
+        public const string Tooth = "Hard as stone. That's why they gave him the name.";
+
         /// <summary>His id among the mythics met (<see cref="Catches.Met"/>).</summary>
         public const string Id = "si_gigi_batu";
 

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -821,5 +822,43 @@ namespace Shop.Tests
             Assert.IsTrue(Almanac.HighTide(Game.Day), "high tide");
             await test(main);
         }, phase);
+
+        [Test]
+        public void HisToothStaysInTheEndPost()
+        {
+            var scene = new FishingScene();
+            var bare = Drawn(scene, null, 0);
+            var met = Drawn(scene, null, 0, also: s => s.Tooth = true);
+            var box = FishingScene.Tooth; // on the lantern post's sea side, under the lamp
+            const int bloom = 12; // the night's bloom spreads its brights this far
+            var lit = new RectInt(box.x - bloom, box.y - bloom, box.width + 2 * bloom, box.height + 2 * bloom);
+            var inBox = 0;
+            for (var y = 0; y < 133; y++) // above the sea; under it the tooth is mirrored
+                for (var x = 0; x < FishingScene.W; x++)
+                {
+                    var i = y * FishingScene.W + x;
+                    if (bare[i].Equals(met[i])) continue;
+                    Assert.IsTrue(lit.Contains(new Vector2Int(x, y)), $"Only the tooth and its glow change: ({x}, {y})");
+                    if (box.Contains(new Vector2Int(x, y))) inBox++;
+                }
+            Assert.Greater(inBox, 12, "The tooth is drawn");
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator HisToothIsInTheJettyPostOnceMet() => FishingTest.Run(async main =>
+        {
+            var said = new List<string>();
+            main.Talk.Said += said.Add;
+            await main.Go("coast", "from_square", new Vector2(500, 700));
+            Assert.IsFalse(main.Place.World.Shows("gigi_tooth"), "No tooth before he is met");
+            Assert.IsFalse(main.Place.Hotspots().Any(h => h.Id == "tooth"), "Nothing to look at yet");
+
+            Catches.Meet(SiGigiBatu.Id, Game.Day);
+            await main.Go("coast", "from_square", new Vector2(500, 700));
+            main.Place.Controls = true;
+            Assert.IsTrue(main.Place.World.Shows("gigi_tooth"), "His tooth in the end post");
+            await PostGameTest.Use(main, "tooth");
+            CollectionAssert.Contains(said, SiGigiBatu.Tooth);
+        });
     }
 }
