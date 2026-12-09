@@ -26,6 +26,8 @@ namespace Shop
         readonly Dictionary<string, int[]> mythFoot = new();
         // Lentera Laut's lights and the plankton's glow, from its drawing (ArtSource/mythics/lentera_laut.py)
         static readonly Color32 WGold = new(252, 226, 140, 255), WCyan = new(120, 230, 226, 255), WShadow = new(26, 32, 80, 255);
+        // Penyu Pulau's skin under the sea and the island's birds (ArtSource/mythics/penyu_pulau.py)
+        static readonly Color32 TShadow = new(30, 64, 60, 255), TBird = new(58, 52, 60, 255);
 
         /// <summary>A baked layer, its pixels top row first, a frame's size and a row's length, read once.</summary>
         (JObject Art, Color32[] Px, int W, int H, int Stride) MythArt(string name)
@@ -50,6 +52,7 @@ namespace Shop
                     break;
                 case MythPhase.Breath:
                     MythHush(m, L, Mathf.Clamp01(k / 1.2f), t);
+                    if (m == Myths.PenyuPulau) IslandBirds(k);
                     break;
                 case MythPhase.Bite:
                 case MythPhase.Fight:
@@ -59,6 +62,7 @@ namespace Shop
                 case MythPhase.Rise:
                 case MythPhase.Gaze:
                     MythHush(m, L, 1, t);
+                    if (m == Myths.PenyuPulau && phase == MythPhase.Rise) FlipperPass(k);
                     MythRisen(m, phase == MythPhase.Rise ? MythBeats.Up(k) : 1, false);
                     break;
                 case MythPhase.Leave when m.Dives:
@@ -82,6 +86,57 @@ namespace Shop
             if (m == Myths.NagaKabut) NagaHumps(s, L, k, t);
             else if (m == Myths.SiMataMalam) SquidTip(k, t);
             else if (m == Myths.LenteraLaut) WhaleLights(k, t);
+            else if (m == Myths.PenyuPulau && IslandLift(k) > 0) // the sea foaming at the island's foot as it rises
+                for (var x = 140; x < 214; x++)
+                    if ((x + (int)(t * 4)) % 3 != 0) screen.Put(x, Horizon, Foam);
+        }
+
+        /// <summary>How far the far island is raised as it breathes, at seconds into the sign: up two pixels and down
+        /// again, slowly.</summary>
+        static int IslandLift(float k) => Pix.Round(1 - Mathf.Cos(k * 1.3f));
+
+        /// <summary>The far island this frame: raised as Penyu Pulau breathes, gone once he has swum to the jetty, and
+        /// gone the rest of the day he is met.</summary>
+        static (int Lift, bool Gone) Island(Shot s)
+        {
+            if (Catches.Met(Myths.PenyuPulau.Id)?.MetDay == Game.Day) return (0, true);
+            if (s.Myth != Myths.PenyuPulau) return (0, false);
+            return s.MythBeat switch
+            {
+                MythPhase.Sign => (IslandLift(s.MythT), false),
+                MythPhase.Rise or MythPhase.Gaze or MythPhase.Leave => (0, true),
+                _ => (0, false),
+            };
+        }
+
+        // the island's birds flushed up off it in the held breath, flapping away to either side
+        void IslandBirds(float k)
+        {
+            for (var i = 0; i < 7; i++)
+            {
+                var way = i % 2 == 0 ? -1 : 1;
+                var (x, y) = (Pix.Round(162 + i * 5 + way * k * (6 + i * 2)), Pix.Round(62 - k * (8 + i % 3 * 2)));
+                var up = (int)(k * 6 + i) % 2 == 0;
+                screen.Put(x, y, TBird);
+                screen.Put(x - 1, up ? y - 1 : y, TBird);
+                screen.Put(x + 1, up ? y - 1 : y, TBird);
+            }
+        }
+
+        // a giant flipper sweeping by under the jetty before his head comes up
+        void FlipperPass(float k)
+        {
+            var u = Span(k, 0, 1.4f);
+            if (u is <= 0 or >= 1) return;
+            float cx = Mathf.Lerp(300, 120, u), cy = 156 + Mathf.Sin(u * Mathf.PI) * 4;
+            for (var y = Water + 2; y < H; y++)
+                for (var x = Pix.Round(cx - 34); x <= Pix.Round(cx + 34); x++)
+                {
+                    if ((uint)x >= W) continue;
+                    var (dx, dy) = ((x - cx) / 34f, (y - cy - (x - cx) * .18f) / 7f); // long and tilted, its tip forward
+                    if (dx * dx + dy * dy > 1) continue;
+                    screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], TShadow, .55f * Mathf.Sin(u * Mathf.PI));
+                }
         }
 
         // its lights in rows under the sea past the island, drifting toward the jetty and twinkling
@@ -167,6 +222,24 @@ namespace Shop
             if (m == Myths.NagaKabut) NagaFog(L, k, t);
             else if (m == Myths.SiMataMalam) SquidInk(k, t);
             else if (m == Myths.LenteraLaut) PlanktonRoad(k, t);
+            else if (m == Myths.PenyuPulau) LongSwell(k, t);
+        }
+
+        // long swells rolling in from the island to the jetty, one after another, each a pale lifted line on the sea
+        void LongSwell(float k, float t)
+        {
+            for (var n = 0; n < 2; n++)
+            {
+                var u = (t * .22f + n * .5f) % 1; // 0 at the horizon, 1 at the jetty
+                var y = Pix.Round(Horizon + 3 + u * u * (H - Horizon - 6));
+                var a = Mathf.Round(k * Mathf.Sin(u * Mathf.PI) * .7f * 4) / 4;
+                if (a <= 0) continue;
+                for (var x = 0; x < W; x++)
+                {
+                    var at = (y + Pix.Round(Mathf.Sin(x * .05f + n) * (1 + u * 2))) * W + x;
+                    if (at >= 0 && at < screen.P.Length) screen.P[at] = Pix.Mix(screen.P[at], Foam, a * (Pix.Hash(x * 3 + n) > .3f ? 1 : .4f));
+                }
+            }
         }
 
         // the plankton lighting up in a road across the sea, from past the island to the jetty's end
@@ -232,7 +305,7 @@ namespace Shop
         void MythShadow(Myth m, Shot s, float k, float t)
         {
             var head = new Vector2(s.Land.x - 4 + s.MythLunge.x, s.Land.y + 4 + s.MythLunge.y);
-            var (len, shade) = m == Myths.NagaKabut ? (64, NShadow) : m == Myths.LenteraLaut ? (80, WShadow) : (48, SShadow);
+            var (len, shade) = m == Myths.NagaKabut ? (64, NShadow) : m == Myths.LenteraLaut ? (80, WShadow) : m == Myths.PenyuPulau ? (90, TShadow) : (48, SShadow);
             for (var i = 0; i < len; i++)
             {
                 var u = i / (float)len;
