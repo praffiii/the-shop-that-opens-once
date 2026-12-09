@@ -392,6 +392,7 @@ namespace Shop
                 if (myth != null && !breath && tau >= wait - MythBeats.Breath && MythStays())
                 {
                     (breath, Sound.Hush) = (true, true);
+                    if (myth.Song != null) Sound.Play(myth.Song);
                     if (arlo) Speak(myth.Breath);
                 }
                 if (woke && belowFrom != null) (fish, belowFrom) = (null, null); // woken, back to the surface: the bite rolls its own fish
