@@ -13,8 +13,9 @@ namespace Shop
     /// the nights written so far (no spoilers: the rest are blank lines); Ikan and Langka the fish, caught in colour and
     /// the rest in pencil, with a taped sketch card of the one picked. The art (book/, from book.js) is 320 x 180 art px at
     /// the largest whole scale, in the middle of the canvas; the words are labels laid over it. Once Raja Muara is met a
-    /// fourth, gold section opens behind its own tab: his Legenda page, as the journal mock's option C made richer.
-    /// Await <see cref="Show"/>.
+    /// fourth, gold section opens behind its own tab: a gold spread for each mythic met, in the order they were met, his
+    /// Legenda page as the journal mock's option C made richer. A/D turn through every spread in a ring. Await
+    /// <see cref="Show"/>.
     /// </summary>
     public sealed class Book : MonoBehaviour
     {
@@ -39,6 +40,13 @@ namespace Shop
         static readonly Vector2Int[] Stars = { new(28, 48), new(44, 56), new(63, 45), new(104, 52), new(118, 61), new(140, 66), new(36, 66), new(90, 60) };
         const int Tallies = 30;
         const string Guardian = "Old guardian of the estuary", Gave = "The old guardian of the estuary. He gave Father's hook back.";
+        // Si Gigi Batu's page (the journal mock 2026-12-09): his two lines, his fin's place over the pencil sea and its
+        // water line, and the rain over his storm
+        const string Deep = "The stone-toothed shark of the deep", Left = "He left a tooth in the jetty post.";
+        const int FinX = 52, FinTop = 64, GigiWater = 101, Raindrops = 16;
+        static readonly Color Foam = Art.Color("#e8eefa");
+        // the mythics with a gold spread, each once met
+        static readonly string[] Legends = { RajaMuara.Id, SiGigiBatu.Id };
 
         RectTransform book, art, words, fishArt, nightArt, fishWords, nightWords, sheet;
         Image dim, page, card, cardFish, ring, nightRing, fill, marker, markerTop, separator, ruler;
@@ -58,6 +66,10 @@ namespace Shop
         readonly List<Image> tally = new();
         readonly List<(RectTransform node, Vector2 at)> anchors = new();
         Text day, seen, arlo;
+        RectTransform gigiArt, gigiWords;
+        Image fin, gigiNotes;
+        readonly Image[] rain = new Image[Raindrops], foam = new Image[8], gigiRipples = new Image[6], gigiGlints = new Image[2];
+        Text gigiDay, gigiArlo;
         Vector2 origin, laidOut;
         bool closed, turning;
 
@@ -69,13 +81,31 @@ namespace Shop
         public int Scale { get; private set; } = 2;
         public bool Open => gameObject.activeSelf;
         /// <summary>How many sections the book has: the gold Legenda only once a mythic is met.</summary>
-        public int Sections => Catches.Met(RajaMuara.Id) != null ? 4 : 3;
-        /// <summary>Every word the Legenda page writes.</summary>
+        public int Sections => Mythics.Count > 0 ? 4 : 3;
+        /// <summary>The mythics met, a gold spread each, in the order they were met.</summary>
+        public IReadOnlyList<string> Mythics => Met();
+        /// <summary>The mythic whose spread is open in the Legenda section; null in the others.</summary>
+        public string Mythic { get; private set; }
+        /// <summary>Every word the Legenda pages write.</summary>
         public static readonly string[] LegendaWords =
         {
             "Raja Muara", Guardian, "crown fin", "Bellwood fishermen's hooks", "glowing spots", "MET", "Day {0}", RajaMuara.Caption,
             "Father's brass hook", "Arlo: {0}", Gave, "Seen again",
+            "Si Gigi Batu", Deep, "torn fin", "longer than the jetty", "The jetty's end post", "Weather", "Storm, high tide", "Rod",
+            Left, SiGigiBatu.Leaving,
         };
+
+        static List<string> Met() => Legends.Where(id => Catches.Met(id) != null).OrderBy(id => Catches.Met(id).MetDay).ToList();
+
+        // The book as a ring of spreads: Malam, Ikan, Langka, then each mythic's.
+        int Spreads => 3 + Mythics.Count;
+        int Spread => Section == BookSection.Legenda ? 3 + Met().IndexOf(Mythic) : (int)Section;
+
+        void OpenAt(int spread)
+        {
+            Section = spread < 3 ? (BookSection)spread : BookSection.Legenda;
+            Mythic = spread < 3 ? null : Met()[spread - 3];
+        }
 
         public static Book Create(Transform parent)
         {
@@ -128,6 +158,7 @@ namespace Shop
             nightRing = Look.Picture("ring", nightArt, Piece("ring_night"));
 
             BuildLegend();
+            BuildGigi();
 
             sheet = Look.Node("sheet", art);
             var colours = new[] { Look.Ink, Paper2, Paper, Paper3 };
@@ -173,8 +204,8 @@ namespace Shop
                 foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) }) Look.Block("ray", starCrosses[i], new Rect(x + dx, y + dy, 1, 1), Pencil);
                 starDots[i] = Look.Block("star", legendArt, new Rect(x, y, 1, 1), Pencil2);
             }
-            glints[0] = Glint(new RectInt(52, 23, 70, 10));
-            glints[1] = Glint(new RectInt(180, 23, 42, 42));
+            glints[0] = Glint(legendArt, new RectInt(52, 23, 70, 10));
+            glints[1] = Glint(legendArt, new RectInt(180, 23, 42, 42));
 
             var photo = Tilted("photo", legendArt, new Vector2(266, 40), .07f);
             Look.Block("mount", photo, new Rect(-35, -24, 70, 48), Paper2);
@@ -207,10 +238,48 @@ namespace Shop
             seen.name = "count";
         }
 
-        // a band of light that sweeps over the gold inside this rect (book.js glint_<height>)
-        Image Glint(RectInt at)
+        // Si Gigi Batu's page over his gold art (book/legenda_gigi): his torn fin cut at the water line, the rain, the foam
+        // and ripples, the notes, the sketch of the end post tilted on the right page, the glints; its words
+        void BuildGigi()
         {
-            var mask = Look.Node("glint", legendArt, new Rect(at.x, at.y, at.width, at.height));
+            gigiArt = Look.Node("legenda_gigi", art);
+            fin = Look.Picture("fin", gigiArt);
+            for (var i = 0; i < rain.Length; i++) rain[i] = Look.Picture("rain", gigiArt, Piece("rain"));
+            for (var i = 0; i < foam.Length; i++) foam[i] = Look.Block("foam", gigiArt, new Rect(0, 0, 2, 1), Foam);
+            for (var i = 0; i < gigiRipples.Length; i++) gigiRipples[i] = Look.Block("ripple", gigiArt, new Rect(0, 0, 10, 1), Pencil);
+            gigiNotes = Look.Picture("notes", gigiArt);
+            gigiGlints[0] = Glint(gigiArt, new RectInt(52, 23, 70, 10));
+            gigiGlints[1] = Glint(gigiArt, new RectInt(180, 23, 42, 42));
+            var post = Tilted("post", gigiArt, new Vector2(266, 42), .06f);
+            Look.Move(Look.Picture("sketch", post, Piece("gigi_post")).rectTransform, new Vector2(-28, -25));
+            Look.Move(Look.Picture("tape", gigiArt, Piece("tape")).rectTransform, new Vector2(257, 14));
+
+            gigiWords = Look.Node("legenda_gigi", words);
+            var title = Word(gigiWords, new Rect(36, 23, 100, 10), Gold3, TextAnchor.UpperCenter);
+            title.fontSize = Look.FontSize * 16 / 11;
+            Look.SetText(title, "Si Gigi Batu");
+            Look.SetText(Word(gigiWords, new Rect(22, 35, 128, 8), Pencil2, TextAnchor.UpperCenter), Deep);
+            Look.SetText(Word(gigiWords, new Rect(112, 66, 0, 0), Pencil2), "torn fin");
+            Look.SetText(Word(gigiWords, new Rect(40, 130, 0, 0), Pencil2), "longer than the jetty");
+            var seal = Anchor(gigiWords, new Vector2(201, 44));
+            seal.localRotation = Quaternion.Euler(0, 0, .2f * Mathf.Rad2Deg);
+            Look.SetText(Word(seal, new Rect(-20, -8, 40, 8), Gold3, TextAnchor.UpperCenter), "MET");
+            gigiDay = Word(seal, new Rect(-20, 0, 40, 8), Gold3, TextAnchor.UpperCenter);
+            gigiDay.name = "gigi_day";
+            Look.SetText(Word(gigiWords, new Rect(226, 69, 80, 8), Pencil2, TextAnchor.UpperCenter), "The jetty's end post");
+            Look.SetText(Word(gigiWords, new Rect(172, 82, 0, 0), Pencil2), "Weather");
+            Look.SetText(Word(gigiWords, new Rect(204, 82, 0, 0)), "Storm, high tide");
+            Look.SetText(Word(gigiWords, new Rect(172, 91, 0, 0), Pencil2), "Rod");
+            Look.SetText(Word(gigiWords, new Rect(204, 91, 0, 0)), "Father's brass hook");
+            Look.SetText(Word(gigiWords, new Rect(172, 108, 124, 16)), Left);
+            gigiArlo = Word(gigiWords, new Rect(176, 129, 118, 20), Blue);
+            gigiArlo.name = "gigi_arlo";
+        }
+
+        // a band of light that sweeps over the gold inside this rect (book.js glint_<height>)
+        Image Glint(Transform parent, RectInt at)
+        {
+            var mask = Look.Node("glint", parent, new Rect(at.x, at.y, at.width, at.height));
             mask.gameObject.AddComponent<RectMask2D>();
             return Look.Picture("band", mask, Piece("glint_" + at.height));
         }
@@ -280,7 +349,7 @@ namespace Shop
         public async Awaitable Show()
         {
             Fit(Main.Size);
-            if ((int)Section >= Sections) Section = BookSection.Ikan;
+            if ((int)Section >= Sections || (Section == BookSection.Legenda && !Met().Contains(Mythic))) OpenAt((int)BookSection.Ikan);
             var written = WrittenNights();
             if (written.Count > 0 && !written.Contains(picked[0] + 1)) picked[0] = written[^1] - 1;
             Refresh();
@@ -301,10 +370,9 @@ namespace Shop
         {
             if (!Open) return false;
             if (turning) return true;
-            var s = (int)Section;
             var arrows = Controls.Arrows;
             if (Controls.Cancel || Controls.Journal) closed = true;
-            else if (Controls.Turn != 0) Main.Run(Turn((s + Controls.Turn + Sections) % Sections));
+            else if (Controls.Turn != 0) Main.Run(Turn((Spread + Controls.Turn + Spreads) % Spreads));
             else if (arrows != Vector2Int.zero) Step(arrows);
             else if (Controls.Click) Click();
             return true;
@@ -312,13 +380,12 @@ namespace Shop
 
         void Click()
         {
-            var s = (int)Section;
             var tab = -1;
             for (var i = 0; i < Sections; i++)
                 if (Hit(306, 19 + i * 15, 14, 13)) tab = i;
-            if (tab >= 0) Main.Run(Turn(tab));
-            else if (Hit(14, 160, 12, 11)) Main.Run(Turn((s + Sections - 1) % Sections));
-            else if (Hit(294, 160, 12, 11)) Main.Run(Turn((s + 1) % Sections));
+            if (tab >= 0) Main.Run(Turn(tab)); // the gold tab opens the first mythic's spread
+            else if (Hit(14, 160, 12, 11)) Main.Run(Turn((Spread + Spreads - 1) % Spreads));
+            else if (Hit(294, 160, 12, 11)) Main.Run(Turn((Spread + 1) % Spreads));
             else if (Section == BookSection.Malam)
             {
                 foreach (var n in WrittenNights())
@@ -360,13 +427,13 @@ namespace Shop
         (int cols, int w, int h) Grid => Grids[(int)Section];
         RectInt CellAt(int i) => new(20 + i % Grid.cols * Grid.w, 34 + i / Grid.cols * Grid.h, Grid.w, Grid.h - 3);
 
-        // to another section: the sheet turns over in six stepped frames, the new pages already under it
+        // to another spread: the sheet turns over in six stepped frames, the new pages already under it
         async Awaitable Turn(int to)
         {
-            if (to == (int)Section || turning) return;
+            if (to == Spread || turning) return;
             turning = true;
-            var forward = to > (int)Section;
-            Section = (BookSection)to;
+            var forward = to > Spread;
+            OpenAt(to);
             Refresh();
             Sound.Play("page_turn");
             words.gameObject.SetActive(false);
@@ -402,23 +469,27 @@ namespace Shop
                 Look.Move(tabs[i].rectTransform, new Vector2(306, 19 + i * 15));
                 tabs[i].gameObject.SetActive(i < Sections);
             }
-            Look.SetSprite(page, Piece(Ribbons[s]));
+            var gigi = Section == BookSection.Legenda && Mythic == SiGigiBatu.Id;
+            Look.SetSprite(page, Piece(gigi ? "legenda_gigi" : Ribbons[s]));
             var numbers = Section == BookSection.Legenda ? 160 : 162; // above the gold frame
             Reword(pageLeft, new Rect(25, numbers, 0, 0));
             Reword(pageRight, new Rect(275, numbers, 20, 8));
-            Look.SetText(pageLeft, (s * 2 + 1).ToString());
-            Look.SetText(pageRight, (s * 2 + 2).ToString());
+            Look.SetText(pageLeft, (Spread * 2 + 1).ToString());
+            Look.SetText(pageRight, (Spread * 2 + 2).ToString());
             var fish = Section is BookSection.Ikan or BookSection.Langka;
-            var legend = Section == BookSection.Legenda;
+            var king = Section == BookSection.Legenda && !gigi;
             var night = Section == BookSection.Malam;
             fishArt.gameObject.SetActive(fish);
             fishWords.gameObject.SetActive(fish);
             nightArt.gameObject.SetActive(night);
             nightWords.gameObject.SetActive(night);
-            legendArt.gameObject.SetActive(legend);
-            legendWords.gameObject.SetActive(legend);
+            legendArt.gameObject.SetActive(king);
+            legendWords.gameObject.SetActive(king);
+            gigiArt.gameObject.SetActive(gigi);
+            gigiWords.gameObject.SetActive(gigi);
             if (fish) RefreshFish();
-            else if (legend) RefreshLegend();
+            else if (king) RefreshLegend();
+            else if (gigi) RefreshGigi();
             else RefreshNights();
         }
 
@@ -541,6 +612,39 @@ namespace Shop
             Swim();
         }
 
+        void RefreshGigi()
+        {
+            Look.SetText(heading, "");
+            Look.SetText(rightHeading, "");
+            Look.SetText(gigiDay, Lang.F("Day {0}", Catches.Met(SiGigiBatu.Id).MetDay));
+            Look.SetText(gigiArlo, Lang.F("Arlo: {0}", Lang.T(SiGigiBatu.Leaving)));
+            Swim();
+        }
+
+        // Si Gigi Batu's page's moving parts, as the mock: his fin bobs, cut at the water line, the pencil rain slants down
+        // over his storm, the foam and the ripples drift, and the glints sweep as on Raja Muara's
+        void Gigi()
+        {
+            var t = Time.time;
+            var bob = (int)(t / .7f) % 2;
+            var dorsal = Art.Texture("fish/gigi_dorsal");
+            var top = FinTop + bob;
+            Look.SetSprite(fin, Art.Sprite(dorsal, new RectInt(0, 0, dorsal.width, GigiWater - top)));
+            Look.Move(fin.rectTransform, new Vector2(FinX, top));
+            Look.SetSprite(gigiNotes, Piece("legenda_gigi_notes_" + bob));
+            for (var i = 0; i < rain.Length; i++)
+                Look.Move(rain[i].rectTransform, new Vector2(23 + i * 37 % 124, 44 + Mathf.Floor((i * 23 + t * 38) % 55)));
+            for (var i = 0; i < foam.Length / 2; i++)
+            {
+                var o = (Mathf.FloorToInt(t * 3) + i) % 4;
+                Look.Move(foam[i].rectTransform, new Vector2(54 + i * 3 - o, GigiWater - 1));
+                Look.Move(foam[i + foam.Length / 2].rectTransform, new Vector2(116 + i * 2 + o, GigiWater - 1));
+            }
+            for (var i = 0; i < gigiRipples.Length; i++)
+                Look.Move(gigiRipples[i].rectTransform, new Vector2(24 + i * 21 + Mathf.FloorToInt(t / .6f + i) % 3, GigiWater + 4 + i % 2 * 3));
+            Sweep(gigiGlints, t);
+        }
+
         // the Legenda page's moving parts, as the mock: he swims at 4 fps and bobs, the stars twinkle, the ripples drift,
         // and a glint sweeps over the title and then the seal every 3.2 s
         void Legend()
@@ -560,6 +664,12 @@ namespace Shop
             }
             for (var i = 0; i < ripples.Length; i++)
                 Look.Move(ripples[i].rectTransform, new Vector2(24 + i * 21 + Mathf.FloorToInt(t / .6f + i) % 3, 105 + i % 2 * 3));
+            Sweep(glints, t);
+        }
+
+        // a glint sweeps over the title and then the seal every 3.2 s
+        static void Sweep(Image[] glints, float t)
+        {
             for (var i = 0; i < glints.Length; i++)
             {
                 var k = (t + i * 1.6f) % 3.2f / .7f;
@@ -575,7 +685,8 @@ namespace Shop
             if (Section == BookSection.Malam) return;
             if (Section == BookSection.Legenda)
             {
-                Legend();
+                if (Mythic == SiGigiBatu.Id) Gigi();
+                else Legend();
                 return;
             }
             var sp = List[Selected];

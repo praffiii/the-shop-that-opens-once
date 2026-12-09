@@ -69,7 +69,7 @@ namespace Shop
             foreach (var h in def.Hotspots)
                 if (Here(h.Chapters))
                 {
-                    place.hotspots.Add(new Hotspot { Id = h.Id, Label = h.Label, At = h.At, Area = h.Area, Spot = h.Spot, ExitTo = h.ExitTo, Step = h.Step, Text = h.Text });
+                    place.hotspots.Add(new Hotspot { Id = h.Id, Label = h.Label, At = h.At, Area = h.Area, Spot = h.Spot, ExitTo = h.ExitTo, Step = h.Step, Text = h.Text, Item = h.Item });
                     if (h.Blocks is { } blocks) place.Walk.Block(new Rect(h.At + blocks.position, blocks.size));
                 }
             return place;
@@ -255,6 +255,8 @@ namespace Shop
             // the post-game's bench on Arlo's jetty, and Father's brass hook at home once Raja Muara has given it back
             World.ShowItemIfAny("jetty_bench", Game.Chapter == Game.PostGame);
             World.ShowItemIfAny("hook_nail", Game.Chapter == Game.PostGame && Catches.Met(RajaMuara.Id) != null);
+            // and the tooth Si Gigi Batu left in the jetty's end post
+            World.ShowItemIfAny("gigi_tooth", Game.Chapter == Game.PostGame && Catches.Met(SiGigiBatu.Id) != null);
         }
 
         /// <summary>Puts the courier at a spawn point, or else at an exported anchor of that name.</summary>
@@ -297,7 +299,7 @@ namespace Shop
         public IEnumerable<Hotspot> Hotspots()
         {
             foreach (var h in hotspots)
-                if (h.Label != "" && (h.Owner == null || h.Owner.gameObject.activeSelf))
+                if (h.Label != "" && (h.Owner == null || h.Owner.gameObject.activeSelf) && (h.Item == null || World.Shows(h.Item)))
                     yield return h;
         }
 
