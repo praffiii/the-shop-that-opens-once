@@ -27,13 +27,14 @@ namespace Shop
         (Vector2 To, float Sag, bool Hook, bool Free)? gigiLine;
         readonly byte[] shadowField = new byte[W * H];
         readonly bool[] polyMask = new bool[W * H];
-        readonly Dictionary<string, (JObject Art, Color32[] Px, int TexW, int TexH)> gigiArt = new();
+        readonly Dictionary<string, (JObject Art, Color32[] Px, int TexW, int TexH, int W, int H)> gigiArt = new();
 
-        (JObject Art, Color32[] Px, int TexW, int TexH) GigiArt(string name)
+        // a strip's data, its pixels (bottom row first) and sizes, and one frame's size, read once
+        (JObject Art, Color32[] Px, int TexW, int TexH, int W, int H) GigiArt(string name)
         {
             if (gigiArt.TryGetValue(name, out var a)) return a;
-            var tex = Art.Texture("fish/" + name);
-            return gigiArt[name] = (Art.Json("fish/" + name), tex.GetPixels32(), tex.width, tex.height);
+            var (tex, art) = (Art.Texture("fish/" + name), Art.Json("fish/" + name));
+            return gigiArt[name] = (art, tex.GetPixels32(), tex.width, tex.height, (int)art["w"], (int)art["h"]);
         }
 
         static float Clamp01(float v) => Mathf.Clamp01(v);
@@ -331,8 +332,7 @@ namespace Shop
         void GLayer(string name, int frame, int x, int y, float cover = 1, Func<int, int, bool> keep = null)
         {
             if (cover <= 0) return;
-            var (art, px, tw, th) = GigiArt(name);
-            int w = (int)art["w"], h = (int)art["h"];
+            var (_, px, tw, th, w, h) = GigiArt(name);
             for (var ly = 0; ly < h; ly++)
             {
                 var Y = y + ly;
@@ -349,12 +349,8 @@ namespace Shop
             }
         }
 
-        bool Painted(string name, int frame, int lx, int ly)
-        {
-            var (art, px, tw, th) = GigiArt(name);
-            int w = (int)art["w"], h = (int)art["h"];
-            return (uint)lx < w && (uint)ly < h && px[(th - 1 - ly) * tw + frame * w + lx].a >= 128;
-        }
+        static bool Painted((JObject Art, Color32[] Px, int TexW, int TexH, int W, int H) a, int frame, int lx, int ly) =>
+            (uint)lx < a.W && (uint)ly < a.H && a.Px[(a.TexH - 1 - ly) * a.TexW + frame * a.W + lx].a >= 128;
 
         /// <summary>Everything of him under the jetty, the ants and the lamp: the shadow, the fin, the breach, the head, the
         /// tail, the foam and the spray. Sets where the line ends on him.</summary>
@@ -416,9 +412,9 @@ namespace Shop
         {
             var sy = Pix.Round(sink);
             float Wl(int x) => 132.5f - 1.6f * Mathf.Sin((x - 248) * .11f + t * 2.2f) - (x - 248) * .045f;
-            var (art, _, _, _) = GigiArt("gigi_dorsal");
-            int ax = (int)art["x"], ay = (int)art["y"];
-            bool Vis(int x, int y) => y > 0 && y <= Wl(x) + 1.5f && Painted("gigi_dorsal", 0, x - ax, y - sy - ay);
+            var dorsal = GigiArt("gigi_dorsal");
+            int ax = (int)dorsal.Art["x"], ay = (int)dorsal.Art["y"];
+            bool Vis(int x, int y) => y > 0 && y <= Wl(x) + 1.5f && Painted(dorsal, 0, x - ax, y - sy - ay);
             if (sy < 58)
             {
                 GLayer("gigi_dorsal", 0, ax + dx, ay + sy, 1, (X, Y) => Y <= Wl(X - dx) + 1.5f);
@@ -469,28 +465,26 @@ namespace Shop
         // where the bar's fish is: the shadow lunging in open water near the float, the line slicing the churned sea
         void Fighting(Shot s, GigiPhase phase, float t, Vector2 L)
         {
-            var f = phase == GigiPhase.Bite ? t : 1 + t; // seconds since the bite (the fight starts about a second after)
-            var env = phase == GigiPhase.Bite ? Smooth(t, .45f, 1.35f) : 1;
+            var f = s.GigiBite; // seconds since the bite: the fight and the coil go on from wherever it was answered
+            var env = Smooth(f, .45f, 1.35f);
             var coil = phase == GigiPhase.Coil ? Smooth(t, 0, GigiBeats.Coil) : 0;
             var coilY = phase == GigiPhase.Coil ? Smooth(t, 0, .65f) * 3.2f - Smooth(t, .65f, .8f) * 4.5f : 0;
-            var jolt = phase == GigiPhase.Bite ? Mathf.Sin(Span(t, 0, .35f) * Mathf.PI) * -2.2f : 0;
+            var jolt = Mathf.Sin(Span(f, 0, .35f) * Mathf.PI) * -2.2f;
             var headX = 212 + L.x + jolt + coil * 10;
             var headY = 148 + L.y + coilY;
             var wave = Lerp(1.7f, 4.4f, Smooth(f, .1f, 1)) * (1 - .38f * coil);
             SeaShadow(ShadowField(headX, headY, Lerp(104, 90, coil), Lerp(1, .96f, coil), s.GigiSwim, wave, 0, Lerp(-1.8f, -3.2f, coil), f), f, .88f, s.Calm);
             var lineX = s.Land.x + L.x * .55f;
             Churn(f, lineX, L.x, env, s.GigiSwim);
-            if (phase == GigiPhase.Bite)
-            {
-                GRing(s.Land.x, s.Land.y, t, 15);
-                GRing(s.Land.x, s.Land.y, t - .25f, 10, .7f);
-                GBurst(t, 0, 20, 3, s.Land.x - 4, s.Land.x + 4, s.Land.y - 1, -35, 35, -135, -65, FoamHiMid);
-            }
-            else foreach (var (bt, sd) in new[] { (1.35f, 11), (2.25f, 22), (3.15f, 33), (3.95f, 44) })
-                GBurst(f % 4.4f, bt, 14, sd, lineX - 8, lineX + 10, 145, -38, 38, -105, -45, FoamHiMid);
-            if (phase != GigiPhase.Bite || t >= .24f)
+            GRing(s.Land.x, s.Land.y, f, 15); // the bite's rings and spray, falling on into the fight
+            GRing(s.Land.x, s.Land.y, f - .25f, 10, .7f);
+            GBurst(f, 0, 20, 3, s.Land.x - 4, s.Land.x + 4, s.Land.y - 1, -35, 35, -135, -65, FoamHiMid);
+            foreach (var (bt, sd) in FightBursts) GBurst(f % 4.4f, bt, 14, sd, lineX - 8, lineX + 10, 145, -38, 38, -105, -45, FoamHiMid);
+            if (f >= .24f)
                 gigiLine = (new Vector2(lineX, s.Land.y - 1 + (phase == GigiPhase.Coil ? Smooth(t, .1f, .8f) * 2 : 0)), 0, false, false);
         }
+
+        static readonly (float, int)[] FightBursts = { (1.35f, 11), (2.25f, 22), (3.15f, 33), (3.95f, 44) };
 
         void Churn(float t, float lineX, float fx, float env, float ph)
         {
@@ -644,7 +638,7 @@ namespace Shop
             // 6. the head, behind the collar's live waterline, water running off it
             if (r >= burst && r < GigiBeats.SinkTo)
             {
-                var (art, _, _, _) = GigiArt("gigi_head");
+                var (art, _, _, _, _, _) = GigiArt("gigi_head");
                 int hx = (int)art["x"] + o.x, hy = (int)art["y"] + o.y;
                 bool Clip(int X, int Y) => Y < CollarClipY(X, r, boil);
                 GLayer("gigi_head", headFrame, hx, hy, 1, Clip);
@@ -727,8 +721,8 @@ namespace Shop
         // water running down the risen head in streaks, each on its own cycle, only over his skin
         void Runnels(float r, int frame, int hx, int hy, Func<int, int, bool> clip)
         {
-            var (art, _, _, _) = GigiArt("gigi_head");
-            int w = (int)art["w"], h = (int)art["h"], ax = (int)art["x"];
+            var head = GigiArt("gigi_head");
+            var (h, ax) = (head.H, (int)head.Art["x"]);
             for (var i = 0; i < 30; i++)
             {
                 var cycle = 1.55f + GHash(i + 3) * .7f;
@@ -737,14 +731,14 @@ namespace Shop
                 var age = phase % cycle;
                 var lx = Pix.Round(182 + GHash(i * 3 + 1) * 116) - ax;
                 var top = 0;
-                while (top < h && !Painted("gigi_head", frame, lx, top)) top++;
+                while (top < h && !Painted(head, frame, lx, top)) top++;
                 if (top >= h) continue;
                 var y = top + 5 + age * (22 + GHash(i + 9) * 18);
                 var fade = (1 - age / cycle) * Clamp01(age / .15f);
                 for (var k = 0; k < 5; k++)
                 {
                     var ly = Pix.Round(y - k);
-                    if (!Painted("gigi_head", frame, lx, ly)) continue;
+                    if (!Painted(head, frame, lx, ly)) continue;
                     int X = hx + lx, Y = hy + ly;
                     if (clip(X, Y)) GPut(X, Y, k < 2 ? GSkinHi : GSkinLight, fade);
                 }
@@ -912,7 +906,7 @@ namespace Shop
             float Wl(int x) => 131.5f + 2.2f * Mathf.Sin((x - 258) * .14f + r * 1.8f);
             if (sink < 126)
             {
-                var (art, _, _, _) = GigiArt("gigi_lobe");
+                var (art, _, _, _, _, _) = GigiArt("gigi_lobe");
                 var angles = (JArray)art["angles"];
                 var frame = 0;
                 for (var i = 1; i < angles.Count; i++) if (Mathf.Abs((float)angles[i] - angle) < Mathf.Abs((float)angles[frame] - angle)) frame = i;
@@ -972,7 +966,7 @@ namespace Shop
             if (ln.Hook) Mark("hook_small", to.x - 1, to.y - 1);
             if (ln.Free)
             {
-                var (art, _, _, _) = GigiArt("gigi_hook");
+                var (art, _, _, _, _, _) = GigiArt("gigi_hook");
                 GLayer("gigi_hook", 0, to.x + (int)art["x"] - (int)art["at"][0], to.y + (int)art["y"] - (int)art["at"][1]);
             }
         }
@@ -1017,7 +1011,7 @@ namespace Shop
                 for (var i = 0; i < screen.P.Length; i++) screen.P[i] = Pix.Mix(screen.P[i], GInk, Clamp01(dark));
             if (show <= .01f) return;
             var dy = Pix.Round(Mathf.Sin((r - GigiBeats.EyeIn) * 1.45f) * 1.6f);
-            var (art, _, _, _) = GigiArt("gigi_gaze");
+            var (art, _, _, _, _, _) = GigiArt("gigi_gaze");
             GLayer("gigi_gaze", GazeFrame(r), 0, (int)art["y"] + dy, Clamp01(show));
             var streams = new[] { (78, 12, 16, 11), (134, 8, 13, 9), (220, 14, 15, 10), (276, 36, 18, 12), (56, 78, 15, 10), (258, 116, 15, 11), (108, 140, 12, 9) };
             for (var i = 0; i < streams.Length; i++)
