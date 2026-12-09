@@ -108,6 +108,8 @@
     up:     ['.wpp', 'wwph', 'wwww', '.ww.'],
     wide:   ['wwww', 'wwph', 'wwpw', '.ww.'],
     angry:  ['kk..', '.kkk', 'wwph', '.ww.'],
+    wideUp: ['wwph', 'wwpp', 'wwww', '.ww.'],   // wide, staring up at what towers over him
+    squeeze: ['kk..', '..kk', 'kk..', '....'],   // squeezed shut, a '>' wince against spray
   };
   const MK = { k: 'ink', r: 'roofR4' };
   const MOUTH = {
@@ -116,6 +118,9 @@
     open:   ['.kr', '.kk'],
     sad:    ['.kk', 'k..'],
   };
+
+  // An adult's torso thrown back about 45 degrees (Satria knocked flat by Si Gigi Batu), in the torso's own key
+  const TORSO_RECLINE = ['.bccc4...', 'bcccc43..', 'bccc43dd.', '.ccc43ddd', '..cc43dde', '...cddeee', '....eeee.'];
 
   /* ---------------- cast ---------------- */
   const CAP = { 1: 'cap0', 2: 'cap1', 3: 'cap2', 4: 'cap3', 5: 'cap4', w: 'cream0', v: 'cream1' };
@@ -614,9 +619,11 @@
 
   /* ---------------- poses ---------------- */
   const POSES = { cast: 4, reel: 4, idle: 4, walk: 6, talk: 2, give: 2, receive: 2, carry: 2, carryWalk: 6, inspect: 2, wave: 2, sit: 2, moved: 2, run: 6, brew: 4, hammer: 4, look: 4, lift: 2, polish: 4, sweep: 4, weave: 4, water: 4, tend: 4, peer: 2, photo: 2, fish: 4, rake: 4, lie: 2, wake: 2, write: 4, drink: 2, crouch: 2, strike: 2, wash: 2, knead: 4, tinker: 4, crank: 4, unchain: 2, stretch: 2,
-    climb: 4, balance: 2, slip: 2, pick: 2, sitCross: 2, doze: 2, pump: 4, jump: 2, tumble: 2, tired: 2, read: 2, hug: 2, tear: 2, bow: 2, cheer: 2, laugh: 2, stamp: 2, shocked: 2, panic: 2, whistle: 2, agitate: 4, haul: 2 };
+    climb: 4, balance: 2, slip: 2, pick: 2, sitCross: 2, doze: 2, pump: 4, jump: 2, tumble: 2, tired: 2, read: 2, hug: 2, tear: 2, bow: 2, cheer: 2, laugh: 2, stamp: 2, shocked: 2, panic: 2, whistle: 2, agitate: 4, haul: 2,
+    startled: 2, knocked: 2, rise: 2, shield: 2 };
   const FPS = { cast: 8, reel: 6, idle: 4, walk: 10, run: 12, carryWalk: 9, talk: 6, give: 3, receive: 3, carry: 4, inspect: 3, wave: 5, sit: 2, moved: 2, brew: 3, hammer: 6, look: 2, lift: 2, polish: 4, sweep: 4, weave: 3, water: 4, tend: 3, peer: 1, photo: 1, fish: 2, rake: 3, lie: 1, wake: 1, write: 4, drink: 1, crouch: 3, strike: 2, wash: 1, knead: 4, tinker: 3, crank: 6, unchain: 3, stretch: 1,
-    climb: 4, balance: 2, slip: 4, pick: 3, sitCross: 1, doze: 1, pump: 4, jump: 3, tumble: 3, tired: 3, read: 1, hug: 2, tear: 2, bow: 2, cheer: 4, laugh: 5, stamp: 4, shocked: 5, panic: 5, whistle: 2, agitate: 5, haul: 4 };
+    climb: 4, balance: 2, slip: 4, pick: 3, sitCross: 1, doze: 1, pump: 4, jump: 3, tumble: 3, tired: 3, read: 1, hug: 2, tear: 2, bow: 2, cheer: 4, laugh: 5, stamp: 4, shocked: 5, panic: 5, whistle: 2, agitate: 5, haul: 4,
+    startled: 5, knocked: 2, rise: 3, shield: 4 };
   // Those in TURN also face the camera (pose_front) and turn away from it (pose_back) as they stand, walk, run and carry.
   const TURNS = ['idle', 'walk', 'run', 'carry', 'carryWalk'], VIEWS = ['front', 'back'];
   for (const p of TURNS) for (const v of VIEWS) { POSES[`${p}_${v}`] = POSES[p]; FPS[`${p}_${v}`] = FPS[p]; }
@@ -670,6 +677,9 @@
     if (!['valdo', 'marlow', 'marcus', 'daniel', 'mother'].includes(id) && !id.startsWith('young_')) s.push('cheer');
     if (id === 'courier') s.push('cast', 'reel');   // casting and reeling at the end of Arlo's jetty
     if (id === 'arlo') s.push('fish', 'tend', 'sit', 'shocked', 'haul');   // hauling on Satria's rod with him (Raja Muara)
+    // Si Gigi Batu: Arlo startled and ducking his spray; Satria knocked flat, getting up, and shielding his face
+    if (id === 'arlo') s.push('startled', 'shield');
+    if (id === 'courier') s.push('knocked', 'rise', 'shield');
     if (id === 'neighbour_a' || id === 'neighbour_b') s.push('sit');
     if (id === 'neighbour_a') s.push('look');
     if (id === 'shopper') s.push('look', 'sit');
@@ -965,6 +975,152 @@
         legs = f ? leg3(3, 0, -2, 0) : leg3(3, 5, -2, 0); r.dy = f;
         armN = [[1, 3], [2, 7]]; armF = [[1, 3], [3, 7]]; r.dust = f === 1;
         break;
+      case 'startled':   // Arlo (approved in v5, unchanged): antennae shot up, both hands up to head height, recoiling
+        r.dx = f ? -1 : -2;
+        r.dy = f ? 0 : -1;
+        r.hx = f ? -1 : -2;
+        r.hy = f ? 0 : -1;
+        r.eye = 'wide';
+        r.mouth = 'open';
+        r.antUp = f ? 2 : 1;
+        r.sway = f ? 0 : -1;
+        legs = f ? leg3(4, 0, -2, 0) : leg3(4, 1, -2, 0);
+        armN = f ? [[-4, -2], [-6, -8]] : [[-5, -3], [-6, -9]];
+        armF = f ? [[9, -1], [14, -7]] : [[9, -2], [14, -9]];
+        break;
+
+      case 'knocked':   // Satria (v6): knocked flat on his backside — reclined torso, head leaned far back, back arm braced on planks, legs flung forward, rod held out cleanly to the right
+        r.recline = true;
+        r.eye = 'wideUp';
+        r.mouth = 'open';
+        r.hatOff = [-1, 0];      // cap tipped slightly back from the fall
+        if (f === 0) {
+          // f0: impact slam — thrown flat back, bracing elbow bent absorbing impact, feet kicked UP off the planks
+          r.dx = -2; r.dy = 4;
+          r.hx = -8; r.hy = 3;   // head at (10, 21) — thrown far back behind hips
+          r.sway = -3;
+          r.abdOff = [10, 2];    // backside planted forward-low on planks at (16, 31) so body slopes far back!
+          r.bagOff = [0, 1];     // green pack tilted behind reclined back at (7, 25)
+          r.hipOff = [5, 0];     // hips at (20, 35) / (23, 35)
+          r.shFOff = [-2, -1];   // back shoulder (13, 29) -> braces down-left on deck at (6, 36)
+          r.shNOff = [2, -1];    // front shoulder (19, 29) -> holds rod cleanly out-right at (28, 25)
+          armF = [[-4, 4], [-7, 7]];
+          armN = [[5, -1], [9, -4]];
+          legs = [
+            { far: true, hip: [L.hipF[0], L.hipF[1] - 1], foot: [34, 31], knee: [29, 31], absKnee: true },
+            { hip: L.hipB, foot: [31, 34], knee: [26, 33], absKnee: true },
+            { hip: L.hipF, foot: [36, 32], knee: [29, 32], absKnee: true },
+          ];
+        } else {
+          // f1: knocked flat back, propped on straightened back arm, legs sprawled far forward (clearly knocked back, NOT sitting)
+          r.dx = -1; r.dy = 3;
+          r.hx = -8; r.hy = 2;   // head at (11, 19) — still 9px behind standing!
+          r.sway = -2;
+          r.abdOff = [9, 3];     // backside flat on planks at (16, 31) — unmistakable diagonal recline from head (11,19) to hips (23,35)
+          r.bagOff = [-1, 1];    // green pack behind reclined back at (7, 24)
+          r.hipOff = [4, 1];     // hips at (20, 35) / (23, 35)
+          r.shFOff = [-2, -1];   // back shoulder (14, 28) -> braced straight down-left on planks at (7, 36)
+          r.shNOff = [2, -1];    // front shoulder (20, 28) -> holds rod cleanly out-right at (29, 24)
+          armF = [[-4, 4], [-7, 8]];
+          armN = [[5, -1], [9, -4]];
+          legs = [
+            { far: true, hip: [L.hipF[0], L.hipF[1] - 1], foot: [35, 35], knee: [29, 32], absKnee: true },
+            { hip: L.hipB, foot: [32, 37], knee: [26, 33], absKnee: true },
+            { hip: L.hipF, foot: [36, 36], knee: [30, 33], absKnee: true },
+          ];
+        }
+        break;
+
+      case 'rise':   // Satria (v6): clear transition from knocked to standing — f0 pushing off back hand & front knee, f1 back hand lifted off planks as he rises, rod always cleanly out right
+        if (f === 0) {
+          // f0: pushing off the planks from his back hand while pulling front foot underneath into a bent knee
+          r.dx = 0; r.dy = 4;
+          r.hx = -4; r.hy = -1;  // head at (16, 17) — halfway forward from knocked (11,19) to idle (20,14)
+          r.eye = 'open'; r.mouth = 'open';
+          r.sway = -1;
+          r.abdOff = [4, 0];     // abdomen lifting off planks at (12, 29), leaving open air behind for back push-off arm
+          r.bagOff = [-1, 0];    // pack at (8, 24)
+          r.shFOff = [-2, 0];    // back shoulder (15, 30) -> pushing off planks behind at (8, 36)
+          r.shNOff = [1, -1];    // front edge of torso (20, 29) -> rod held cleanly out right at (29, 27)
+          armF = [[-5, 3], [-7, 6]];
+          armN = [[4, 0], [9, -2]];
+          legs = [
+            { far: true, hip: L.hipF, foot: [21, G - 1], knee: [21, 34], absKnee: true },
+            { hip: L.hipB, foot: [14, G], knee: [16, 36], absKnee: true },
+            { hip: L.hipF, foot: [26, G], knee: [25, 33], absKnee: true },
+          ];
+        } else {
+          // f1: back hand lifted 3px off planks trailing for balance, knees straightening toward standing, rod held out cleanly to the right
+          r.dx = 0; r.dy = 2;
+          r.hx = -1; r.hy = -1;  // head at (19, 15) — almost upright (idle is 20,14)
+          r.eye = 'open'; r.mouth = 'closed';
+          r.abdOff = [2, -1];    // abdomen lifted to (10, 26) leaving clean air behind for lifted back hand
+          r.shFOff = [-2, 0];    // back shoulder (15, 28) -> trailing hand lifted off planks at (8, 33) (opposite side from rod arm!)
+          r.shNOff = [1, 0];     // front edge of torso (20, 28) -> holds rod cleanly out-right at (28, 26)
+          armF = [[-4, 3], [-7, 5]];
+          armN = [[4, -1], [8, -2]];
+          legs = [
+            { far: true, hip: L.hipF, foot: [22, G - 1] },
+            { hip: L.hipB, foot: [14, G] },
+            { hip: L.hipF, foot: [26, G], knee: [25, 34], absKnee: true },
+          ];
+        }
+        break;
+
+      case 'shield':
+        if (ch === CAST.courier) {
+          // Satria (v6): ducked & pulled back from tail spray, near forearm angled protectively up-inward across his face
+          // with a thick 2px dark outline + bright highlight separating bare forearm from orange head;
+          // far arm holds rod naturally bent low-forward strictly to the right so rod never crosses body or arms.
+          r.eye = 'squeeze';
+          r.mouth = 'sad';
+          r.droop = 2;
+          r.armNThick = true;
+          r.armNHi = true;
+          if (f === 0) {
+            r.dx = -3; r.dy = 2;
+            r.hx = -5; r.hy = 1;   // head tucked back at (12, 17), fill ends x=21, outline x=22
+            r.sway = -2;
+            r.shNOff = [1, -1];    // front edge of torso (17, 27) -> elbow out (24, 25) -> forearm angled inward-up to fist (22, 20)
+            r.shFOff = [4, 0];     // lower-front chest (18, 28) -> bent elbow (22, 31) -> rod hand (27, 29)
+            armN = [[7, -2], [5, -7]];
+            armF = [[4, 3], [9, 1]];
+            r.hold = [10, 2];      // sN (17,27) + [10,2] = (27,29) == exact far rod hand!
+            legs = [
+              { far: true, hip: L.hipF, foot: [20, G - 1] },
+              { hip: L.hipB, foot: [11, G] },
+              { hip: L.hipF, foot: [23, G] },
+            ];
+          } else {
+            r.dx = -2; r.dy = 1;
+            r.hx = -5; r.hy = 1;   // head at (13, 16), fill ends x=22, outline x=23
+            r.sway = -3;
+            r.shNOff = [1, -1];    // (18, 26) -> elbow out (25, 24) -> forearm angled inward-up to fist (23, 19)
+            r.shFOff = [4, 0];     // (19, 27) -> bent elbow (23, 30) -> rod hand (28, 28)
+            armN = [[7, -2], [5, -7]];
+            armF = [[4, 3], [9, 1]];
+            r.hold = [10, 2];      // sN (18,26) + [10,2] = (28,28) == exact far rod hand!
+            legs = [
+              { far: true, hip: L.hipF, foot: [21, G - 1] },
+              { hip: L.hipB, foot: [12, G] },
+              { hip: L.hipF, foot: [24, G] },
+            ];
+          }
+        } else {
+          // Arlo (approved in v5, unchanged): ducking low, eye squeezed shut, both arms arched over yellow hat
+          r.dx = f ? -2 : -1;
+          r.dy = f ? 2 : 3;
+          r.hx = -2;
+          r.hy = 2;
+          r.eye = 'squeeze';
+          r.mouth = 'sad';
+          r.sway = -2;
+          r.droop = 3;
+          legs = leg3(4, 0, -3, 0);
+          armN = f ? [[-4, -7], [2, -12]] : [[-4, -7], [2, -13]];
+          armF = f ? [[12, -5], [9, -12]] : [[13, -6], [9, -13]];
+        }
+        break;
       case 'shocked':   // recoiling, hands up and palms out, eyes wide
         r.dx = -2 + f; r.hx -= 1; r.eye = 'wide'; r.mouth = 'open';
         armN = [[4, 0], [10, -1]]; armF = [[3, 0], [9, -2]];
@@ -1015,11 +1171,13 @@
     // children have shorter reach
     if (k) { const sc = a => a.map(([px, py]) => [Math.round(px * 0.75), Math.round(py * 0.75)]); armN = sc(armN); armF = sc(armF); if (r.hold) r.hold = sc([r.hold])[0]; }
     // resolve to absolute sprite coords; body offset moves hips/shoulders (feet stay planted)
+    // optional part offsets (hips, shoulders) a pose can move off the body's own layout; absKnee: a knee in sprite coords
     const o = (p) => [p[0] + r.dx, p[1] + r.dy];
-    const sN = o(L.shN), sF = o(L.shF);
+    const off = (p, d) => d ? [p[0] + d[0], p[1] + d[1]] : p;
+    const sN = off(o(L.shN), r.shNOff), sF = off(o(L.shF), r.shFOff);
     const abs = (s, pts) => pts.map(p => [s[0] + p[0], s[1] + p[1]]);
-    r.legs = legs.map(l => ({ far: !!l.far, hip: o(l.hip), foot: l.foot, knee: l.knee ? o(l.knee) : null }));
-    r.arms = [{ far: true, pts: [sF, ...abs(sF, armF)] }, { far: false, pts: [sN, ...abs(sN, armN)] }];
+    r.legs = legs.map(l => ({ far: !!l.far, hip: off(o(l.hip), r.hipOff), foot: l.foot, knee: l.knee ? (l.absKnee ? l.knee : o(l.knee)) : null }));
+    r.arms = [{ far: true, pts: [sF, ...abs(sF, armF)] }, { far: false, thick: r.armNThick, hi: r.armNHi, pts: [sN, ...abs(sN, armN)] }];
     if (r.hold) r.hold = [sN[0] + r.hold[0], sN[1] + r.hold[1]];
     if (r.parcel) r.parcel = [sN[0] + r.parcel[0], sN[1] + r.parcel[1]];
     for (const k of ['crank', 'lever']) if (r[k]) r[k] = [sN[0] + r[k][0], sN[1] + r[k][1]];   // pivots, relative to the near shoulder
@@ -1065,25 +1223,43 @@
   }
   // Stubby arm: a 1 px core (sleeve colour, then a rust hand, or a gloved one) wrapped in its own 1 px outline.
   // The outline is computed from the core's pixel set directly (no canvas readback).
+  // a.thick: the forearm gets a 2 px outline on its face side (a bare arm raised across the face); a.hi: a lit forearm.
   function arm(x, a, ch) {
     const p = a.pts, [lit, shade, bare] = ch.sleeve, [g0, g1, g2] = ch.glove || ['ant0', 'ant1', 'ant2'];
-    const up = a.far ? shade : lit, fore = bare ? (a.far ? 'ant2' : 'ant1') : up;
+    const up = a.far ? shade : lit, fore = a.hi ? g0 : bare ? (a.far ? 'ant2' : 'ant1') : up;
     const el = p.length > 2 ? p[1] : [Math.round((p[0][0] + p[1][0]) / 2), Math.round((p[0][1] + p[1][1]) / 2)];
-    const h = p[p.length - 1], core = new Map(), set = (px, py, c) => core.set(px + ',' + py, [px, py, c]);
+    const h = p[p.length - 1], core = new Map(), foreSet = new Set();
+    const set = (px, py, c, isFore = false) => { const k = px + ',' + py; core.set(k, [px, py, c]); if (isFore) foreSet.add(k); };
     raster(p[0][0], p[0][1], el[0], el[1], (px, py) => set(px, py, up));
-    raster(el[0], el[1], h[0], h[1], (px, py) => set(px, py, fore));
+    raster(el[0], el[1], h[0], h[1], (px, py) => set(px, py, fore, true));
     const hand = a.far ? g2 : g1;
-    set(h[0], h[1] - 1, a.far ? g1 : g0); set(h[0] + 1, h[1] - 1, hand); set(h[0], h[1], hand); set(h[0] + 1, h[1], hand);
+    set(h[0], h[1] - 1, a.far ? g1 : g0, true); set(h[0] + 1, h[1] - 1, hand, true); set(h[0], h[1], hand, true); set(h[0] + 1, h[1], hand, true);
     const ol = a.far ? 'ant4' : 'ink';
-    for (const [px, py] of core.values()) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+    const RING = [[1, 0], [-1, 0], [0, 1], [0, -1]], THICK = [...RING, [-2, 0], [-1, -1], [-1, 1]];
+    for (const [k, [px, py]] of core.entries()) for (const [ox, oy] of a.thick && foreSet.has(k) ? THICK : RING)
       if (!core.has((px + ox) + ',' + (py + oy))) dot(x, px + ox, py + oy, ol);
     for (const [px, py, c] of core.values()) dot(x, px, py, c);
   }
 
   // Elbowed antenna along a pixel path; sway leans the upper half, droop lowers the tip.
   // The 2x2 club continues the stalk's forward lean (a bent tip kinks one pixel forward-down first).
-  function antenna(x, hx, hy, spec, sway, bent, droop) {
+  // up: the stalks shot straight up (1, the jolt) or held up and trembling (2), as when startled.
+  function antenna(x, hx, hy, spec, sway, bent, droop, idx = 0, up = 0) {
     const bx = hx + spec.base[0], by = hy + spec.base[1];
+    if (up) {
+      const tilt = idx === 0 ? -1 : 1;
+      const len = up === 1 ? 7 : 6;
+      const path = [];
+      for (let step = 1; step <= len; step++) {
+        const ax = step >= 4 ? tilt * (up === 1 && step >= 6 ? 1 : (step >= 5 ? 1 : 0)) : 0;
+        path.push([bx + ax + (step >= 5 ? sway : 0), by - step]);
+      }
+      for (const [px, py] of path) dot(x, px, py, 'ink');
+      const [lx, ly] = path[path.length - 1];
+      const cx = lx + (idx === 0 ? -1 : 0), cy = ly - 2;
+      rect(x, cx, cy, 2, 2, 'ant2'); dot(x, cx, cy, 'ant1'); dot(x, cx + 1, cy + 1, 'ant3');
+      return;
+    }
     const shift = (dx, dy) => [bx + dx + (dy <= -4 ? sway : 0), by + dy + (dy <= -4 ? droop : 0)];
     for (const [dx, dy] of spec.path) { const [px, py] = shift(dx, dy); dot(x, px, py, 'ink'); }
     const [lx, ly] = shift(...spec.path[spec.path.length - 1]);
@@ -1099,14 +1275,16 @@
     const tx0 = L.torso[0] + r.dx + (ch.torso.dx || 0), ty0 = L.torso[1] + r.dy + (ch.torso.dy || 0);
     const layer = (z) => { for (const p of P.extra) if (p.z === z && !(p.off && p.off.includes(pose))) {
       const base = (z === 'body' || z === 'neck') ? [tx0, ty0] : [hx, hy];
-      put(x, p.img, base[0] + p.at[0], base[1] + p.at[1], p.ol !== false);
+      const d = (z === 'body' && r.bagOff) || (z === 'hat' && r.hatOff) || [0, 0];   // the pack and the cap knocked askew
+      put(x, p.img, base[0] + p.at[0] + d[0], base[1] + p.at[1] + d[1], p.ol !== false);
     } };
 
     for (const l of r.legs) if (l.far) leg(x, l, L, ch.shoe);
     arm(x, r.arms[0], ch);
-    put(x, P.abd, L.abd[0] + r.dx, L.abd[1] + r.dy);
+    const ab = r.abdOff || [0, 0];
+    put(x, P.abd, L.abd[0] + r.dx + ab[0], L.abd[1] + r.dy + ab[1]);
     for (const l of r.legs) if (!l.far) leg(x, l, L, ch.shoe);
-    put(x, P.torso, tx0, ty0);
+    put(x, r.recline ? memo('recline|' + id, () => outlined(TORSO_RECLINE, ch.torso.key)) : P.torso, tx0, ty0);
     layer('body');
     layer('neck');
     if (r.behind) arm(x, r.arms[1], ch);
@@ -1116,7 +1294,7 @@
     if (ch.lash && (r.eye === 'open' || r.eye === 'squint')) { dot(x, hx + L.eye[0], hy + L.eye[1], 'ink'); dot(x, hx + L.eye[0] - 1, hy + L.eye[1] - 1, 'ink'); }
     if (ch.glow && r.eye !== 'closed' && r.eye !== 'blink') { const [ex, ey] = [hx + L.eye[0], hy + L.eye[1]]; dot(x, ex - 1, ey + 1, 'light2'); dot(x, ex - 1, ey + 2, 'light3'); dot(x, ex + 1, ey + 4, 'light2'); }   // the light spilling from his eyes
     layer('face');
-    const ants = () => L.ant.forEach((a, i) => antenna(x, hx, hy, a, r.sway, ch.bent === i, r.droop));
+    const ants = () => L.ant.forEach((a, i) => antenna(x, hx, hy, a, r.sway, ch.bent === i, r.droop, i, r.antUp || 0));
     if (!ch.antTop) ants();
     layer('hat');
     if (ch.antTop) ants();

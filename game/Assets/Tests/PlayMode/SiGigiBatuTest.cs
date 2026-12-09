@@ -189,6 +189,25 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void TheCastHasItsNewPoses()
+        {
+            var chars = Art.Json("chars/chars")["chars"];
+            foreach (var (id, pose, frames, fps) in new[]
+                     {
+                         ("courier", "knocked", 2, 2), ("courier", "rise", 2, 3), ("courier", "shield", 2, 4),
+                         ("arlo", "startled", 2, 5), ("arlo", "shield", 2, 4),
+                     })
+            {
+                var info = chars[id]["poses"][pose];
+                Assert.IsNotNull(info, $"{id} {pose}");
+                Assert.AreEqual(frames, (int)info["frames"], $"{id} {pose} frames");
+                Assert.AreEqual(fps, (int)info["fps"], $"{id} {pose} fps");
+                Assert.IsNotNull(info["hand"], $"{id} {pose} hand");
+            }
+            Assert.IsNotNull(chars["arlo"]["poses"]["shocked"], "Raja Muara's and the ★ fish's bites keep shocked");
+        }
+
+        [Test]
         public void HisLayersAndSoundsAreExported()
         {
             foreach (var layer in new[] { "fin", "shadow", "rise", "eye", "tail" })
