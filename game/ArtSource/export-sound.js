@@ -14,7 +14,7 @@
     'lantern_out', 'waves', 'chain', 'tea', 'projector', 'shutter', 'thunder', 'drip', 'vault', 'ledger', 'seal', 'unfold', 'run', 'start_whistle', 'radio_static', 'radio_hum', 'musicbox', 'tear', 'flutter', 'train', 'cheer', 'stamp',
     'climb', 'gust', 'sreek', 'snag', 'pluck', 'slosh', 'ice', 'bubble', 'alarm', 'radio_crackle', 'radio_howl', 'radio_tone', 'keroncong', 'ink_spill', 'wax_press',
     'crank', 'mbox_1', 'mbox_2', 'mbox_3', 'mbox_4', 'klangg', 'stall', 'drawer', 'rip', 'crumple',
-    'cast', 'zip', 'plop', 'bite', 'reel', 'reel_fast', 'snap', 'land', 'book_open', 'book_close', 'page_turn', 'rumble', 'dive', 'gigi_thrum', 'gigi_surge', 'gigi_jaws'];
+    'cast', 'zip', 'plop', 'bite', 'reel', 'reel_fast', 'snap', 'land', 'book_open', 'book_close', 'page_turn', 'rumble', 'dive', 'gigi_thrum', 'gigi_surge', 'gigi_jaws', 'gigi_slap'];
 
   // Math.random with a fixed seed (mulberry32), so Sound's noise, and so every export, comes out the same.
   const seeded = a => () => {

@@ -26,11 +26,9 @@ namespace Shop
         // reel's end), and his dive when he gets away. KingDeep: his sprite's top row while he fights far under.
         const float KingBreath = 3, KingBite = 3, KingMet = 9, KingDive = 2.5f;
         const int KingDeep = 168, KingRisen = 114, HaulX = 158;
-        // Si Gigi Batu: his fin's pass before the held breath, the breath, his bite's window, his rise to the eye and the
-        // leaving (from the reel's end), his dive when he gets away; the calm coming in over the storm, and going back.
-        const float GigiFin = 6, GigiBreath = 3, GigiBite = 3, GigiMet = 10, GigiDive = 2.5f, CalmIn = .5f, CalmBack = 2;
-        // the met sequence's cuts: the eye fading in over him risen, and out again as the jaws shut; the tail's sweep
-        const float EyeFrom = 3.4f, EyeTo = 6, EyeFade = .3f, TailFrom = 7.2f, TailFade = 1.2f;
+        // Si Gigi Batu: his fin's pass before the held breath, the breath, his bite's window, the coil and the met sequence
+        // to its card (from the reel's end), his dive when he gets away; the calm coming in over the storm, and going back.
+        const float GigiFin = 6, GigiBreath = 3, GigiBite = 3, GigiMet = GigiBeats.Coil + GigiBeats.Card, GigiDive = 2.5f, CalmIn = .5f, CalmBack = 2;
 
         // Seconds. Under Main.Auto the waits that do not wait on the player go 100 times faster.
         const float IdleSeconds = 30, ThrowSeconds = .3f, FlySeconds = .6f, SitSeconds = .45f, LongWait = 10, LiftSeconds = 1.5f;
@@ -93,6 +91,9 @@ namespace Shop
         public float Calm => calm;
         /// <summary>Arlo's last line in the bubble (English), for tests.</summary>
         public string Line { get; private set; }
+        /// <summary>What the scene shows this frame, and seconds into the beat (for tests).</summary>
+        public Shot Shot => shot;
+        public float Tau => tau;
         /// <summary>Seconds into Raja Muara's pass under the jetty, or null while he is not passing.</summary>
         public float? Friend { get; private set; }
 
@@ -126,6 +127,10 @@ namespace Shop
         Vector2 leapBy;
         // Satria's and Arlo's bodies on springs; whether the fish on the line is a ★ one, and whether the last got away
         Spring lean, squash, step, arloLean;
+        // Si Gigi Batu's beats also move Arlo to and from the rod, squash him, and bend and swing the rod; the fight's
+        // lunge, as the bar's fish runs, and its pull (1 out of the zone); and the beat posed last frame, for the kicks
+        Spring arloX, arloSquash, rodTension, rodAngle, lungeX, lungeY, pull;
+        (GigiPhase Phase, float T)? gigiWas;
         bool rare, lost;
         // the wave's way across the screen (null when none), and whether it is going back to the jetty
         float? waving;
@@ -148,6 +153,7 @@ namespace Shop
         float? finFrom;
         float calm, swim;
         int calming;
+        bool hooked; // he was on the line when he got away (the line jerks), not a missed bite (it just goes slack)
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
 
@@ -467,7 +473,6 @@ namespace Shop
             Enter(Beat.Bite);
             ShowPanel("kaget", 1.4f);
             Sound.Play("rumble");
-            scene.Splash(shot.Land, 14, 1.6f, .2f);
             var answered = false;
             for (var left = KingBite; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep))
             {
@@ -537,25 +542,22 @@ namespace Shop
                 await Step();
                 answered = Pressed;
             }
-            if (!answered || !await Fight(ReelKind.Deep)) return await GigiAway();
+            if (!answered) return await GigiAway(false);
+            if (!await Fight(ReelKind.Deep)) return await GigiAway(true);
 
+            // he coils under the float, then rises; the beats' sounds and Arlo's lines at the mock's times
             Enter(Beat.Rising);
-            Sound.Play("gigi_surge");
-            scene.Splash(shot.Land, 16, 1.8f);
             while (tau < GigiMet)
             {
                 var before = tau;
                 await Step();
-                bool At(float s) => before < s && tau >= s;
+                bool At(float r) => before < GigiBeats.Coil + r && tau >= GigiBeats.Coil + r;
+                if (At(GigiBeats.Burst)) Sound.Play("gigi_surge");
                 if (At(.6f) && arlo) Speak(SiGigiBatu.Jaws);
-                if (At(EyeTo)) Sound.Play("gigi_jaws");
-                if (At(6.4f) && arlo) Speak(SiGigiBatu.Leaving);
-                if (At(TailFrom)) // he turns under in a burst of foam, and the tail sweeps up out of it
-                {
-                    Sound.Play("dive");
-                    scene.Splash(new Vector2Int(270, 150), 24, 2.2f);
-                    scene.Ring(shot.Land, 20);
-                }
+                if (At(GigiBeats.Snap)) Sound.Play("gigi_jaws");
+                if (At(GigiBeats.SinkFrom)) Sound.Play("dive");
+                if (At(6.45f) && arlo) Speak(SiGigiBatu.Leaving);
+                if (At(GigiBeats.TailEnd)) Sound.Play("gigi_slap");
             }
             Catches.Meet(SiGigiBatu.Id, Game.Day); // met, even if the game quits on the card
             var (title, words, footer) = SiGigiBatu.MetCard;
@@ -565,13 +567,13 @@ namespace Shop
             return true;
         }
 
-        // He dives with the hook let go, the line slack and the fish he took with him; Arlo says nothing.
-        async Awaitable<bool> GigiAway()
+        // He dives with the fish he took: off the line with a jerk that throws Satria back (hooked), or with a slack line
+        // after a missed bite; Father's hook stays on it either way, and Arlo says nothing.
+        async Awaitable<bool> GigiAway(bool wasHooked)
         {
+            hooked = wasHooked;
             Enter(Beat.Diving);
             Sound.Play("dive");
-            scene.Ring(shot.Land, 20);
-            scene.Splash(shot.Land, 12, 1.4f);
             ShowPanel("kecewa", 1.8f);
             Catches.Escape(Game.Day);
             await Until(GigiDive);
@@ -812,6 +814,7 @@ namespace Shop
             film.Step(Time.deltaTime, dozing, Cue());
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed, film.Amount, film.Amount > 0 ? SoftRadius(film.Now.Zoom) * film.Amount : 0);
             var shake = State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
+            if (shot.Gigi is { } phase && film.Amount == 0) shake += Pix.Round(GigiBeats.Shake(phase, shot.GigiT) * Mathf.Sin(Time.time * 88)); // the jaws' slam, the tail's slap
             if (subLeft > 0 && (subLeft -= Time.deltaTime * Speed) <= 0) subText = null;
             layers.Show(film, caption, subText, shake * scale);
             if (waving == null) hints.gameObject.SetActive(film.Amount == 0); // no keys over the film
@@ -969,35 +972,92 @@ namespace Shop
             }
         }
 
-        // Si Gigi Batu's beats, as Neon's frames: the torn fin coming in from the right to the float, then his shadow passing
-        // under the jetty as the float is pulled under; the rise, open-jawed with the line in its corner; the eye cut, its
-        // membrane sliding across; the jaws shut and sinking; the tail's sweep under, the hook hanging free on the slack line.
+        // Si Gigi Batu's beat and its seconds now: the fin, the breath, the bite, the fight, the coil and the met sequence,
+        // or his getting away (Lepas off the line, Slack after a missed bite); null between his beats.
+        (GigiPhase Phase, float T)? GigiNow() => State switch
+        {
+            Beat.Waiting when breath => (GigiPhase.Breath, tau - (finFrom ?? tau) - GigiFin),
+            Beat.Waiting when finFrom is { } came => (GigiPhase.Fin, tau - came),
+            Beat.Bite => (GigiPhase.Bite, tau),
+            Beat.Fighting => (GigiPhase.Fight, tau),
+            Beat.Rising when tau < GigiBeats.Coil => (GigiPhase.Coil, tau),
+            Beat.Rising => (GigiPhase.Rise, tau - GigiBeats.Coil),
+            Beat.Diving => (hooked ? GigiPhase.Lepas : GigiPhase.Slack, tau),
+            _ => null,
+        };
+
+        // Si Gigi Batu's beats, as the approved mock poses them (GigiBeats): his swim's wave summed from its speed, the
+        // fight's lunge from where the bar's fish is, the float or the line to him, and who does what on the jetty.
         void GigiPose(Shot s)
         {
-            var t = tau;
-            if (arlo && talkLeft > 0 && State is Beat.Waiting or Beat.Rising) s.Arlo = "talk"; // at his place, saying it
-            s.GigiSwim = swim += 2.4f * Time.deltaTime;
-            switch (State)
+            if (GigiNow() is not { } now) return;
+            var (phase, t) = now;
+            var dt = Time.deltaTime * Speed;
+            swim += GigiBeats.Speed(phase, t) * dt;
+            if (phase == GigiPhase.Fight && Bar is { } b)
             {
-                case Beat.Waiting when breath: // the float pulled under, the shadow passing on under the jetty
-                    (s.Dip, s.Sag, s.Gigi, s.GigiT) = (3, 0, GigiPhase.Breath, t - (finFrom ?? t) - GigiFin);
+                var k = b.FishY / (ReelBar.Column - b.FishHeight); // 0 the bar's top (toward the jetty) to 1 its foot
+                lungeX.Step(19 - k * 24, 60, 14, dt);
+                lungeY.Step(2.4f * Mathf.Sin(tau * 2.55f) + Mathf.Cos(tau * 4.4f), 60, 14, dt);
+                pull.Step(b.InZone ? .3f : 1, 40, 12, dt);
+            }
+            else if (phase is GigiPhase.Bite or GigiPhase.Coil) // still at the float, or slowing back under it to rise
+            {
+                lungeX.Step(0, 60, 14, dt);
+                lungeY.Step(0, 60, 14, dt);
+            }
+            (s.Gigi, s.GigiT, s.GigiSwim, s.GigiLunge) = (phase, t, swim, new Vector2(lungeX.Value, lungeY.Value));
+            var c = GigiBeats.Cast(phase, t, pull.Value);
+            (s.Courier, s.Frame, s.Strain) = (c.Courier, c.Frame, c.Strain);
+            if (arlo) (s.Arlo, s.ArloFrame) = (c.Arlo, c.ArloFrame);
+            switch (phase)
+            {
+                case GigiPhase.Breath: // the sea stopped; the float nibbled at the end
+                    s.Dip = t > 2.55f && (int)(t * 14) % 2 == 0 ? 1 : 0;
                     break;
-                case Beat.Waiting when finFrom is { } came: // the fin cutting in from the right toward the float
-                    (s.Gigi, s.GigiT) = (GigiPhase.Fin, t - came);
+                case GigiPhase.Bite: // the float pulled under, then the line to him
+                    (s.Under, s.Dip, s.Sag) = (null, t < .25f ? 3 : null, 0);
                     break;
-                case Beat.Bite or Beat.Fighting: // the line to him, lunging under the churned sea
-                    (s.Under, s.Gigi, s.GigiT) = (null, State == Beat.Bite ? GigiPhase.Bite : GigiPhase.Fight, t);
-                    if (State == Beat.Bite && t < .25f) (s.Dip, s.Sag) = (3, 0);
+                case GigiPhase.Fight or GigiPhase.Coil or GigiPhase.Rise or GigiPhase.Lepas: // the line runs to him
+                    (s.Under, s.Dip) = (null, null);
                     break;
-                case Beat.Rising: // the met sequence: on the line till his jaw lets the hook go
-                    (s.Gigi, s.GigiT) = (GigiPhase.Rise, t);
-                    if (t < GigiBeats.SinkFrom + .42f) (s.Courier, s.Bend) = ("reel", .6f);
-                    else s.Rod = RestRod;
-                    break;
-                case Beat.Diving: // gone, the line jerked off him
-                    (s.Gigi, s.GigiT, s.Rod) = (GigiPhase.Lepas, t, RestRod);
+                case GigiPhase.Slack: // the float bobs back up on the slack line
+                    (s.Dip, s.Sag) = (0, 14);
                     break;
             }
+        }
+
+        // Satria's and Arlo's springs pulled to the beat's aims, shoved at its moments, and clamped as the mock clamps them;
+        // the rod bent by the line's tension, or straight at its angle once the line is slack.
+        void GigiReact(Shot s, GigiPhase phase, float t)
+        {
+            var dt = Time.deltaTime;
+            if (gigiWas == null) (arloX.Value, arloSquash.Value, rodTension.Value, rodAngle.Value) = (GigiBeats.ArloAt, 1, 0, -.55f);
+            var kick = GigiBeats.Kick(phase, gigiWas is { } was && was.Phase == phase ? was.T : -1, t);
+            gigiWas = (phase, t);
+            var (a, k, d) = (GigiBeats.Aim(phase, t, pull.Value), GigiBeats.Stiff, GigiBeats.Damp);
+            (lean.Velocity, squash.Velocity, step.Velocity, arloLean.Velocity) = (lean.Velocity + kick.Lean, squash.Velocity + kick.Squash, step.Velocity + kick.Step, arloLean.Velocity + kick.ArloLean);
+            (arloSquash.Velocity, arloX.Velocity, rodTension.Velocity, rodAngle.Velocity) = (arloSquash.Velocity + kick.ArloSquash, arloX.Velocity + kick.ArloX, rodTension.Velocity + kick.RodTension, rodAngle.Velocity + kick.RodAngle);
+            lean.Step(a.Lean, k.Lean, d.Lean, dt);
+            squash.Step(a.Squash, k.Squash, d.Squash, dt);
+            step.Step(a.Step, k.Step, d.Step, dt);
+            arloLean.Step(a.ArloLean, k.ArloLean, d.ArloLean, dt);
+            arloSquash.Step(a.ArloSquash, k.ArloSquash, d.ArloSquash, dt);
+            arloX.Step(a.ArloX, k.ArloX, d.ArloX, dt);
+            rodTension.Step(a.RodTension, k.RodTension, d.RodTension, dt);
+            rodAngle.Step(a.RodAngle, k.RodAngle, d.RodAngle, dt);
+            squash.Value = Mathf.Clamp(squash.Value, GigiBeats.MinSquash, GigiBeats.MaxSquash);
+            arloSquash.Value = Mathf.Clamp(arloSquash.Value, GigiBeats.MinSquash, GigiBeats.MaxSquash);
+            step.Value = Mathf.Clamp(step.Value, GigiBeats.MinStep, GigiBeats.MaxStep);
+            arloX.Value = Mathf.Clamp(arloX.Value, GigiBeats.MinArloX, GigiBeats.MaxArloX);
+            (s.CourierLean, s.CourierSquash, s.CourierStep) = (lean.Value, squash.Value, step.Value);
+            if (arlo)
+            {
+                (s.ArloLean, s.ArloSquash, s.ArloX) = (arloLean.Value, arloSquash.Value, Mathf.RoundToInt(arloX.Value));
+                if (Mathf.Abs(arloX.Value - a.ArloX) > 2.5f && s.Arlo is not ("startled" or "shield")) (s.Arlo, s.ArloFrame) = ("walk", null); // on his way
+            }
+            if (rodTension.Value > .05f) (s.Bend, s.Rod) = (Mathf.Clamp01(rodTension.Value), null);
+            else (s.Bend, s.Rod) = (null, rodAngle.Value);
         }
 
         // How Satria and Arlo carry themselves through each beat, as the mock's frame: Satria pitched forward and dragged
@@ -1005,6 +1065,12 @@ namespace Shop
         // startled by a ★ bite, egging him on through its fight and cheering it out. Every move overshoots a little on a spring.
         void React(Shot s)
         {
+            if (gigi && GigiNow() is { } now)
+            {
+                GigiReact(s, now.Phase, now.T);
+                return;
+            }
+            gigiWas = null;
             float t = Time.time, cl = 0, ct = 0, al = 0;
             switch (State)
             {

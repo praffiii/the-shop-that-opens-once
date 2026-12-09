@@ -14,8 +14,8 @@ namespace Shop
         public float CourierLean, CourierSquash, CourierStep, ArloLean;
         /// <summary>Satria straining against a fish that is getting away: effort ticks at his head, sweat flicked off.</summary>
         public bool Strain;
-        /// <summary>The courier's frame when the beat picks it (the cast's wind-up and throw), else by the clock.</summary>
-        public int? Frame;
+        /// <summary>The courier's frame when the beat picks it (the cast's wind-up and throw), else by the clock; Arlo's too.</summary>
+        public int? Frame, ArloFrame;
         /// <summary>The rod's angle (radians, y down) when it is straight, or how far a fish bends it (0-1).</summary>
         public float? Rod, Bend;
         /// <summary>The blur of the rod as it is thrown: earlier angles, drawn pale.</summary>
@@ -86,7 +86,7 @@ namespace Shop
 
         public void Clear()
         {
-            (Courier, Arlo, Frame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, false);
+            (Courier, Arlo, Frame, ArloFrame, Rod, Bend, Smear, RodDown) = ("idle", null, null, null, null, null, null, false);
             (CourierLean, CourierSquash, CourierStep, ArloLean, Strain) = (0, 1, 0, 0, false);
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
@@ -405,7 +405,7 @@ namespace Shop
                 props.Line(CourierX - 30, Feet - 1, CourierX - 4, Feet - 2, cane, node, 7);
                 Reel(new Vector2Int(CourierX - 9, Feet - 4)); // on top of the laid-down rod, by its grip
             }
-            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, null, q, s.ArloX ?? ArloX, Feet, s.ArloLean, s.ArloSquash);
+            if (s.Arlo != null) Ant(props, "arlo", s.Arlo, s.ArloFrame, q, s.ArloX ?? ArloX, Feet, s.ArloLean, s.ArloSquash);
             var hand = Ant(props, "courier", s.Courier, s.Frame, q, CourierX + Pix.Round(s.CourierStep), Feet, s.CourierLean, s.CourierSquash);
             Vector2Int? tip = null;
             if (s.Smear != null)
