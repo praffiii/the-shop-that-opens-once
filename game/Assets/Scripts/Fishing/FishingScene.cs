@@ -69,6 +69,8 @@ namespace Shop
         public bool HookHeld;
         /// <summary>The held breath: the sea stops (the scene's clock), and the lamp goes dark for a frame now and then.</summary>
         public bool Still, LampOut;
+        /// <summary>Si Gigi Batu's tooth in the lantern post, once he is met.</summary>
+        public bool Tooth;
         /// <summary>How far Raja Muara has passed under the jetty as a friend (0 to 1), or null.</summary>
         public float? Friend;
         /// <summary>Where Arlo stands when not at his own place (feet x): behind Satria, hauling on the rod with him.</summary>
@@ -93,7 +95,7 @@ namespace Shop
             (Dip, Flight, Sag, Under, Facing, Leap, Lift, Held, Flop, Drop) = (null, null, 6, null, 1, null, null, false, 0, null);
             (Excl, Doze, Sparks, Bar, BarIn, Panel) = (false, false, false, null, 0, null);
             (Wave, WaveBack, Below, Friend) = (null, false, null, null);
-            (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX) = (null, 0, false, false, null, false, false, false, null);
+            (King, KingEye, KingHook, KingShine, HookFly, HookHeld, Still, LampOut, ArloX, Tooth) = (null, 0, false, false, null, false, false, false, null, false);
             (Calm, Gigi, GigiT, GigiBite, GigiSwim, GigiLunge, ArloSquash) = (0, null, 0, 0, 0, Vector2.zero, 1);
         }
     }
@@ -398,6 +400,7 @@ namespace Shop
             }
             lampOut = s.LampOut;
             Lantern(light.Lamp >= .5f && !lampOut);
+            if (s.Tooth) GigiTooth();
 
             var rodColours = Art.Json("fish/view")["rods"][rod];
             var (cane, node) = (Hex((string)rodColours[0]), Hex((string)rodColours[1]));
@@ -498,6 +501,20 @@ namespace Shop
             props.Put(x + 11, top + 10, lit ? LampCore : LampDark);
             props.Fill(x + 10, top + 16, 5, 1, Iron[4]);
             props.Fill(x + 11, top + 8, 3, 1, Iron[2]);
+        }
+
+        /// <summary>Where Si Gigi Batu's tooth is lodged: its root in the lantern post's sea edge, under the lamp.</summary>
+        public static readonly RectInt Tooth = new(LanternX + 5, Feet - 11, 5, 6);
+        // the fang hanging down and out to sea, its root column in the post's ink edge (the journal mock's gigi_tooth_small)
+        static readonly string[] ToothRows = { "KKKK.", "HHHMK", "MHMSK", "KMSK.", ".KSK.", "..K.." };
+        static readonly Color32 ToothHi = Hex("#fffaf0"), ToothMid = Hex("#eae0ca"), ToothShade = Hex("#b6aea6");
+
+        void GigiTooth()
+        {
+            for (var y = 0; y < ToothRows.Length; y++)
+                for (var x = 0; x < ToothRows[y].Length; x++)
+                    if (ToothRows[y][x] switch { 'K' => Ink, 'H' => ToothHi, 'M' => ToothMid, 'S' => ToothShade, _ => (Color32?)null } is { } c)
+                        props.Put(Tooth.x + x, Tooth.y + y, c);
         }
 
         // The lamp's warm glow on the air round it, laid on the picture after the props so the sea does not mirror it.

@@ -122,6 +122,39 @@ namespace Shop.Tests
             finally { Lang.Current = language; }
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheGoldPagesTurnInTheOrderTheyWereMet() => FishingTest.Run(async main =>
+        {
+            Catches.Meet(SiGigiBatu.Id, 14);
+            Catches.Meet(RajaMuara.Id, 12);
+            await FishingTest.Press(Key.J);
+            await TurnTo(main, Key.D, BookSection.Langka);
+            await TurnTo(main, Key.D, BookSection.Legenda);
+            Assert.AreEqual(RajaMuara.Id, main.Book.Mythic, "Raja Muara's page first: he was met first");
+            await TurnTo(main, Key.D, BookSection.Legenda);
+            Assert.AreEqual(SiGigiBatu.Id, main.Book.Mythic, "Then Si Gigi Batu's");
+            await TurnTo(main, Key.D, BookSection.Malam);
+            await TurnTo(main, Key.A, BookSection.Legenda);
+            Assert.AreEqual(SiGigiBatu.Id, main.Book.Mythic, "A turns back the same way");
+        });
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator SiGigiBatusPageNamesTheDayHeWasMet() => FishingTest.Run(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, 12);
+            Catches.Meet(SiGigiBatu.Id, 14);
+            await FishingTest.Press(Key.J);
+            await TurnTo(main, Key.A, BookSection.Malam);
+            await TurnTo(main, Key.A, BookSection.Legenda);
+            Assert.AreEqual(SiGigiBatu.Id, main.Book.Mythic);
+            Assert.AreEqual(Lang.F("Day {0}", 14), Named<Text>(main.Book, "gigi_day").text, "The seal names the day he was met");
+            Assert.AreEqual(Lang.F("Arlo: {0}", Lang.T(SiGigiBatu.Leaving)), Named<Text>(main.Book, "gigi_arlo").text);
+            Assert.IsFalse(Named<Text>(main.Book, "day").gameObject.activeInHierarchy, "Raja Muara's page is put away");
+            var fin = Named<Image>(main.Book, "fin").rectTransform;
+            var at = fin.anchoredPosition;
+            await FishingTest.Until(() => fin.anchoredPosition != at, "his fin bobbing");
+        });
+
         [Test]
         public void EveryLegendaWordHasItsIndonesian()
         {

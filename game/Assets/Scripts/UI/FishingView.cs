@@ -864,6 +864,7 @@ namespace Shop
         {
             var s = shot;
             s.Clear();
+            s.Tooth = Catches.Met(SiGigiBatu.Id) != null;
             (s.Tau, s.Below, s.Friend) = (tau, Below, Friend is { } f ? f / RajaMuara.PassSeconds : null);
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State switch { Beat.Card => "cheer", Beat.Telling => "talk", _ => "fish" };
