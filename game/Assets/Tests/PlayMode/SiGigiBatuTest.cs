@@ -648,6 +648,98 @@ namespace Shop.Tests
             Assert.AreEqual(0, Catches.EscapedDay, "the day is not spent");
         });
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator ArloHaulsHisFight() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            var end = Time.time + 2;
+            await FishingTest.Until(() => main.Fishing.Shot.Arlo == "haul", "Arlo hauling");
+            Assert.Less(Time.time, end, "Arlo at the rod within 2 s");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator HeRisesAfterTheCoil() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            await FishingTest.Until(() => main.Fishing.Tau >= .4f, "the coil");
+            Assert.AreEqual(GigiPhase.Coil, main.Fishing.Shot.Gigi, "he coils before he rises");
+            await FishingTest.Until(() => main.Fishing.Shot.Gigi == GigiPhase.Rise && main.Fishing.Shot.GigiT >= 1.2f, "the rise"); // the shot posed this frame
+            Assert.AreEqual("knocked", main.Fishing.Shot.Courier, "Satria knocked back on the planks");
+            await FishingTest.Until(() => main.Fishing.Gift != null, "the met card");
+            Assert.GreaterOrEqual(main.Fishing.Tau, 12.15f, "the card after he is gone");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheTailSendsThemUnderTheirArms() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            await FishingTest.Until(() => main.Fishing.Shot.Gigi == GigiPhase.Rise && main.Fishing.Shot.GigiT >= 10.5f, "the tail's slap");
+            Assert.AreEqual("shield", main.Fishing.Shot.Courier, "Satria under his arm");
+            Assert.AreEqual("shield", main.Fishing.Shot.Arlo, "and Arlo");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AFishLostMidFightLeavesTheHookOnTheSlackLine() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "his bite");
+            await FishingTest.Press(Key.Space);
+            await RajaMuaraTest.Unreel(main);
+            for (var i = 0; i < 2; i++) await Awaitable.NextFrameAsync(); // the scene posed for the new beat
+            Assert.AreEqual(GigiPhase.Lepas, main.Fishing.Shot.Gigi, "the line jerked off him");
+            Assert.IsNull(main.Fishing.Shot.Dip, "the line runs to him, not to the float");
+            Assert.IsTrue(main.Fishing.Shot.Rod != null || main.Fishing.Shot.Bend != null, "the rod holds the line");
+            await FishingTest.Until(() => main.Fishing.Tau >= 1.5f, "the recoil over");
+            Assert.AreEqual("tired", main.Fishing.Shot.Courier, "Satria panting");
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AMissedBiteHasNoRecoil() => StormAtHighTide(async main =>
+        {
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Diving, "him gone");
+            for (var i = 0; i < 2; i++) await Awaitable.NextFrameAsync(); // the scene posed for the new beat
+            Assert.AreEqual(GigiPhase.Slack, main.Fishing.Shot.Gigi, "nothing was hooked");
+            while (main.Fishing.State == FishingView.Beat.Diving)
+            {
+                Assert.AreNotEqual("slip", main.Fishing.Shot.Courier, "no recoil");
+                await Awaitable.NextFrameAsync();
+            }
+        });
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator WithoutArloNoOneStandsBesideHim() => StormAtHighTide(async main =>
+        {
+            if (main.Place.Who("arlo") is { } arlo) arlo.Pose = "tend"; // off at his work
+            await FishingTest.Open(main);
+            async Awaitable Watch(System.Func<bool> till, string what)
+            {
+                await FishingTest.Until(() =>
+                {
+                    Assert.IsNull(main.Fishing.Shot.Arlo, $"no Arlo ({what})");
+                    Assert.IsNull(main.Fishing.Shot.ArloX, $"no Arlo's place ({what})");
+                    return till();
+                }, what);
+            }
+            await Watch(() => main.Fishing.State == FishingView.Beat.Bite, "the fin, the breath and the bite");
+            await FishingTest.Press(Key.Space);
+            await Watch(() => main.Fishing.State == FishingView.Beat.Fighting, "the fight");
+            await FishingTest.Reel(main);
+            await Watch(() => main.Fishing.Tau >= 4, "the rise");
+        });
+
+        [Test]
+        public void TheTailSlapIsHeard() => Assert.IsNotNull(Resources.Load<AudioClip>("Art/sound/gigi_slap"), "gigi_slap");
+
         // A storm night at high tide in the post-game: the first seed whose day storms, Father's rod with the hook fitted
         // yesterday, the tale told and a whole fish on the hook, at the game's own pace so the waits are seen and nobody dozes.
         static IEnumerator StormAtHighTide(System.Func<Main, Awaitable> test, Phase phase = Phase.Night) => FishingTest.Run(async main =>

@@ -156,7 +156,7 @@
     lantern_out: 'A lantern going out, one low warm note', waves: 'Waves breaking on the rocks', chain: 'A chain and padlock coming off a door', tea: 'Tea poured into a clay cup', projector: 'An 8mm projector rattling', shutter: 'An 8mm camera cranked and clicking', thunder: 'Thunder rolling', drip: 'Water dripping into a tin bucket', vault: 'A vault door unbolted and swinging open', ledger: 'A ledger page turned', seal: 'A wax seal cracking', unfold: 'A letter unfolded', run: 'Running feet', start_whistle: 'A starting whistle', radio_static: 'Radio static', radio_hum: 'A radio humming, tuned in', musicbox: "Mother's music box playing", tear: 'Paper tearing', flutter: 'Paper scraps fluttering away', train: 'The old engine steaming down the line', cheer: 'The village cheering', stamp: 'A stamp thumped down',
     crank: 'A music box crank winding a notch', mbox_1: 'A music-box note', mbox_2: 'A music-box note', mbox_3: 'A music-box note', mbox_4: 'Two quick music-box notes', klangg: 'A spring twanging loose', stall: 'A music box running down', drawer: 'A hidden catch clicking, a drawer sliding out', rip: 'Paper ripping', crumple: 'Paper crumpling',
     radio_crackle: 'Radio static crackling', radio_howl: 'A radio howling', radio_tone: 'A clean tone on the radio', keroncong: 'Keroncong on an old radio', ink_spill: 'Ink spilling', wax_press: 'A wax seal pressed',
-    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', rumble: 'A deep rumble under the water', dive: 'Something huge diving with a heavy ring of water', gigi_thrum: 'A low thrum under the sea', gigi_surge: 'A huge body bursting up out of the sea', gigi_jaws: 'Great stone jaws closing', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
+    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', rumble: 'A deep rumble under the water', dive: 'Something huge diving with a heavy ring of water', gigi_thrum: 'A low thrum under the sea', gigi_surge: 'A huge body bursting up out of the sea', gigi_jaws: 'Great stone jaws closing', gigi_slap: 'A huge tail slapping down on the sea', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
   };
 
   const FX = {
@@ -669,7 +669,7 @@
       s._note(t + 0.04, 92, { vol: 0.07, dec: 1.4, atk: 0.02, glide: 0.6 });
       s._noise(t + 0.4, { type: 'lowpass', f: 300, f2: 120, vol: 0.3, atk: 0.2, dur: 1.2 });
     },
-    // Si Gigi Batu: the low thrum under his fin, the surge of his breach, his stone jaws closing
+    // Si Gigi Batu: the low thrum under his fin, the surge of his breach, his stone jaws closing, his tail's slap
     gigi_thrum: (s, t) => {
       for (let k = 0; k < 4; k++) s._note(t + k * 0.62, 46, { partials: [[1, 1, 1], [2, 0.4, 0.6]], vol: 0.09 - 0.012 * k, dec: 0.7, atk: 0.06, glide: 0.92 });
       s._noise(t, { type: 'lowpass', f: 160, f2: 220, vol: 0.4, atk: 1.2, dur: 2.8 });
@@ -686,6 +686,13 @@
       s._noise(t + 0.16, { type: 'highpass', f: 2600, vol: 0.18, dur: 0.02, atk: 0.001 });
       s._note(t + 0.16, 70, { vol: 0.12, dec: 0.6, atk: 0.003, glide: 0.5 });
       [0.26, 0.33].forEach((d, k) => s._noise(t + d, { f: 1100, q: 1.4, vol: 0.12 - 0.04 * k, dur: 0.04, atk: 0.002 })); // stone on stone
+    },
+    gigi_slap: (s, t) => {
+      s._noise(t, { f: 900, f2: 1800, q: 0.7, vol: 0.12, atk: 0.08, dur: 0.1 }); // the air pushed off the falling lobe
+      s._noise(t + 0.08, { type: 'lowpass', f: 520, f2: 160, vol: 0.7, dur: 0.16, atk: 0.002 }); // the slap
+      s._noise(t + 0.08, { type: 'highpass', f: 2200, vol: 0.2, dur: 0.03, atk: 0.001 });
+      s._note(t + 0.08, 58, { vol: 0.13, dec: 0.5, atk: 0.003, glide: 0.55 }); // the thump through the boards
+      s._noise(t + 0.18, { f: 2000, f2: 900, q: 0.8, vol: 0.16, atk: 0.06, dur: 0.42 }); // the spray falling back
     },
     book_open: (s, t) => {
       s._noise(t, { f: 1800, f2: 3600, q: 0.8, vol: 0.2, atk: 0.04, dur: 0.22 });
