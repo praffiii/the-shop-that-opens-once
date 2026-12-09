@@ -362,7 +362,7 @@ namespace Shop
                 var before = tau;
                 await Step();
                 if (Leaving) return await Stow();
-                if (friendDue && tau >= 1) Pass();
+                if (friendDue && tau >= 1 && myth == null) Pass(); // not with a mythic coming: Arlo has eyes only for it
                 if (king && !breath && tau >= wait - KingBreath && (king = RajaMuara.Rises(arlo, dozing))) // asked again: the night may have turned
                 {
                     (breath, Sound.Hush) = (true, true);
