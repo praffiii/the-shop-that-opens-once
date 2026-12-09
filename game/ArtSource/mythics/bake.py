@@ -11,6 +11,10 @@ over a capture of the fishing scene in its own sky (bg/). What it painted is kep
 - <id>_gaze.png + .json: his eye filling the frame, a strip of full 320 x 180 frames ({ w, h, frames, x, y }).
 - <id>_icon.png: the card's icon, the trace he leaves (icons.py).
 - ../book/<id>_plate.png: his gold page's plate, 112 x 90 of the risen frame round his head.
+And Senandung Senja's (senandung_senja.py), cut out against the clear dusk:
+- senandung_rock.png + .json: her rock alone, cropped ({ w, h, frames, x, y }).
+- senandung_senja.png + .json: her six frames over the rock, cut out against it, side by side in one crop.
+- ../book/senandung_senja_plate.png: her page's plate, 112 x 90 of her singing.
 Needs Python 3 with numpy, scipy and Pillow.
 """
 import importlib
@@ -81,6 +85,30 @@ def gaze(myth: str) -> None:
     write(f"{myth}_gaze", rgba, {"w": W, "h": H, "frames": frames, "x": 0, "y": 0})
 
 
+def crop(canvas: np.ndarray, under: np.ndarray) -> tuple:
+    """What was painted over `under`, as RGBA, and its box (x0, y0, x1, y1)."""
+    painted = np.any(canvas != under, axis=2)
+    ys, xs = np.nonzero(painted)
+    rgba = np.dstack([canvas, np.where(painted, 255, 0).astype(np.uint8)])
+    return rgba, (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+
+
+def senandung() -> None:
+    import senandung_senja as m
+    bg = np.array(Image.open(HERE / "bg" / "clear-dusk-clean.png").convert("RGB"), dtype=np.uint8)
+    rock = m.rock()
+    rgba, (x0, y0, x1, y1) = crop(rock, bg)
+    write("senandung_rock", rgba[y0:y1, x0:x1], {"w": int(x1 - x0), "h": int(y1 - y0), "frames": 1, "x": int(x0), "y": int(y0)})
+    cut = [crop(f, rock) for f in m.frames()]
+    x0, y0 = min(b[0] for _, b in cut), min(b[1] for _, b in cut)
+    x1, y1 = max(b[2] for _, b in cut), max(b[3] for _, b in cut)
+    strip = np.concatenate([rgba[y0:y1, x0:x1] for rgba, _ in cut], axis=1)
+    write("senandung_senja", strip, {"w": int(x1 - x0), "h": int(y1 - y0), "frames": len(cut), "x": int(x0), "y": int(y0)})
+    first = m.frames()[0]
+    Image.fromarray(first[60:60 + PLATE[1], 208:208 + PLATE[0]], "RGB").save(BOOK / "senandung_senja_plate.png")
+    print("mythics: baked senandung_senja")
+
+
 def main() -> None:
     sys.path.insert(0, str(HERE))
     ART.mkdir(parents=True, exist_ok=True)
@@ -91,6 +119,7 @@ def main() -> None:
         gaze(myth)
         Image.fromarray(icons.ICONS[myth](), "RGBA").save(ART / f"{myth}_icon.png")
         print(f"mythics: baked {myth}")
+    senandung()
 
 
 if __name__ == "__main__":
