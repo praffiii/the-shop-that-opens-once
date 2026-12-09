@@ -28,6 +28,8 @@ namespace Shop
     {
         public int MetDay;
         public int SeenAgain;
+        /// <summary>The day he was last seen (Senandung Senja's last song).</summary>
+        public int LastDay;
     }
 
     /// <summary>
@@ -172,6 +174,9 @@ namespace Shop
             S.Mythics[id] = new Mythic { MetDay = day };
             Write();
         }
+
+        /// <summary>Writes what was changed on a record in place.</summary>
+        public static void Save() => Write();
 
         /// <summary>A met mythic is seen again, passing as a friend.</summary>
         public static void SeeAgain(string id)
