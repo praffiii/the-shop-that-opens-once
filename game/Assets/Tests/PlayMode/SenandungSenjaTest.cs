@@ -1,0 +1,141 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace Shop.Tests
+{
+    /// <summary>
+    /// Senandung Senja, the ant mermaid who sings from her rock off the jetty's end at dusk in the post-game: when she
+    /// comes, her song in place of the fishing music, the hint she leaves about a mythic not yet met, her frames over the
+    /// rock, and her page in the journal.
+    /// </summary>
+    public sealed class SenandungSenjaTest
+    {
+        [Test]
+        public void SheSingsTheFirstDuskAfterSiGigiBatuThenEveryFewDays() => MythsTest.InSky(() =>
+        {
+            MythsTest.Ready(Phase.Dusk, default);
+            Assert.IsTrue(Senandung.Due(), "the first dusk after Si Gigi Batu");
+            Game.Phase = Phase.Midday;
+            Assert.IsFalse(Senandung.Due(), "only at dusk");
+            Game.Phase = Phase.Dusk;
+            Sky.Show(WeatherMix.Of(Weather.Drizzle), Vector2.zero);
+            Assert.IsFalse(Senandung.Due(), "not in the rain");
+            Sky.Show(default, Vector2.zero);
+            var day = Game.Day;
+            Senandung.Hear(day);
+            Assert.AreEqual(1, Senandung.Heard);
+            Assert.IsFalse(Senandung.Due(), "once a day");
+            Game.Day = day + 1;
+            Assert.IsFalse(Senandung.Due(), "not the next day");
+            Game.Day = day + 5;
+            Assert.IsTrue(Senandung.Due(), "again within a few days");
+            var next = Enumerable.Range(day + 2, 3).First(d => { Game.Day = d; return Senandung.Due(); });
+            Senandung.Hear(next);
+            Assert.AreEqual(2, Senandung.Heard, "each song counted");
+            Catches.Raw = null;
+            Game.StartChapter(Game.PostGame, Phase.Dusk);
+            Assert.IsFalse(Senandung.Due(), "never before Si Gigi Batu is met");
+        });
+
+        [Test]
+        public void HerHintIsAboutTheFirstMythNotYetMet() => MythsTest.InSky(() =>
+        {
+            MythsTest.Ready(Phase.Dusk, default);
+            Assert.AreEqual(Myths.NagaKabut.Hint, Senandung.Hint);
+            Catches.Meet(Myths.NagaKabut.Id, Game.Day - 1);
+            Assert.AreEqual(Myths.SiMataMalam.Hint, Senandung.Hint, "the next once he is met");
+            foreach (var m in Myths.All) Catches.Meet(m.Id, Game.Day - 1);
+            Assert.AreEqual(Senandung.AllMet, Senandung.Hint, "and her own line once all are met");
+        });
+
+        [Test]
+        public void EverythingSheSaysHasItsIndonesian()
+        {
+            var language = Lang.Current;
+            try
+            {
+                Lang.Current = 1;
+                Lang.Missing.Clear();
+                foreach (var words in Myths.All.Select(m => m.Hint).Concat(Senandung.Words)) Lang.T(words);
+                CollectionAssert.IsEmpty(Lang.Missing);
+            }
+            finally { Lang.Current = language; }
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator HerSongTakesTheMusicThenSheGivesAHintAndLeaves() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            Catches.Tell(Game.Day);
+            Game.Seed = 1;
+            while (Almanac.WeatherOn(Game.Seed, Game.Day) != Weather.Clear) Game.Seed++;
+            Catches.GiveRod(Game.Day - 3);
+            Catches.Meet(RajaMuara.Id, Game.Day - 3);
+            Catches.TellTale();
+            Catches.Meet(SiGigiBatu.Id, Game.Day - 1);
+            Catches.TellMythTale(Game.Day);
+            await Awaitable.NextFrameAsync();
+            await FishingTest.Open(main);
+            Assert.IsNotNull(main.Fishing.Singer, "she is on her rock");
+            Assert.AreEqual(1, Senandung.Heard, "her song heard");
+            await FishingTest.Until(() => Sound.Music == "senandung", "her song in place of the music");
+            await FishingTest.Until(() => main.Fishing.Line == Senandung.Hint, "her hint once the song is over");
+            Assert.AreEqual("fishing", Sound.Music, "the fishing music back");
+            await FishingTest.Until(() => main.Fishing.Singer == null, "gone again");
+        }, Phase.Dusk);
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator HerPageCountsTheSongsHeard() => FishingTest.Run(async main =>
+        {
+            Catches.Meet(RajaMuara.Id, 12);
+            Senandung.Hear(15);
+            Senandung.Hear(18);
+            await FishingTest.Press(Key.J);
+            var words = main.Book.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "words");
+            foreach (var to in new[] { BookSection.Malam, BookSection.Legenda }) // back past the nights to the last gold page
+            {
+                await FishingTest.Press(Key.A);
+                Assert.AreEqual(to, main.Book.Section);
+                await FishingTest.Until(() => words.gameObject.activeSelf, "the page turned");
+            }
+            Assert.AreEqual(Senandung.Id, main.Book.Mythic, "her page, the last met");
+            Text Named(string name) => main.Book.GetComponentsInChildren<Text>(true).First(c => c.name == name);
+            await FishingTest.Until(() => Named("myth_name").gameObject.activeInHierarchy, "the page turned");
+            Assert.AreEqual(Lang.T(Senandung.Name), Named("myth_name").text);
+            Assert.AreEqual(Lang.F("Day {0}", 15), Named("myth_day").text, "the day her song was first heard");
+            Assert.AreEqual("2×", Named("myth_rod").text, "songs heard");
+        });
+
+        // one frame of her: seconds into her visit (null: not there), on the rock at a clear dusk
+        static Color32[] Drawn(FishingScene scene, float? singer)
+        {
+            var shot = new Shot();
+            shot.Clear();
+            (shot.Rock, shot.Singer, shot.Rod, shot.Land) = (true, singer, FishingView.RestRod, new Vector2Int(150, 147));
+            scene.Draw(shot, FishLight.Now(Phase.Dusk, 0, default, 2), "ayah", "merahputih", 0);
+            return scene.Texture.GetPixels32();
+        }
+
+        static int Changed(Color32[] a, Color32[] b) => a.Where((c, i) => !c.Equals(b[i]) && i % FishingScene.W >= 240).Count();
+
+        [Test]
+        public void SheSingsOnHerRockThenSlipsOffIt()
+        {
+            var scene = new FishingScene();
+            var rock = Drawn(scene, null);
+            Assert.AreEqual(Senandung.Frame(.1f), 0, "singing");
+            Assert.AreNotEqual(Senandung.Frame(.1f), Senandung.Frame(.7f), "her song moves her");
+            Assert.AreEqual(4, Senandung.Frame(Senandung.Song + .5f), "the song over, she looks at Satria");
+            Assert.AreEqual(5, Senandung.Frame(Senandung.Song + Senandung.Speaking + .5f), "and slips off the rock");
+            Assert.AreEqual(-1, Senandung.Frame(Senandung.Gone), "then gone");
+            Assert.Greater(Changed(rock, Drawn(scene, 1)), 200, "her on the rock");
+            Assert.Greater(Changed(Drawn(scene, Senandung.Song + Senandung.Speaking + .5f), Drawn(scene, 1)), 100, "off it");
+            Assert.AreEqual(0, Changed(rock, Drawn(scene, Senandung.Gone)), "only her rock left");
+        }
+    }
+}
