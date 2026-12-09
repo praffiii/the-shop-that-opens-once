@@ -111,6 +111,7 @@ namespace Shop
         Image giftIcon;
         Text giftTitle, giftLine, giftFooter;
         float giftAge;
+        float? giftOut; // 0-1 of the card's fade out once dismissed, null while it shows
         Vector2 giftAt;
         bool moment, isNew;
         Rect area;
@@ -629,7 +630,7 @@ namespace Shop
         /// </summary>
         async Awaitable ShowGift(string icon, string title, string line, string footer)
         {
-            (Gift, giftAge) = (title, 0);
+            (Gift, giftAge, giftOut) = (title, 0, null);
             Look.SetSprite(giftIcon, Art.Sprite(Art.Texture(icon)), 2); // twice its size, as the journal by the catch
             Look.Move(giftIcon.rectTransform, (new Vector2(GiftBox, GiftBox) - giftIcon.rectTransform.sizeDelta) / 2);
             Look.SetText(giftTitle, title);
@@ -643,6 +644,8 @@ namespace Shop
                 await Main.Frame(); // not Step: no wait's clock runs under the card
                 if (Main.Auto ? shown >= TagSeconds : Controls.Interact || Controls.Click) break;
             }
+            for (giftOut = 0; giftOut < 1; giftOut += Time.deltaTime * Speed / .4f) await Main.Frame(); // it fades out as it faded in
+            giftOut = null;
             gift.gameObject.SetActive(false);
             Gift = null;
         }
@@ -666,11 +669,11 @@ namespace Shop
             Look.Place(gift, new Rect(giftAt, new Vector2(w, height)));
         }
 
-        // it fades in over 0.4 s, rising the last 4 px into place
+        // it fades in over 0.4 s, rising the last 4 px into place; dismissed, it fades out over 0.4 s
         void AnimateGift()
         {
             giftAge += Time.deltaTime;
-            giftFade.alpha = Mathf.Clamp01(giftAge / .4f);
+            giftFade.alpha = giftOut is { } k ? 1 - Mathf.SmoothStep(0, 1, k) : Mathf.Clamp01(giftAge / .4f);
             Look.Move(gift, giftAt + new Vector2(0, Mathf.Round(4 * (1 - Ease(Mathf.Min(1, giftAge / .5f))))));
         }
 
