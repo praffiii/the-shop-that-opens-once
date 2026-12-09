@@ -421,6 +421,7 @@ namespace Shop
             if (king) return await Encounter();
             if (gigi) return await GigiEncounter();
             if (myth != null) return await MythEncounter();
+            if (Singer == null && LostThings.Due()) return await LiftLost();
             if (fish == null) (fish, roll) = (NextFish(), default);
             if (belowFrom == null) roll = FishTable.Roll(fish, rng);
             var (size, cm, morph) = roll;
@@ -656,6 +657,21 @@ namespace Shop
             var (title, words, footer) = myth.MetCard;
             await ShowGift("fish/" + myth.Id + "_icon", title, words, footer);
             (myth, Sound.Hush) = (null, false);
+            Enter(Beat.Ready);
+            return true;
+        }
+
+        // The cast after Senandung Senja's song: the line comes up heavy with the next thing the sea took, and it goes in
+        // the bag for its owner. No bite and no fight, and not a catch.
+        async Awaitable<bool> LiftLost()
+        {
+            (shot.Fish, rare, lost, Below, belowFrom) = (null, false, false, null, null);
+            Sound.Play("reel");
+            scene.Splash(shot.Land, 8, .9f);
+            await Until(LiftSeconds);
+            Sound.Play("land");
+            var thing = LostThings.Lift(Game.Day); // in the bag, even if the game quits on the card
+            await ShowGift(LostThings.Icon(thing), thing.Name, thing.Line, thing.Footer);
             Enter(Beat.Ready);
             return true;
         }
