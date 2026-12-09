@@ -26,6 +26,10 @@ namespace Shop
         public string Sign, Breath, Rise, Leaving;
         /// <summary>He fills Satria with awe rather than fear: Satria stands and stares instead of being thrown back.</summary>
         public bool Awe;
+        /// <summary>The sound in place of the hushed music through the held breath (null: the hush alone).</summary>
+        public string Song;
+        /// <summary>He leaves by his tail rising and diving (fish/&lt;Id&gt;_leave), not by sinking back the way he rose.</summary>
+        public bool Dives;
         public ReelKind Reel;
         /// <summary>What he leaves in the world once met: its world item, the label its hotspot shows, and its line.</summary>
         public string Trace, TraceLabel, TraceText;
@@ -82,8 +86,29 @@ namespace Shop
             TraceAt = "The jetty's lantern post",
         };
 
+        public static readonly Myth LenteraLaut = new()
+        {
+            Id = "lentera_laut", Name = "Lentera Laut", Epithet = "The lantern whale of the full moon",
+            Tale = new[]
+            {
+                "At the full moon, if the sea lights up on its own, keep still. That's Lentera Laut.",
+                "My father said it guides home the lamps of the boats that never came back.",
+            },
+            Comes = () => Game.Phase == Phase.Night && Almanac.Moon(Game.Day) == 4 && RajaMuara.Clear(Sky.Now),
+            Weather = "Full moon, clear night",
+            Sign = "...Look, past the island. Lights, under the water.",
+            Breath = "Hear that? Don't be afraid. Just keep still.",
+            Rise = "Satria... it's Lentera Laut.",
+            Leaving = "It's going home. Thank you, Lentera Laut.",
+            Awe = true, Song = "whale_song", Dives = true,
+            Reel = ReelKind.Gentle,
+            Trace = "whale_jar", TraceLabel = "Glowing jar",
+            TraceText = "The water still glows. As if it left a little of its light.",
+            TraceAt = "The jetty bench",
+        };
+
         /// <summary>Every mythic after Si Gigi Batu, in the order of Arlo's tales.</summary>
-        public static readonly Myth[] All = { NagaKabut, SiMataMalam };
+        public static readonly Myth[] All = { NagaKabut, SiMataMalam, LenteraLaut };
 
         public static Myth Get(string id) => All.FirstOrDefault(m => m.Id == id);
 
