@@ -317,6 +317,17 @@
     return { img: b.canvas(), ax: 2, ay: 18 };
   }
 
+  /* whaleJar(): the jar of sea water Lentera Laut left on the jetty bench once it is met (Place.FollowStory): a stoppered
+     glass jar 5 x 7 of water in its plankton's cyan with a fleck of its lights' gold, the water a light that glows at
+     night (lit). Feet (ax, ay) are a row below the bench's foot, so it sorts in front of the bench, and it stands on the
+     seat's far end. */
+  function whaleJar() {
+    const rows = ['.BBB.', '.KCK.', 'GLLLW', 'GLHYW', 'GHLLW', 'GMLMW', '.GGG.'], pal = { B: '#96683e', C: '#c49662', K: 'ink', G: '#7aa8c4', W: '#d6ecf6', L: '#70e2de', H: '#baf8ee', Y: '#fce896', M: '#3a96aa' };
+    const b = new Buf(5, 7);
+    rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) px(b, x, y, pal[ch]); }));
+    return { img: b.canvas(), ax: 2, ay: 31, lit: [[1, 2, 3, 4]] };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -617,5 +628,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, squidRings, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, squidRings, whaleJar, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();

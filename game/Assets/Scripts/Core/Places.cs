@@ -1141,6 +1141,8 @@ namespace Shop
                     new Hotspot { Id = "scale", At = V(477, 722), Label = Myths.NagaKabut.TraceLabel, Area = R(-5, -8, 10, 9), Spot = V(10, -4), Item = Myths.NagaKabut.Trace, Text = Myths.NagaKabut.TraceText, Chapters = new[] { Game.PostGame } },
                     // the sucker rings Si Mata Malam left on the jetty's lantern post, once it is met
                     new Hotspot { Id = "rings", At = V(519, 745), Label = Myths.SiMataMalam.TraceLabel, Area = R(-5, -10, 10, 12), Spot = V(10, -4), Item = Myths.SiMataMalam.Trace, Text = Myths.SiMataMalam.TraceText, Chapters = new[] { Game.PostGame } },
+                    // the jar of glowing sea water Lentera Laut left on the jetty bench, once it is met
+                    new Hotspot { Id = "jar", At = V(509, 662), Label = Myths.LenteraLaut.TraceLabel, Area = R(-4, -6, 8, 9), Spot = V(-10, 26), Item = Myths.LenteraLaut.Trace, Text = Myths.LenteraLaut.TraceText, Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef
