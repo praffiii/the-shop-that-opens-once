@@ -1143,6 +1143,9 @@ namespace Shop
                     new Hotspot { Id = "rings", At = V(519, 745), Label = Myths.SiMataMalam.TraceLabel, Area = R(-5, -10, 10, 12), Spot = V(10, -4), Item = Myths.SiMataMalam.Trace, Text = Myths.SiMataMalam.TraceText, Chapters = new[] { Game.PostGame } },
                     // the jar of glowing sea water Lentera Laut left on the jetty bench, once it is met
                     new Hotspot { Id = "jar", At = V(509, 662), Label = Myths.LenteraLaut.TraceLabel, Area = R(-4, -6, 8, 9), Spot = V(-10, 26), Item = Myths.LenteraLaut.Trace, Text = Myths.LenteraLaut.TraceText, Chapters = new[] { Game.PostGame } },
+                    // the coconut Penyu Pulau's island let fall on the sand by the jetty's foot, once it is met, and its sprout
+                    new Hotspot { Id = "coconut", At = V(548, 608), Label = Myths.PenyuPulau.TraceLabel, Area = R(-5, -6, 10, 8), Spot = V(0, 10), Item = Myths.PenyuPulau.Trace, Text = Myths.PenyuPulau.TraceText, Chapters = new[] { Game.PostGame } },
+                    new Hotspot { Id = "sprout", At = V(548, 604), Label = Myths.PenyuPulau.GrownLabel, Area = R(-5, -10, 10, 14), Spot = V(0, 14), Item = Myths.PenyuPulau.Grows, Text = Myths.PenyuPulau.TraceText, Chapters = new[] { Game.PostGame } },
                 },
             },
             ["grove"] = new PlaceDef
