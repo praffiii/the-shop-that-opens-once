@@ -6,6 +6,8 @@ over a capture of the fishing scene in its own sky (bg/). What it painted is kep
 - <id>_risen.png + .json: him risen beside the jetty, cropped to what was painted, with { w, h, frames, x, y, water,
   hook }: x, y the crop's top-left in the scene, water the sea row he rises out of (rows from it down are the sea's:
   foam and what is under it), hook where the line ends at Father's brass hook.
+- <id>_leave.png + .json: when his painter has a <module>_leave module, his leaving as a strip of full 320 x 180 frames,
+  each cut out against the capture ({ w, h, frames, x, y }).
 - <id>_gaze.png + .json: his eye filling the frame, a strip of full 320 x 180 frames ({ w, h, frames, x, y }).
 - <id>_icon.png: the card's icon, the trace he leaves (icons.py).
 - ../book/<id>_plate.png: his gold page's plate, 112 x 90 of the risen frame round his head.
@@ -29,6 +31,7 @@ PLATE = (112, 90)
 MYTHS = {
     "naga_kabut": ("naga_kabut", "fog-morning.png", 150, (134, 8)),
     "si_mata_malam": ("si_mata_malam", "newmoon-night-clean.png", 134, (130, 78)),
+    "lentera_laut": ("lentera_laut", "fullmoon-night-clean.png", 142, (190, 58)),
 }
 
 
@@ -54,6 +57,19 @@ def risen(myth: str, module: str, bg_name: str, water: int, plate: tuple) -> Non
     Image.fromarray(canvas[py:py + PLATE[1], px:px + PLATE[0]], "RGB").save(BOOK / f"{myth}_plate.png")
 
 
+def leave(myth: str, module: str, bg_name: str) -> None:
+    if not (HERE / f"{module}_leave.py").exists():
+        return
+    frames = importlib.import_module(f"{module}_leave").frames()
+    bg = np.array(Image.open(HERE / "bg" / bg_name).convert("RGB"), dtype=np.uint8)
+    strip = []
+    for canvas in frames:
+        canvas = np.asarray(canvas, dtype=np.uint8)
+        painted = np.any(canvas != bg, axis=2)
+        strip.append(np.dstack([canvas, np.where(painted, 255, 0).astype(np.uint8)]))
+    write(f"{myth}_leave", np.concatenate(strip, axis=1), {"w": W, "h": H, "frames": len(strip), "x": 0, "y": 0})
+
+
 def gaze(myth: str) -> None:
     import gazes
     rgb = gazes.strip(myth)
@@ -70,6 +86,7 @@ def main() -> None:
     import icons
     for myth, (module, bg_name, water, plate) in MYTHS.items():
         risen(myth, module, bg_name, water, plate)
+        leave(myth, module, bg_name)
         gaze(myth)
         Image.fromarray(icons.ICONS[myth](), "RGBA").save(ART / f"{myth}_icon.png")
         print(f"mythics: baked {myth}")
