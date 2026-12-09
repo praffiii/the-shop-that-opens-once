@@ -24,6 +24,8 @@ namespace Shop
         static readonly Color32 SPale = new(238, 196, 204, 255), SMid = new(198, 128, 156, 255), SDeep = new(122, 62, 98, 255);
         static readonly Color32 SInk = new(34, 20, 46, 255), SShadow = new(44, 22, 56, 255);
         readonly Dictionary<string, int[]> mythFoot = new();
+        // Lentera Laut's lights and the plankton's glow, from its drawing (ArtSource/mythics/lentera_laut.py)
+        static readonly Color32 WGold = new(252, 226, 140, 255), WCyan = new(120, 230, 226, 255), WShadow = new(26, 32, 80, 255);
 
         /// <summary>A baked layer, its pixels top row first, a frame's size and a row's length, read once.</summary>
         (JObject Art, Color32[] Px, int W, int H, int Stride) MythArt(string name)
@@ -59,6 +61,10 @@ namespace Shop
                     MythHush(m, L, 1, t);
                     MythRisen(m, phase == MythPhase.Rise ? MythBeats.Up(k) : 1, false);
                     break;
+                case MythPhase.Leave when m.Dives:
+                    MythHush(m, L, 1 - MythBeats.Out(k), t);
+                    MythDive(m, k);
+                    break;
                 case MythPhase.Leave:
                     var gone = MythBeats.Out(k);
                     MythHush(m, L, 1 - gone, t);
@@ -75,6 +81,23 @@ namespace Shop
         {
             if (m == Myths.NagaKabut) NagaHumps(s, L, k, t);
             else if (m == Myths.SiMataMalam) SquidTip(k, t);
+            else if (m == Myths.LenteraLaut) WhaleLights(k, t);
+        }
+
+        // its lights in rows under the sea past the island, drifting toward the jetty and twinkling
+        void WhaleLights(float k, float t)
+        {
+            var on = Smooth(k, 0, 1.5f);
+            var head = Mathf.Lerp(300, 236, Smooth(k, 0, MythBeats.Sign));
+            for (var i = 0; i < 9; i++)
+            {
+                var (x, y) = (Pix.Round(head + i * 7 + Mathf.Sin(i * 1.7f) * 2), Horizon + 6 + i % 3 * 2 + Pix.Round(Mathf.Sin(t * .8f + i) * .6f));
+                var lit = on * (.55f + .45f * Mathf.Sin(t * 2.3f + i * 1.9f));
+                if (lit <= .15f || (uint)x >= W) continue;
+                var c = i % 3 == 1 ? WCyan : WGold;
+                screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], c, lit);
+                if (lit > .7f && x + 1 < W) screen.P[y * W + x + 1] = Pix.Mix(screen.P[y * W + x + 1], c, lit * .5f);
+            }
         }
 
         // a pale arm's tip curling up out of the sea in the lantern's light, then gone again
@@ -143,6 +166,26 @@ namespace Shop
             if (k <= 0) return;
             if (m == Myths.NagaKabut) NagaFog(L, k, t);
             else if (m == Myths.SiMataMalam) SquidInk(k, t);
+            else if (m == Myths.LenteraLaut) PlanktonRoad(k, t);
+        }
+
+        // the plankton lighting up in a road across the sea, from past the island to the jetty's end
+        void PlanktonRoad(float k, float t)
+        {
+            for (var y = Horizon + 2; y < H; y++)
+            {
+                var u = (y - Horizon) / (float)(H - Horizon); // 0 far, 1 near
+                var (mid, half) = (Mathf.Lerp(262, JettyEnd + 22, u), Mathf.Lerp(6, 46, u));
+                var reach = Smooth(k, u * .6f, u * .6f + .5f); // it lights from far to near
+                for (var x = Pix.Round(mid - half); x <= Pix.Round(mid + half); x++)
+                {
+                    if ((uint)x >= W) continue;
+                    var edge = 1 - Mathf.Abs(x - mid) / half;
+                    var speck = Pix.Hash(x * 7 + y * 131 + (int)(t * 3) * 17);
+                    var a = Mathf.Round(Mathf.Clamp01(edge * 1.6f) * reach * (speck > .55f ? .75f : .28f) * 4) / 4;
+                    if (a > 0) screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], speck > .93f ? WGold : WCyan, a);
+                }
+            }
         }
 
         // dark purple ink spreading out from under the lantern, swallowing the stars on the sea
@@ -189,7 +232,7 @@ namespace Shop
         void MythShadow(Myth m, Shot s, float k, float t)
         {
             var head = new Vector2(s.Land.x - 4 + s.MythLunge.x, s.Land.y + 4 + s.MythLunge.y);
-            var (len, shade) = m == Myths.NagaKabut ? (64, NShadow) : (48, SShadow);
+            var (len, shade) = m == Myths.NagaKabut ? (64, NShadow) : m == Myths.LenteraLaut ? (80, WShadow) : (48, SShadow);
             for (var i = 0; i < len; i++)
             {
                 var u = i / (float)len;
@@ -239,6 +282,26 @@ namespace Shop
                 }
             var hookAt = hook + new Vector2(0, Shift(Pix.Round(hook.x)));
             mythLine = leaving && up < .7f ? (new Vector2(hook.x + 18, Water + 14), 10, true) : (hookAt, 0, false);
+        }
+
+        /// <summary>His leaving's frame at seconds into it (fish/&lt;id&gt;_leave): his tail half out, raised before the moon,
+        /// then sliding under, then gone (-1).</summary>
+        public static int DiveFrame(float k) => k < 1 ? 0 : k < 2.6f ? 1 : k < 3.6f ? 2 : -1;
+
+        // his tail rising and diving, each frame of it dissolving in over the last; the line slack, the hook free on it
+        void MythDive(Myth m, float k)
+        {
+            mythLine = (new Vector2(JettyEnd + 20, Water + 14), 10, true);
+            var frame = DiveFrame(k);
+            if (frame < 0) return;
+            var (_, px, w, h, stride) = MythArt(m.Id + "_leave");
+            var cover = frame == 0 ? Smooth(k, 0, .5f) : 1;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    var c = px[y * stride + frame * w + x];
+                    if (c.a >= 128 && Pix.Dither(x, y) < cover) screen.P[y * W + x] = c;
+                }
         }
 
         // each column of a risen drawing: its lowest painted row above the sea row, in the scene
