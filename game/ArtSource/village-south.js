@@ -328,6 +328,21 @@
     return { img: b.canvas(), ax: 2, ay: 31, lit: [[1, 2, 3, 4]] };
   }
 
+  /* turtleCoconut(), turtleSprout(): the coconut Penyu Pulau's island let fall on the sand once it is met
+     (Place.FollowStory), and the sprout it grows into a few days later: a husk in the palm's brown, inked, the sprout's
+     two first leaves in the island's green. */
+  function turtleCoconut() {
+    const rows = ['.bbbb.', 'bycbbd', 'bcbbdd', '.bddd.'], key = { b: '#967846', c: '#ccb070', y: '#e6d8ae', d: '#685034' };
+    const out = inked(rows[0].length, rows.length, b => stamp(b, rows, 0, 0, key));
+    return { img: out.canvas(), ax: 4, ay: rows.length + 1 };
+  }
+  function turtleSprout() {
+    const rows = ['l....l', 'hl..lh', '.llgl.', '...g..', '...g..', '.bbgb.', 'bycbbd', 'bcbbdd', '.bddd.'],
+      key = { l: '#76b856', h: '#b8e082', g: '#78964a', b: '#967846', c: '#ccb070', y: '#e6d8ae', d: '#685034' };
+    const out = inked(rows[0].length, rows.length, b => stamp(b, rows, 0, 0, key));
+    return { img: out.canvas(), ax: 4, ay: rows.length + 1 };
+  }
+
   /* ---------- buildings ---------- */
   /* lighthouse(): the small fog lighthouse, 72 x 186: a white tower banded red on a plinth over sea boulders, a gallery
      with a rail and a brass fog horn, the glass lamp room (lit), a red dome with a fish weather vane.
@@ -628,5 +643,5 @@
     return { img: out.canvas(), ax: W >> 1, ay: H };
   }
 
-  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, squidRings, whaleJar, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
+  Object.assign(VIL, { jetty, jettyBench, gigiTooth, nagaScale, squidRings, whaleJar, turtleCoconut, turtleSprout, boat, rowboat, lighthouse, saltStore, arloHome, theoStudio, ropeBridgeRemains, rockStack, coffeeStall, cafeTable, mintClump, beachProps: { shell, driftwood, fishRack, nets, saltHeaps, catchCrates } });
 })();

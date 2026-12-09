@@ -260,9 +260,11 @@ namespace Shop
             // and what each later mythic left behind once he is met
             foreach (var m in Myths.All) // what each left, and its glow at night if it has one
             {
-                var left = Game.Chapter == Game.PostGame && Catches.Met(m.Id) != null;
-                World.ShowItemIfAny(m.Trace, left);
-                World.ShowItemIfAny(m.Trace + "_lit_0", left);
+                var met = Game.Chapter == Game.PostGame ? Catches.Met(m.Id) : null;
+                var grown = m.Grows != null && met != null && Game.Day >= met.MetDay + Myth.GrowDays; // and what it grew into
+                World.ShowItemIfAny(m.Trace, met != null && !grown);
+                World.ShowItemIfAny(m.Trace + "_lit_0", met != null && !grown);
+                if (m.Grows != null) World.ShowItemIfAny(m.Grows, grown);
             }
         }
 

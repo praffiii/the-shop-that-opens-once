@@ -691,6 +691,9 @@
         at('squid_rings', V.squidRings(), 519, 758, { walk: true });
         // Lentera Laut's jar of glowing sea water on the jetty bench's far end, once it is met (Place.FollowStory)
         at('whale_jar', V.whaleJar(), 509, 687, { walk: true });
+        // Penyu Pulau's coconut washed up on the sand east of the jetty's foot, and the sprout it grows into (Place.FollowStory)
+        at('turtle_coconut', V.turtleCoconut(), 548, 612, { walk: true });
+        at('turtle_sprout', V.turtleSprout(), 548, 612, { walk: true });
         at('boat_0', V.boat(1), 590, 740, { walk: true }); at('boat_1', V.boat(2), 380, 770, { walk: true }); at('rowboat', V.rowboat(), 430, 680, { walk: true });
       },
       // the salt works on the sand: two shallow pans, a rim of packed wet sand round beds raked into rows of salt
