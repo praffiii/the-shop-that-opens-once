@@ -46,7 +46,7 @@ namespace Shop
             public string Kept;
             public Bait Bait = Bait.Cacing;
             public string Rod = FishData.Rods[0], Float = FishData.Floats[0];
-            public int Told, ToldDay, RodDay, EscapedDay, HookDay, Tales, TaleDay;
+            public int Told, ToldDay, RodDay, EscapedDay, HookDay, Tales, TaleDay, Lost, LostHome, LostDay;
             public bool ToldGigi;
             public Dictionary<string, Mythic> Mythics = new();
         }
@@ -185,6 +185,27 @@ namespace Shop
             Write();
         }
 
+        /// <summary>How many of the things lost at sea (<see cref="LostThings.All"/>) have come up, how many are home with
+        /// their owners, and the day the last came up.</summary>
+        public static int Lost => S.Lost;
+        public static int LostHome => S.LostHome;
+        public static int LostDay => S.LostDay;
+
+        /// <summary>The next lost thing has come up today.</summary>
+        public static void FindLost(int day)
+        {
+            S.Lost++;
+            S.LostDay = day;
+            Write();
+        }
+
+        /// <summary>The lost thing Satria carries is home.</summary>
+        public static void HomeLost()
+        {
+            S.LostHome++;
+            Write();
+        }
+
         /// <summary>The night Raja Muara last got away (0 for never): he does not rise again that night.</summary>
         public static int EscapedDay => S.EscapedDay;
 
@@ -251,6 +272,8 @@ namespace Shop
             if (!Enum.IsDefined(typeof(Bait), read.Bait)) read.Bait = Bait.Cacing;
             read.Told = Mathf.Clamp(read.Told, 0, RajaMuara.MemoryCount);
             read.Tales = Mathf.Clamp(read.Tales, 0, Myths.All.Length);
+            read.Lost = Mathf.Clamp(read.Lost, 0, LostThings.All.Length);
+            read.LostHome = Mathf.Clamp(read.LostHome, 0, read.Lost);
             if (!FishData.Rods.Contains(read.Rod) || read.Rod == FishData.FathersRod && read.RodDay <= 0) read.Rod = FishData.Rods[0];
             if (!FishData.Floats.Contains(read.Float)) read.Float = FishData.Floats[0];
             return read;
