@@ -208,6 +208,78 @@ namespace Shop.Tests
         }
 
         [Test]
+        public void HisBeatsPoseTheCastAsTheMock()
+        {
+            void Is(GigiPhase phase, float t, string courier, string arlo, float pull = 0, bool? strain = null)
+            {
+                var c = GigiBeats.Cast(phase, t, pull);
+                Assert.AreEqual(courier, c.Courier, $"Satria at {phase} {t}");
+                if (arlo != null) Assert.AreEqual(arlo, c.Arlo, $"Arlo at {phase} {t}");
+                if (strain is { } s) Assert.AreEqual(s, c.Strain, $"straining at {phase} {t}");
+            }
+            Is(GigiPhase.Fin, 1, "idle", "startled");
+            Is(GigiPhase.Breath, .5f, "idle", "talk");
+            Is(GigiPhase.Bite, .2f, "reel", "startled");
+            Is(GigiPhase.Fight, 2, "reel", "haul", .8f, true);
+            Is(GigiPhase.Rise, .7f, "slip", "startled");
+            Is(GigiPhase.Rise, 1.2f, "knocked", "startled");
+            Is(GigiPhase.Rise, 7, "knocked", null);
+            Is(GigiPhase.Rise, 8, "rise", "talk");
+            Is(GigiPhase.Rise, 9, "idle", null);
+            Is(GigiPhase.Rise, 10.5f, "shield", "shield");
+            Is(GigiPhase.Rise, 12, "tired", "talk");
+            Is(GigiPhase.Lepas, .1f, "slip", "startled");
+            Is(GigiPhase.Lepas, 1.5f, "tired", "idle");
+            Is(GigiPhase.Slack, .1f, "tired", null);
+            Assert.AreNotEqual("startled", GigiBeats.Cast(GigiPhase.Slack, .1f, 0).Arlo, "nothing was hooked: no start");
+        }
+
+        [Test]
+        public void TheSwimNeverJumps()
+        {
+            const float dt = 1 / 240f;
+            foreach (var fight in new[] { .5f, 4, 30 })
+                foreach (var away in new[] { false, true })
+                {
+                    var path = new List<(GigiPhase, float)> { (GigiPhase.Fin, 6), (GigiPhase.Breath, 3), (GigiPhase.Bite, 1), (GigiPhase.Fight, fight) };
+                    if (away) path.Add((GigiPhase.Lepas, GigiBeats.Lepas));
+                    else path.AddRange(new[] { (GigiPhase.Coil, GigiBeats.Coil), (GigiPhase.Rise, GigiBeats.Card) });
+                    float last = -1;
+                    foreach (var (phase, length) in path)
+                        for (var t = 0f; t < length; t += dt)
+                        {
+                            var v = GigiBeats.Speed(phase, t);
+                            Assert.IsFalse(float.IsNaN(v) || v < 0, $"{phase} {t}: {v}");
+                            if (last >= 0) Assert.LessOrEqual(Mathf.Abs(v - last), 9.4f * dt * 60, $"{phase} {t}: the wave's speed jumps from {last} to {v}");
+                            last = v;
+                        }
+                }
+            Assert.AreEqual(GigiBeats.Speed(GigiPhase.Bite, 1), GigiBeats.Speed(GigiPhase.Fight, 0), "the bite ramps up to the fight's speed");
+            Assert.AreEqual(GigiBeats.Speed(GigiPhase.Coil, GigiBeats.Coil), GigiBeats.Speed(GigiPhase.Rise, 0), "the coil slows to the rise's");
+        }
+
+        [Test]
+        public void TheJawsAndTailShakeTheFrame()
+        {
+            Assert.AreEqual(0, GigiBeats.Shake(GigiPhase.Rise, 5));
+            float Most(float from) { var m = 0f; for (var t = from; t < from + .1f; t += .01f) m = Mathf.Max(m, Mathf.Abs(GigiBeats.Shake(GigiPhase.Rise, t))); return m; }
+            Assert.Greater(Most(GigiBeats.SnapEnd), .5f, "the jaws slam");
+            Assert.Greater(Most(GigiBeats.TailEnd - .05f), .5f, "the tail slaps the sea");
+            Assert.AreEqual(0, GigiBeats.Shake(GigiPhase.Rise, GigiBeats.FadeEnd));
+        }
+
+        [Test]
+        public void WithoutArloOnlySatriaPlays()
+        {
+            foreach (GigiPhase phase in System.Enum.GetValues(typeof(GigiPhase)))
+                for (var t = 0f; t < 13; t += .05f)
+                {
+                    var x = GigiBeats.Aim(phase, t, t % 1).ArloX;
+                    Assert.That(x, Is.InRange(100f, 170f), $"Arlo's feet at {phase} {t}");
+                }
+        }
+
+        [Test]
         public void HisLayersAndSoundsAreExported()
         {
             foreach (var layer in new[] { "fin", "shadow", "rise", "eye", "tail" })
