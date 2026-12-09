@@ -266,6 +266,34 @@ namespace Shop
                     new Side("point", "The barb is filed down. It never needed to hold."),
                 },
             },
+            // the post-game's lost things, lifted from the sea after Senandung Senja's song, carried home to their owners
+            ["bottle_letter"] = new Keepsake
+            {
+                Name = "Letter in a bottle",
+                Sides = new[]
+                {
+                    new Side("bottle", "Sea glass worn cloudy, a cork in its neck. A letter rolled up inside, tied with red thread."),
+                    new Side("letter", "HELEN, it says at the top, and at its foot: M., 1952. It is not mine to read."),
+                },
+            },
+            ["nora_ring"] = new Keepsake
+            {
+                Name = "Silver ring",
+                Sides = new[]
+                {
+                    new Side("", "A silver ring with a little sea-blue stone. Small, for a small hand."),
+                    new Side("", "Worn thin at the back, the way a weaver's ring wears."),
+                },
+            },
+            ["train_whistle"] = new Keepsake
+            {
+                Name = "Wooden train whistle",
+                Sides = new[]
+                {
+                    new Side("", "A wooden whistle, a little engine carved along its side."),
+                    new Side("", "Its mouthpiece is chewed. Some child loved it."),
+                },
+            },
         };
 
         // the day's post goes in the bag like anything else
