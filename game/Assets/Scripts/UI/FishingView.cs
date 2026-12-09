@@ -87,6 +87,9 @@ namespace Shop
         public bool Breath => breath;
         /// <summary>Si Gigi Batu is the fish now, from the wait he rises in till he is met or gone again.</summary>
         public bool Gigi => gigi;
+        /// <summary>A later mythic is the fish now (<see cref="Myths"/>), from the wait he comes in till he is met or gone
+        /// again; else null.</summary>
+        public Myth Myth => myth;
         /// <summary>The calm his held breath lays over the storm (0 to 1): no rain, no swell, no lightning, no storm sound.</summary>
         public float Calm => calm;
         /// <summary>Arlo's last line in the bubble (English), for tests.</summary>
@@ -155,6 +158,12 @@ namespace Shop
         float calm, swim, sinceBite;
         int calming;
         bool hooked; // he was on the line when he got away (the line jerks), not a missed bite (it just goes slack)
+        // a later mythic is this cast's fish (or may be, till each re-ask), when in the wait his sign came, where the float
+        // was then (Naga Kabut drags it aside), and the beat posed last frame, for the kicks
+        Myth myth;
+        float? signFrom;
+        Vector2Int signLand;
+        (MythPhase Phase, float T)? mythWas;
         // when a dozing cast's underwater sequence starts, in seconds into its Waiting (null for a surface cast)
         float? belowFrom;
 
@@ -229,6 +238,7 @@ namespace Shop
             (film, subText, subLeft, Below, belowFrom) = (new FishingFilm(), null, 0, null, null);
             (king, breath, Line, gaveHook) = (false, false, null, false);
             (gigi, finFrom, calm, calming) = (false, null, 0, 0);
+            (myth, signFrom) = (null, null);
             layers.Hide();
             scene.Clear();
             shot.Land = Lands[1];
@@ -278,7 +288,7 @@ namespace Shop
 
         void OnDisable() // however the view goes, the music, the storm's sound and its lightning come back
         {
-            (gigi, calm, calming) = (false, 0, 0);
+            (gigi, calm, calming, myth) = (false, 0, 0, null);
             Unstill();
         }
 
@@ -320,10 +330,12 @@ namespace Shop
             if (!gaveHook && SiGigiBatu.FitDue) await FitHook();
             if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
             if (SiGigiBatu.TaleDue(arlo, dozing)) await TellTale();
+            if (Myths.TaleDue(arlo, dozing)) await TellMythTale();
 
             Enter(Beat.Waiting);
             king = RajaMuara.Rises(arlo, dozing);
             (gigi, finFrom) = (SiGigiBatu.Rises(dozing), null);
+            (myth, signFrom) = (gigi ? null : Myths.Rising(dozing), null);
             Species fish = null;
             (FishSize size, int cm, Morph morph) roll = default;
             float wait;
@@ -343,6 +355,7 @@ namespace Shop
                 twitches = rng.Next(2) == 0 ? new[] { Range(new Vector2(1, wait - .5f)) } : new[] { Range(new Vector2(1, wait / 2)), Range(new Vector2(wait / 2, wait - .5f)) };
             }
             if (gigi) (wait, twitches) = (Mathf.Max(wait, GigiFin + GigiBreath + 1), Array.Empty<float>()); // nothing touches the float: he is coming
+            if (myth != null) (wait, twitches) = (Mathf.Max(wait, MythBeats.Sign + MythBeats.Breath + 1), Array.Empty<float>());
             var said = false;
             while (tau < wait)
             {
@@ -369,6 +382,18 @@ namespace Shop
                     (Sound.Hush, Sound.Still, Lightning.Held) = (true, true, true);
                     if (arlo) Speak(SiGigiBatu.Breath);
                 }
+                // a later mythic's sign, then the held breath, each asked again: the sky may have turned
+                if (myth != null && signFrom == null && tau >= wait - MythBeats.Breath - MythBeats.Sign && MythStays())
+                {
+                    (signFrom, signLand) = (tau, shot.Land);
+                    Sound.Play("rumble");
+                    if (arlo) Speak(myth.Sign);
+                }
+                if (myth != null && !breath && tau >= wait - MythBeats.Breath && MythStays())
+                {
+                    (breath, Sound.Hush) = (true, true);
+                    if (arlo) Speak(myth.Breath);
+                }
                 if (woke && belowFrom != null) (fish, belowFrom) = (null, null); // woken, back to the surface: the bite rolls its own fish
                 Below = belowFrom is { } from && tau >= from ? tau - from : null;
                 foreach (var t in twitches)
@@ -377,7 +402,7 @@ namespace Shop
                         Sound.Play("tick");
                         scene.Ring(shot.Land);
                     }
-                if (!said && !king && !gigi && tau > LongWait)
+                if (!said && !king && !gigi && myth == null && tau > LongWait)
                 {
                     said = true;
                     Say(JettyMoment.LongWait);
@@ -386,6 +411,7 @@ namespace Shop
 
             if (king) return await Encounter();
             if (gigi) return await GigiEncounter();
+            if (myth != null) return await MythEncounter();
             if (fish == null) (fish, roll) = (NextFish(), default);
             if (belowFrom == null) roll = FishTable.Roll(fish, rng);
             var (size, cm, morph) = roll;
@@ -583,6 +609,81 @@ namespace Shop
             return true;
         }
 
+        // A later mythic's bite after the held breath: answered and reeled in on his own bar, he rises out of the sea with
+        // Father's brass hook in his jaw, looks into Satria's eyes, and leaves; missed or let go, he is gone till his sky
+        // comes again. None of it is a catch.
+        async Awaitable<bool> MythEncounter()
+        {
+            (breath, shot.Fish, rare, lost) = (false, null, false, false);
+            Enter(Beat.Bite);
+            ShowPanel("kaget", 1.4f);
+            Sound.Play("rumble");
+            scene.Splash(shot.Land, 14, 1.6f, .2f);
+            var answered = false;
+            for (var left = MythBeats.Bite; left > 0 && !answered; left -= Mathf.Min(Time.deltaTime, ReelBar.MaxStep))
+            {
+                await Step();
+                answered = Pressed;
+            }
+            if (!answered) return await MythAway(false);
+            if (!await Fight(myth.Reel)) return await MythAway(true);
+
+            Enter(Beat.Rising);
+            while (tau < MythBeats.Card)
+            {
+                var before = tau;
+                await Step();
+                bool At(float s) => before < s && tau >= s;
+                if (At(.45f))
+                {
+                    Sound.Play("gigi_surge");
+                    scene.Splash(shot.Land + new Vector2Int(18, 0), 24, 2.2f);
+                }
+                if (At(.7f) && arlo) Speak(myth.Rise);
+                if (At(MythBeats.GazeOut)) Sound.Play("dive");
+                if (At(MythBeats.GazeOut + .5f) && arlo) Speak(myth.Leaving);
+            }
+            Catches.Meet(myth.Id, Game.Day); // met, even if the game quits on the card
+            var (title, words, footer) = myth.MetCard;
+            await ShowGift("fish/" + myth.Id + "_icon", title, words, footer);
+            (myth, Sound.Hush) = (null, false);
+            Enter(Beat.Ready);
+            return true;
+        }
+
+        // He goes with the line jerked off him (hooked) or slack after a missed bite; Father's hook stays on it, and
+        // Arlo says nothing.
+        async Awaitable<bool> MythAway(bool wasHooked)
+        {
+            hooked = wasHooked;
+            Enter(Beat.Diving);
+            Sound.Play("dive");
+            scene.Ring(shot.Land, 20);
+            ShowPanel("kecewa", 1.8f);
+            Catches.Escape(Game.Day);
+            await Until(MythBeats.Away);
+            (myth, Sound.Hush, lost) = (null, false, true);
+            Enter(Beat.Ready);
+            return true;
+        }
+
+        // the mythic of this cast is still coming: asked again, as the sky and the hour may have turned
+        bool MythStays()
+        {
+            if (!Myths.Rises(myth, dozing)) myth = null;
+            return myth != null;
+        }
+
+        // Arlo tells the next mythic's tale, as he tells a memory: told only once its last line is said.
+        async Awaitable TellMythTale()
+        {
+            Enter(Beat.Telling);
+            var talk = Main.Instance.Talk;
+            foreach (var line in Myths.NextTale.Tale) await talk.Say("Arlo", "arlo", line);
+            talk.Close();
+            Catches.TellMythTale(Game.Day);
+        }
+
         // Father's brass hook tied back on his rod, once: the card, and Arlo's line with it when he is here. Fitted before
         // the card shows, so a game quit on the card counts it; the float waits on the water meanwhile, as for a memory.
         async Awaitable FitHook()
@@ -718,7 +819,7 @@ namespace Shop
         async Awaitable<bool> Stow()
         {
             film = new FishingFilm(); // leaving cuts the film: nothing of it over the wave going back
-            (king, breath, gigi, calm, calming) = (false, false, false, 0, 0);
+            (king, breath, gigi, calm, calming, myth) = (false, false, false, 0, 0, null);
             Unstill();
             Enter(Beat.Stowing);
             await Until(StowSeconds);
@@ -819,6 +920,7 @@ namespace Shop
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed, film.Amount, film.Amount > 0 ? SoftRadius(film.Now.Zoom) * film.Amount : 0);
             var shake = State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
             if (shot.Gigi is { } phase && film.Amount == 0) shake += Pix.Round(GigiBeats.Shake(phase, shot.GigiT) * Mathf.Sin(Time.time * 88)); // the jaws' slam, the tail's slap
+            if (shot.MythBeat is { } beat && shot.Myth is { } m && film.Amount == 0) shake += Pix.Round(MythBeats.Shake(beat, shot.MythT, m.Awe) * Mathf.Sin(Time.time * 88)); // a fearsome one's breach
             if (subLeft > 0 && (subLeft -= Time.deltaTime * Speed) <= 0) subText = null;
             layers.Show(film, caption, subText, shake * scale);
             if (waving == null) hints.gameObject.SetActive(film.Amount == 0); // no keys over the film
@@ -933,6 +1035,7 @@ namespace Shop
             }
             if (king) KingPose(s);
             if (gigi) GigiPose(s);
+            if (myth != null) MythPose(s);
             s.Calm = calm;
             if (s.Held) s.Flop = Flop();
             React(s);
@@ -1033,15 +1136,76 @@ namespace Shop
             }
         }
 
+        // A later mythic's beat and its seconds now: the sign, the breath, the bite, the fight and the met sequence, or his
+        // getting away; null between his beats.
+        (MythPhase Phase, float T)? MythNow() => State switch
+        {
+            Beat.Waiting when breath => (MythPhase.Breath, tau - (signFrom ?? tau) - MythBeats.Sign),
+            Beat.Waiting when signFrom is { } came => (MythPhase.Sign, tau - came),
+            Beat.Bite => (MythPhase.Bite, tau),
+            Beat.Fighting => (MythPhase.Fight, tau),
+            Beat.Rising => MythBeats.Met(tau),
+            Beat.Diving => (MythPhase.Away, tau),
+            _ => null,
+        };
+
+        // A later mythic's beats (MythBeats): his shadow's lunge from where the bar's fish is, the float dragged aside or
+        // under, the line to him, and who does what on the jetty.
+        void MythPose(Shot s)
+        {
+            if (MythNow() is not { } now) return;
+            var (phase, t) = now;
+            var dt = Time.deltaTime * Speed;
+            if (phase == MythPhase.Fight && Bar is { } b)
+            {
+                var k = b.FishY / (ReelBar.Column - b.FishHeight);
+                lungeX.Step(14 - k * 22, 60, 14, dt);
+                lungeY.Step(2 * Mathf.Sin(tau * 2.3f), 60, 14, dt);
+                pull.Step(b.InZone ? .3f : 1, 40, 12, dt);
+            }
+            (s.Myth, s.MythBeat, s.MythT, s.MythLunge) = (myth, phase, t, new Vector2(lungeX.Value, lungeY.Value));
+            var c = MythBeats.Cast(phase, t, pull.Value, myth.Awe, hooked);
+            (s.Courier, s.Frame, s.Strain) = (c.Courier, c.Frame, c.Strain);
+            if (arlo) (s.Arlo, s.ArloFrame) = (c.Arlo, c.ArloFrame);
+            if (myth == Myths.NagaKabut && phase != MythPhase.Sign) // the float dragged aside in the held breath, not down
+                s.Land = new Vector2Int(signLand.x - Pix.Round(14 * Mathf.SmoothStep(0, 1, phase == MythPhase.Breath ? t / MythBeats.Breath : 1)), signLand.y);
+            switch (phase)
+            {
+                case MythPhase.Bite:
+                    (s.Under, s.Dip, s.Sag) = (null, t < .25f ? 3 : null, 0);
+                    break;
+                case MythPhase.Fight or MythPhase.Rise or MythPhase.Gaze or MythPhase.Leave:
+                    (s.Under, s.Dip) = (null, null);
+                    break;
+                case MythPhase.Away:
+                    (s.Dip, s.Sag) = (0, 14);
+                    break;
+            }
+        }
+
         // Satria's and Arlo's springs pulled to the beat's aims, shoved at its moments, and clamped as the mock clamps them;
         // the rod bent by the line's tension, or straight at its angle once the line is slack.
         void GigiReact(Shot s, GigiPhase phase, float t)
         {
-            var dt = Time.deltaTime;
             if (gigiWas == null) (arloX.Value, arloSquash.Value, rodTension.Value, rodAngle.Value) = (GigiBeats.ArloAt, 1, 0, -.55f);
             var kick = GigiBeats.Kick(phase, gigiWas is { } was && was.Phase == phase ? was.T : -1, t);
             gigiWas = (phase, t);
-            var (a, k, d) = (GigiBeats.Aim(phase, t, pull.Value), GigiBeats.Stiff, GigiBeats.Damp);
+            Springs(s, GigiBeats.Aim(phase, t, pull.Value), kick);
+        }
+
+        // A later mythic's beats move the same springs as Si Gigi Batu's.
+        void MythReact(Shot s, MythPhase phase, float t)
+        {
+            if (mythWas == null) (arloX.Value, arloSquash.Value, rodTension.Value, rodAngle.Value) = (GigiBeats.ArloAt, 1, 0, -.55f);
+            var kick = MythBeats.Kick(phase, mythWas is { } was && was.Phase == phase ? was.T : -1, t, myth.Awe, hooked);
+            mythWas = (phase, t);
+            Springs(s, MythBeats.Aim(phase, t, pull.Value, myth.Awe, hooked), kick);
+        }
+
+        void Springs(Shot s, GigiAim a, GigiAim kick)
+        {
+            var dt = Time.deltaTime;
+            var (k, d) = (GigiBeats.Stiff, GigiBeats.Damp);
             (lean.Velocity, squash.Velocity, step.Velocity, arloLean.Velocity) = (lean.Velocity + kick.Lean, squash.Velocity + kick.Squash, step.Velocity + kick.Step, arloLean.Velocity + kick.ArloLean);
             (arloSquash.Velocity, arloX.Velocity, rodTension.Velocity, rodAngle.Velocity) = (arloSquash.Velocity + kick.ArloSquash, arloX.Velocity + kick.ArloX, rodTension.Velocity + kick.RodTension, rodAngle.Velocity + kick.RodAngle);
             lean.Step(a.Lean, k.Lean, d.Lean, dt);
@@ -1076,7 +1240,12 @@ namespace Shop
                 GigiReact(s, now.Phase, now.T);
                 return;
             }
-            (gigiWas, lungeX, lungeY, pull) = (null, default, default, default); // nothing of him carried to the next cast
+            if (myth != null && MythNow() is { } mn)
+            {
+                MythReact(s, mn.Phase, mn.T);
+                return;
+            }
+            (gigiWas, mythWas, lungeX, lungeY, pull) = (null, null, default, default, default); // nothing of him carried to the next cast
             float t = Time.time, cl = 0, ct = 0, al = 0;
             switch (State)
             {
