@@ -449,6 +449,25 @@ namespace Shop.Tests
             Assert.IsTrue(FishingTest.Node(main, "shade").GetComponent<UnityEngine.UI.Image>().enabled, "the wave has gone before the card holds the view still");
         });
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheCardFadesOutWhenDismissed() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            Hooked();
+            await FishingTest.Open(main);
+            await FishingTest.Until(() => main.Fishing.Gift != null, "the fitting card");
+            Time.captureDeltaTime = .02f; // even frames, so the fade is seen part way
+            var fade = FishingTest.Node(main, "gift").GetComponent<CanvasGroup>();
+            await FishingTest.Until(() => fade.alpha >= 1, "the card faded in");
+            await FishingTest.Press(Key.Space);
+            Assert.That(fade.alpha, Is.InRange(.01f, .99f), "fading out, not gone in a frame");
+            Assert.IsNotNull(main.Fishing.Gift, "still the card while it fades");
+            var end = Time.time + .6f;
+            await FishingTest.Until(() => main.Fishing.Gift == null, "the card gone");
+            Assert.Less(Time.time, end, "gone within 0.6 s");
+            Time.captureDeltaTime = 0;
+        });
+
         [Test]
         public void TheTaleIsDueTheDayAfterTheFitting() => RajaMuaraTest.Saved(() =>
         {
