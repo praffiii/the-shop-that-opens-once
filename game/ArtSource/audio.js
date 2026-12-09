@@ -156,7 +156,7 @@
     lantern_out: 'A lantern going out, one low warm note', waves: 'Waves breaking on the rocks', chain: 'A chain and padlock coming off a door', tea: 'Tea poured into a clay cup', projector: 'An 8mm projector rattling', shutter: 'An 8mm camera cranked and clicking', thunder: 'Thunder rolling', drip: 'Water dripping into a tin bucket', vault: 'A vault door unbolted and swinging open', ledger: 'A ledger page turned', seal: 'A wax seal cracking', unfold: 'A letter unfolded', run: 'Running feet', start_whistle: 'A starting whistle', radio_static: 'Radio static', radio_hum: 'A radio humming, tuned in', musicbox: "Mother's music box playing", tear: 'Paper tearing', flutter: 'Paper scraps fluttering away', train: 'The old engine steaming down the line', cheer: 'The village cheering', stamp: 'A stamp thumped down',
     crank: 'A music box crank winding a notch', mbox_1: 'A music-box note', mbox_2: 'A music-box note', mbox_3: 'A music-box note', mbox_4: 'Two quick music-box notes', klangg: 'A spring twanging loose', stall: 'A music box running down', drawer: 'A hidden catch clicking, a drawer sliding out', rip: 'Paper ripping', crumple: 'Paper crumpling',
     radio_crackle: 'Radio static crackling', radio_howl: 'A radio howling', radio_tone: 'A clean tone on the radio', keroncong: 'Keroncong on an old radio', ink_spill: 'Ink spilling', wax_press: 'A wax seal pressed',
-    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', rumble: 'A deep rumble under the water', dive: 'Something huge diving with a heavy ring of water', gigi_thrum: 'A low thrum under the sea', gigi_surge: 'A huge body bursting up out of the sea', gigi_jaws: 'Great stone jaws closing', gigi_slap: 'A huge tail slapping down on the sea', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
+    cast: 'A rod swung and the line cast', zip: 'Fishing line running off the reel', plop: 'A float landing on the water', bite: 'A fish striking with a splash', reel: 'A reel clicking round', reel_fast: 'A reel clicking round fast', snap: 'A fishing line snapping', land: 'A fish landed, flapping on the boards', rumble: 'A deep rumble under the water', dive: 'Something huge diving with a heavy ring of water', gigi_thrum: 'A low thrum under the sea', gigi_surge: 'A huge body bursting up out of the sea', gigi_jaws: 'Great stone jaws closing', gigi_slap: 'A huge tail slapping down on the sea', whale_song: 'A whale singing, long and low under the sea', book_open: 'A journal opened', book_close: 'A journal shut', page_turn: 'A page turned',
   };
 
   const FX = {
@@ -693,6 +693,23 @@
       s._noise(t + 0.08, { type: 'highpass', f: 2200, vol: 0.2, dur: 0.03, atk: 0.001 });
       s._note(t + 0.08, 58, { vol: 0.13, dec: 0.5, atk: 0.003, glide: 0.55 }); // the thump through the boards
       s._noise(t + 0.18, { f: 2000, f2: 900, q: 0.8, vol: 0.16, atk: 0.06, dur: 0.42 }); // the spray falling back
+    },
+    // Lentera Laut: its song in the held breath, long moans gliding up and down over the hush of the sea, in place of the music
+    whale_song: (s, t) => {
+      const c = s.ctx, moan = (d, f0, f1, len) => { // one call: three partials gliding from f0 to f1, swelling in and dying away
+        const nodes = [];
+        let last;
+        for (const [r, a] of [[1, 1], [2, 0.35], [3.01, 0.12]]) {
+          const o = c.createOscillator(), g = c.createGain(), at = t + d;
+          o.frequency.setValueAtTime(f0 * r, at); o.frequency.exponentialRampToValueAtTime(f1 * r, at + len);
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.07 * a, at + len * 0.3); g.gain.exponentialRampToValueAtTime(1e-4, at + len);
+          o.connect(g).connect(s.fx); o.start(at); o.stop(at + len + 0.02);
+          nodes.push(o, g); last = o;
+        }
+        s._track(last, nodes);
+      };
+      [[0, 180, 240, 1.6], [1.3, 130, 104, 1.5], [2.5, 150, 280, 1.3], [3.6, 260, 170, 1.9]].forEach(([d, f0, f1, len]) => moan(d, f0, f1, len));
+      s._noise(t, { type: 'lowpass', f: 240, f2: 180, vol: 0.16, atk: 1.2, dur: 5.2 });
     },
     book_open: (s, t) => {
       s._noise(t, { f: 1800, f2: 3600, q: 0.8, vol: 0.2, atk: 0.04, dur: 0.22 });
