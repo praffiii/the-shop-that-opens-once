@@ -105,18 +105,11 @@ namespace Shop.Tests
         [Test]
         public void ItsTailRisesBeforeTheMoonAndDives()
         {
-            var scene = new FishingScene();
-            var tex = Art.Texture("fish/lentera_laut_leave");
-            var px = tex.GetPixels32();
-            // the fluke raised (frame 1) is where the drawing has it
-            var at = Enumerable.Range(30, 60).SelectMany(y => Enumerable.Range(200, 100).Select(x => (x, y)))
-                .First(p => px[(tex.height - 1 - p.y) * tex.width + FishingScene.W + p.x].a >= 128);
-            var (bare, raised) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Leave, 1.8f));
-            var want = px[(tex.height - 1 - at.y) * tex.width + FishingScene.W + at.x];
-            int Off(Color32 c) => Mathf.Abs(c.r - want.r) + Mathf.Abs(c.g - want.g) + Mathf.Abs(c.b - want.b);
-            var i = at.y * FishingScene.W + at.x;
-            Assert.Less(Off(raised[i]), Off(bare[i]) / 2, $"the fluke raised: {want} drawn as {raised[i]} under the moon's light, over {bare[i]}");
-            Assert.AreEqual(-1, FishingScene.DiveFrame(4), "then gone under");
+            var (scene, m) = (new FishingScene(), Myths.LenteraLaut);
+            var (bare, raised) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Leave, 3.6f));
+            MythsTest.Laid(m, FishingScene.MotionFrame(m, MythPhase.Leave, 3.6f), bare, raised);
+            bool Above(int x, int y) => x >= 228 && y < 140;
+            Assert.AreEqual(0, Changed(bare, Drawn(scene, MythPhase.Leave, m.Leave), Above), "then gone under");
         }
 
         [Test]

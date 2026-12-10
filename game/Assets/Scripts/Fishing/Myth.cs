@@ -28,8 +28,10 @@ namespace Shop
         public bool Awe;
         /// <summary>The sound in place of the hushed music through the held breath (null: the hush alone).</summary>
         public string Song;
-        /// <summary>He leaves by his tail rising and diving (fish/&lt;Id&gt;_leave), not by sinking back the way he rose.</summary>
-        public bool Dives;
+        /// <summary>His met sequence in motion (fish/&lt;Id&gt;_motion, as the mythics-in-motion mock has it): seconds into
+        /// his rise when he breaks out of the sea, seconds from the reel's end to the cut to his eye (his rise and his
+        /// risen moments), and seconds of his leaving.</summary>
+        public float Boom, Up, Leave;
         public ReelKind Reel;
         /// <summary>What he leaves in the world once met: its world item, the label its hotspot shows, and its line.</summary>
         public string Trace, TraceLabel, TraceText;
@@ -67,6 +69,7 @@ namespace Shop
             Breath = "The lighthouse is gone. Don't move, son.",
             Rise = "Satria! Above you!",
             Leaving = "The fog let you go. It doesn't let everyone go.",
+            Boom = .55f, Up = 4.2f, Leave = 3.4f,
             Reel = ReelKind.Coil,
             Trace = "naga_scale", TraceLabel = "Big scale", TraceText = "Cold, and it shines like the inside of a shell.",
             TraceAt = "The jetty's rail",
@@ -87,6 +90,7 @@ namespace Shop
             Breath = "The lantern's going out. Don't move, son.",
             Rise = "Satria! The arms! Stay back!",
             Leaving = "It only wanted the light. Not us. Not tonight.",
+            Boom = 1.45f, Up = 7, Leave = 5.5f,
             Reel = ReelKind.Jerk,
             Trace = "squid_rings", TraceLabel = "Sucker rings",
             TraceText = "Round, as big as a palm. From something that held this post.",
@@ -108,7 +112,8 @@ namespace Shop
             Breath = "Hear that? Don't be afraid. Just keep still.",
             Rise = "Satria... it's Lentera Laut.",
             Leaving = "It's going home. Thank you, Lentera Laut.",
-            Awe = true, Song = "whale_song", Dives = true,
+            Awe = true, Song = "whale_song",
+            Boom = 1.7f, Up = 7.2f, Leave = 7,
             Reel = ReelKind.Gentle,
             Trace = "whale_jar", TraceLabel = "Glowing jar",
             TraceText = "The water still glows. As if it left a little of its light.",
@@ -131,6 +136,7 @@ namespace Shop
             Rise = "Satria... the island has a face.",
             Leaving = "Go well, old one. Bring our island back tomorrow.",
             Awe = true, Song = "flutter",
+            Boom = 1.6f, Up = 7.2f, Leave = 7,
             Reel = ReelKind.Heavy,
             Trace = "turtle_coconut", TraceLabel = "Washed-up coconut", TraceText = "From the island that swims.",
             TraceAt = "The sand by the jetty's foot",

@@ -1,13 +1,14 @@
 using System.Linq;
+using UnityEngine;
 
 namespace Shop
 {
     /// <summary>
     /// Senandung Senja, the ant mermaid with a fish's tail, as the project-3 mock has her: never a catch and never a
-    /// minigame. In the post-game she sings from her rock off the jetty's end at a dusk without rain: first at the first
-    /// dusk Satria fishes once Si Gigi Batu is met, then again two to four days after (from the seed). Her song takes the
-    /// place of the fishing music; once it is over she gives a hint at the first mythic not yet met, and slips back into
-    /// the sea. Her song is recorded as a mythic met (<see cref="Catches.Met"/>), the first day she was heard and one more
+    /// minigame. In the post-game she sings from the sea off the jetty's end at a dusk without rain: first at the first
+    /// dusk Satria fishes once Si Gigi Batu is met, then again two to four days after (from the seed). She comes up to
+    /// her waist and sings treading water; her song takes the place of the fishing music; once it is over she gives a
+    /// hint at the first mythic not yet met, and leaps back into the sea like a dolphin. Her song is recorded as a mythic met (<see cref="Catches.Met"/>), the first day she was heard and one more
     /// sighting for each song after it, so her journal page is a gold one.
     /// </summary>
     public static class Senandung
@@ -17,8 +18,9 @@ namespace Shop
         public const string Arlo = "She sings to whoever is listening. Lucky us.";
         /// <summary>Her line once every mythic is met.</summary>
         public const string AllMet = "You've met them all now. So this evening I sang just for you.";
-        /// <summary>Seconds of her visit: her song, her words after it, and gone by Gone.</summary>
-        public const float Song = 20, Speaking = 5, Gone = Song + Speaking + 2.5f;
+        /// <summary>Seconds of her visit (fish/senandung_senja_motion, 15 frames a second): coming up, her song (her
+        /// singing film twice), her words after it (her looking at Satria twice), her leap, and gone by Gone.</summary>
+        public const float Come = 2.4f, Song = 20.8f, Speaking = 5.2f, Dive = 4, SongEnd = Come + Song, Gone = SongEnd + Speaking + Dive;
         /// <summary>Every word her page and her visit write.</summary>
         public static readonly string[] Words = { Name, Epithet, Weather, Songs, Arlo, AllMet };
 
@@ -48,8 +50,21 @@ namespace Shop
         /// <summary>Her hint after the song: at the first mythic not yet met, in the order of Arlo's tales.</summary>
         public static string Hint => Myths.All.FirstOrDefault(m => Catches.Met(m.Id) == null)?.Hint ?? AllMet;
 
-        /// <summary>Her frame at seconds into her visit: singing (0-3, her mouth on the notes), the song over, looking at
-        /// Satria (4), slipped off the rock (5), then gone (-1).</summary>
-        public static int Frame(float t) => t < Song ? (int)(t / .45f) % 4 : t < Song + Speaking ? 4 : t < Gone ? 5 : -1;
+        /// <summary>Her film's frame at seconds into her visit: coming up, singing (looped), looking at Satria (looped),
+        /// her leap, then gone (-1).</summary>
+        public static int Frame(float t)
+        {
+            int come = Frames(Come), sing = Frames(Song / 2), look = Frames(Speaking / 2), f = (int)(t * Fps + .001f); // a frame boundary falls on its frame, not a float hair before
+            if (t < Come) return Mathf.Min(f, come - 1);
+            if (t < SongEnd) return come + (f - come) % sing;
+            if (t < SongEnd + Speaking) return come + sing + (f - Frames(SongEnd)) % look;
+            return t < Gone ? come + sing + look + Mathf.Min(f - Frames(SongEnd + Speaking), Frames(Dive) - 1) : -1;
+        }
+
+        /// <summary>She is singing at seconds into her visit.</summary>
+        public static bool Singing(float t) => t >= Come && t < SongEnd;
+
+        const int Fps = 15;
+        static int Frames(float s) => Mathf.RoundToInt(s * Fps);
     }
 }

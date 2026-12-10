@@ -259,13 +259,48 @@ def draw_palm(arr, bx, by, height, lean=3, fronds=None, coconuts=True):
     put_px(arr, tx + 1, ty, GRASS_HI)
 
 
-def paint():
+def paint(head=0.0, blink=0.0, paddle=0.0, palms=None, chop=0.0):
+    """Paint the risen turtle. The defaults are the baked still; the rest pose it for animation:
+    head turns the head about the top of the neck in degrees (positive dips the beak), the neck bending with it;
+    blink closes the eye (0..1); paddle turns the near flipper's tip in degrees, curling from a still shoulder (positive lifts it);
+    palms is a time in seconds that sways each palm on its own beat; chop is the foam's phase."""
     bg_img = Image.open(BG_PATH).convert("RGB")
     bg = np.array(bg_img, dtype=np.uint8)
     out = bg.copy()
 
     art = np.zeros((H, W, 4), dtype=np.uint8)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    PIV = (244.0, 96.0)
+    hc, hs = math.cos(math.radians(head)), math.sin(math.radians(head))
+
+    def Hp(p, w=1.0):
+        """A head point in its posed place; w < 1 turns it only partly (the neck between head and shell)."""
+        if head == 0.0 or w <= 0:
+            return p
+        c, s_ = (hc, hs) if w >= 1 else (math.cos(math.radians(head * w)), math.sin(math.radians(head * w)))
+        dx, dy = p[0] - PIV[0], p[1] - PIV[1]
+        return (PIV[0] + dx * c - dy * s_, PIV[1] + dx * s_ + dy * c)
+
+    def Np(p):  # the neck bends: fully with the head at its top, not at all at the shell
+        return Hp(p, min(1.0, max(0.0, (258.0 - p[0]) / 30.0)) ** 1.2)
+
+    def rest(x, y):  # where a posed head pixel sat in the still, for its shading
+        if head == 0.0:
+            return x, y
+        dx, dy = x - PIV[0], y - PIV[1]
+        return PIV[0] + dx * hc + dy * hs, PIV[1] - dx * hs + dy * hc
+
+    yy_r = rest(xx, yy)[1]
+    def Fw(x):  # how much of the stroke a flipper point takes: none at the shoulder, all at the tip
+        return min(1.0, max(0.0, (266.0 - x) / 56.0)) ** 1.3
+
+    def Fp(p):  # the flipper curls through its stroke rather than swinging as a board
+        if paddle == 0.0:
+            return p
+        a = math.radians(-paddle * Fw(p[0]))
+        dx, dy = p[0] - 262.0, p[1] - 128.0
+        return (262.0 + dx * math.cos(a) - dy * math.sin(a), 128.0 + dx * math.sin(a) + dy * math.cos(a))
 
     # Midday sun upper-right at (255, 15) -> light direction (+0.48, -0.78, +0.40)
     lx, ly, lz = 0.48, -0.78, 0.40
@@ -352,17 +387,17 @@ def paint():
     # =========================================================================
     # NOTE: neck_top goes RIGHT->LEFT (shell to skull), neck_bot goes LEFT->RIGHT (jaw to chest)
     # so `neck_top + neck_bot` forms one clean, non-self-intersecting thick curved neck!
-    neck_top = catmull_rom([
+    neck_top = catmull_rom([Np(p) for p in [
         (262, 112), (253, 104), (248, 95), (245, 86), (241, 79)
-    ], steps=12)
-    neck_bot = catmull_rom([
+    ]], steps=12)
+    neck_bot = catmull_rom([Np(p) for p in [
         (218, 99), (221, 109), (228, 120), (237, 128), (250, 131), (264, 128)
-    ], steps=12)
+    ]], steps=12)
     neck_poly = neck_top + neck_bot
     neck_mask = poly_mask(neck_poly) & above_water
 
     # Neck centerline spine for cylindrical directional upper-right lighting
-    neck_spine = catmull_rom([(256, 120), (243, 112), (235, 102), (231, 90)], steps=16)
+    neck_spine = catmull_rom([Np(p) for p in [(256, 120), (243, 112), (235, 102), (231, 90)]], steps=16)
     spine_arr = np.array(neck_spine, dtype=np.float32)
     ny_idx, nx_idx = np.nonzero(neck_mask)
 
@@ -424,7 +459,7 @@ def paint():
         [(236, 126), (244, 126), (251, 123)],
     ]
     for wpts in wrinkle_curves:
-        wc = catmull_rom(wpts, steps=8)
+        wc = catmull_rom([Np(p) for p in wpts], steps=8)
         for x, y in wc:
             xi, yi = int(round(x)), int(round(y - 1))
             if 0 <= xi < W and 0 <= yi < H and neck_mask[yi, xi] and not neck_shell_shadow[yi, xi]:
@@ -448,7 +483,7 @@ def paint():
         [(246, 101), (250, 100), (252, 105), (248, 107)],
     ]
     for sc in neck_scales:
-        sm = poly_mask(sc) & neck_mask & ~neck_shell_shadow
+        sm = poly_mask([Np(p) for p in sc]) & neck_mask & ~neck_shell_shadow
         fill_mask(art, outer_edge(sm) & neck_mask & ~neck_shell_shadow, SKIN_MID)
         fill_mask(art, sm, SKIN_LIGHT)
         ys_s, xs_s = np.nonzero(sm)
@@ -456,10 +491,10 @@ def paint():
             fill_mask(art, sm & (xx >= xs_s.mean()) & (yy <= ys_s.mean()), SKIN_HI)
 
     # Trailing wet sea-moss & barnacles on thick lower neck
-    draw_polyline(art, [(234, 114), (233, 119), (235, 123)], SHELL_MOSS, mask=neck_mask)
-    draw_polyline(art, [(235, 115), (234, 119)], SHELL_MOSS_HI, mask=neck_mask)
-    draw_barnacle(art, 241, 119, size=1, clip_mask=neck_mask)
-    draw_barnacle(art, 237, 124, size=1, clip_mask=neck_mask)
+    draw_polyline(art, [Np(p) for p in [(234, 114), (233, 119), (235, 123)]], SHELL_MOSS, mask=neck_mask)
+    draw_polyline(art, [Np(p) for p in [(235, 115), (234, 119)]], SHELL_MOSS_HI, mask=neck_mask)
+    draw_barnacle(art, *(int(round(v)) for v in Np((241, 119))), size=1, clip_mask=neck_mask)
+    draw_barnacle(art, *(int(round(v)) for v in Np((237, 124))), size=1, clip_mask=neck_mask)
 
     # =========================================================================
     # LAYER 3: DOMED CARAPACE (SHELL) OVERLAPPING THE NECK ROOT!
@@ -662,13 +697,13 @@ def paint():
     # =========================================================================
     # LAYER 5: NEAR FRONT FLIPPER (LONG WING-LIKE SEA-TURTLE PADDLE!)
     # =========================================================================
-    flip_lead = catmull_rom([
+    flip_lead = catmull_rom([Fp(p) for p in [
         (258, 126), (245, 130), (231, 137), (217, 146), (207, 154)
-    ], steps=14)
-    flip_trail = catmull_rom([
+    ]], steps=14)
+    flip_trail = catmull_rom([Fp(p) for p in [
         (207, 154), (214, 157), (231, 152), (250, 144), (267, 136), (277, 130)
-    ], steps=14)
-    flip_poly = flip_lead + flip_trail + [(258, 126)]
+    ]], steps=14)
+    flip_poly = flip_lead + flip_trail + [Fp((258, 126))]
     flip_mask = poly_mask(flip_poly)
 
     flip_wl = np.interp(np.arange(W, dtype=np.float32), [0, 220, 240, 260, 280, 320], [139, 140, 139, 137, 136, 135])
@@ -701,6 +736,8 @@ def paint():
         (231, 138, 2.5, 1.6, -0.55),
     ]
     for fcx, fcy, frx, fry, frot in flip_scales:
+        if paddle != 0.0:
+            (fcx, fcy), frot = Fp((fcx, fcy)), frot - math.radians(paddle * Fw(fcx))
         sm = ell_mask(fcx, fcy, frx, fry, frot) & flip_above
         fill_mask(art, outer_edge(sm) & flip_above, SKIN_DARK)
         fill_mask(art, sm, THROAT_LIGHT)
@@ -727,7 +764,7 @@ def paint():
     # =========================================================================
     # LAYER 6: BIG, CHUNKY, NOBLE SEA-TURTLE HEAD (PROUD BROW & HOOKED BEAK!)
     # =========================================================================
-    head_outline = catmull_rom([
+    head_outline = catmull_rom([Hp(p) for p in [
         (246, 80),   # rear occiput flowing seamlessly into thick dorsal neck!
         (238, 72),   # sleek noble parietal crest
         (226, 70),   # broad frontal crown
@@ -742,25 +779,26 @@ def paint():
         (240, 100),  # broad cheek / jaw hinge
         (247, 91),   # muscular rear cheek blending seamlessly into thick neck
         (246, 80),
-    ], steps=10)
+    ]], steps=10)
     head_mask = poly_mask(head_outline)
 
-    beak_poly = catmull_rom([
+    beak_poly = catmull_rom([Hp(p) for p in [
         (214, 80), (210, 83), (208, 88), (209, 95), (213, 95),
         (212, 98), (216, 103), (225, 103), (226, 97), (221, 93), (217, 89), (214, 80)
-    ], steps=8)
+    ]], steps=8)
     beak_mask = poly_mask(beak_poly) & head_mask
 
     cx_h, cy_h, rx_h, ry_h = 228.0, 86.0, 22.0, 17.5
     h_ys, h_xs = np.nonzero(head_mask)
-    for y_i, x_i in zip(h_ys, h_xs):
+    for y_p, x_p in zip(h_ys, h_xs):
+        x_i, y_i = rest(x_p, y_p)
         ux_h = (x_i - cx_h) / rx_h
         vy_h = (y_i - cy_h) / ry_h
         nz_h = math.sqrt(max(0.08, 1.0 - 0.62 * ux_h * ux_h - 0.62 * vy_h * vy_h))
         nl = math.sqrt(ux_h * ux_h + vy_h * vy_h + nz_h * nz_h)
         nd = (ux_h / nl) * lx + (vy_h / nl) * ly + (nz_h / nl) * lz
 
-        if beak_mask[y_i, x_i]:
+        if beak_mask[y_p, x_p]:
             if y_i >= 96:
                 if y_i <= 97 and x_i < 221:
                     col = BEAK_DEEP
@@ -790,7 +828,7 @@ def paint():
                 col = SKIN_DARK
             else:
                 col = SKIN_DEEP
-        art[y_i, x_i] = col
+        art[y_p, x_p] = col
 
     # Subtle, painterly polygonal cranial plates
     head_scutes = [
@@ -802,7 +840,7 @@ def paint():
         [(230, 90), (238, 90), (240, 97), (232, 97)],
     ]
     for hsc in head_scutes:
-        sm = poly_mask(hsc) & head_mask & ~beak_mask
+        sm = poly_mask([Hp(p) for p in hsc]) & head_mask & ~beak_mask
         if not sm.any():
             continue
         seam = outer_edge(sm) & head_mask & ~beak_mask
@@ -816,52 +854,56 @@ def paint():
                 art[y_i, x_i] = SKIN_DEEP
         lit_in = sm & (~np.roll(sm, 1, 0) | ~np.roll(sm, -1, 1))
         for y_i, x_i in zip(*np.nonzero(lit_in)):
-            if y_i < 86:
+            if yy_r[y_i, x_i] < 86:
                 art[y_i, x_i] = SKIN_HI
-            elif y_i < 94:
+            elif yy_r[y_i, x_i] < 94:
                 art[y_i, x_i] = SKIN_LIGHT
 
     # Weathered beak ridge + dark nostril
-    draw_polyline(art, [(213, 83), (216, 88), (219, 92)], BEAK_DARK, mask=beak_mask)
-    draw_polyline(art, [(209, 86), (211, 84)], BEAK_HI, mask=beak_mask)
-    put_px(art, 210, 86, INK)
-    put_px(art, 211, 86, BEAK_DEEP)
+    draw_polyline(art, [Hp(p) for p in [(213, 83), (216, 88), (219, 92)]], BEAK_DARK, mask=beak_mask)
+    draw_polyline(art, [Hp(p) for p in [(209, 86), (211, 84)]], BEAK_HI, mask=beak_mask)
+    put_px(art, *Hp((210, 86)), INK)
+    put_px(art, *Hp((211, 86)), BEAK_DEEP)
 
     # Expressive, calm, ancient mouth line curving from hooked beak tip to wise corner
-    mouth_pts = catmull_rom([
+    mouth_pts = catmull_rom([Hp(p) for p in [
         (209, 95), (214, 96), (219, 97), (225, 97), (228, 96)
-    ], steps=8)
+    ]], steps=8)
     draw_polyline(art, mouth_pts, INK, mask=head_mask)
     for x, y in mouth_pts[4:-2]:
         put_px(art, x, y + 1, BEAK_LIGHT)
 
     # --- HEAVY-LIDDED, ANCIENT, SOULFUL WET EYE (GAZING GENTLY AT SATRIA!) ---
     ex, ey = 220, 84
-    eye_socket = ell_mask(ex, ey, 5.4, 3.6, -0.06)
+    if head != 0.0:
+        ex, ey = Hp((ex, ey))
+    tilt = math.radians(head)
+    eye_socket = ell_mask(ex, ey, 5.4, 3.6, -0.06 + tilt)
     fill_mask(art, eye_socket, SKIN_DEEP)
 
-    iris_mask = ell_mask(ex, ey + 0.3, 4.2, 2.7, -0.05)
+    iris_mask = ell_mask(ex, ey + 0.3, 4.2, 2.7, -0.05 + tilt)
     fill_mask(art, iris_mask, IRIS_MID)
-    fill_mask(art, iris_mask & (yy >= ey + 1), IRIS_HI)
-    fill_mask(art, iris_mask & (yy <= ey - 1), IRIS_DEEP)
+    fill_mask(art, iris_mask & (yy_r >= 84 + 1), IRIS_HI)
+    fill_mask(art, iris_mask & (yy_r <= 84 - 1), IRIS_DEEP)
 
     pupil_mask = ell_mask(ex - 0.9, ey + 0.5, 2.0, 2.1) & iris_mask
     fill_mask(art, pupil_mask, PUPIL)
     put_px(art, ex + 1, ey, EYE_CATCH)       # crisp sunlit catchlight!
     put_px(art, ex - 2, ey + 1, IRIS_HI)     # warm amber rim glow
 
-    lid_upper = catmull_rom([(214, 83), (218, 80), (223, 80), (226, 83)], steps=8)
+    lid_upper = catmull_rom([Hp(p) for p in [(214, 83), (218, 80), (223, 80), (226, 83)]], steps=8)
     draw_polyline(art, [(x, y - 2.1) for x, y in lid_upper[2:-2]], SKIN_HI, mask=head_mask)
     draw_polyline(art, [(x, y - 1.1) for x, y in lid_upper], SKIN_LIGHT, mask=head_mask)
-    lid_fill = poly_mask(lid_upper + [(226, 82), (220, 81), (214, 82)])
+    lid_edge = [Hp(p) for p in [(226, 82 + 5 * blink), (220, 81 + 7 * blink), (214, 82 + 5 * blink)]]
+    lid_fill = poly_mask(lid_upper + lid_edge)
     fill_mask(art, lid_fill, SKIN_DARK)
-    draw_polyline(art, [(214, 82), (220, 81), (226, 83)], INK)
+    draw_polyline(art, [Hp(p) for p in [(214, 82 + 5 * blink), (220, 81 + 7 * blink), (226, 83 + 4 * blink)]], INK)
 
-    lid_lower = catmull_rom([(215, 86), (220, 88), (225, 87)], steps=6)
+    lid_lower = catmull_rom([Hp(p) for p in [(215, 86), (220, 88), (225, 87)]], steps=6)
     draw_polyline(art, lid_lower, SKIN_DARK, mask=head_mask)
     draw_polyline(art, [(x, y + 1) for x, y in lid_lower], SKIN_LIGHT, mask=head_mask)
 
-    draw_barnacle(art, 239, 96, size=1, clip_mask=head_mask)
+    draw_barnacle(art, *(int(round(v)) for v in Hp((239, 96))), size=1, clip_mask=head_mask)
 
     # =========================================================================
     # LAYER 7: CRISP 1PX #2A1B22 INK OUTLINE (SILHOUETTE + KEY ANATOMICAL OVERLAPS!)
@@ -879,9 +921,9 @@ def paint():
     ], steps=12)
     draw_polyline(art, front_overlap, INK)
     # 2. Jawline cleanly overlapping the thick wrinkled throat (not slicing the back of neck!)
-    jaw_overlap = catmull_rom([
+    jaw_overlap = catmull_rom([Hp(p) for p in [
         (216, 103), (228, 103), (237, 100)
-    ], steps=10)
+    ]], steps=10)
     draw_polyline(art, jaw_overlap, INK)
     # 3. Above-water front flipper leading edge crisp ink
     flip_ink = outer_edge(flip_above) & (yy < flip_wl[None, :] - 1) & ~cara_mask
@@ -895,14 +937,21 @@ def paint():
         put_px(art, gx, gy - 1, GRASS_HI)
 
     # Three swaying miniature tropical palms rooted seamlessly into the grassy crown!
-    draw_palm(art, 278, 80, height=11, lean=-2, coconuts=False, fronds=[
+    def palm(arr, bx, by, height, lean=3, fronds=None, coconuts=True):
+        if palms is not None:
+            sway = 1.6 * math.sin(2 * math.pi * palms / 2.6 + bx * 0.09)
+            fronds = [(a, b, c + round(sway * 1.3), d, e) for a, b, c, d, e in fronds]
+            lean += round(sway)
+        draw_palm(arr, bx, by, height, lean, fronds, coconuts)
+
+    palm(art, 278, 80, height=11, lean=-2, coconuts=False, fronds=[
         (-4, -2, -7, 1, False),
         (-2, -3, -4, -3, True),
         (1, -4, 3, -3, True),
         (4, -2, 7, 1, True),
         (-3, 0, -5, 3, False),
     ])
-    draw_palm(art, 294, 76, height=19, lean=3, coconuts=True, fronds=[
+    palm(art, 294, 76, height=19, lean=3, coconuts=True, fronds=[
         (-6, -3, -10, 2, False),
         (-4, -5, -7, -3, True),
         (0, -6, 2, -6, True),
@@ -910,7 +959,7 @@ def paint():
         (6, -1, 10, 3, True),
         (-4, 0, -8, 4, False),
     ])
-    draw_palm(art, 308, 77, height=14, lean=3, coconuts=True, fronds=[
+    palm(art, 308, 77, height=14, lean=3, coconuts=True, fronds=[
         (-5, -3, -8, 1, False),
         (-3, -4, -5, -3, True),
         (1, -5, 4, -4, True),
@@ -935,7 +984,9 @@ def paint():
         (292, 131, 3, 1, False),
         (308, 131, 3, 1, False),
     ]
-    for dx, dy0, dlen, gap, extra_drop in drip_specs:
+    for n_d, (dx, dy0, dlen, gap, extra_drop) in enumerate(drip_specs):
+        if n_d < 3 and head != 0.0:
+            dx, dy0 = (int(round(v)) for v in Hp((dx, dy0)))
         for k in range(dlen):
             put_px(art, dx, dy0 + k, DRIP_HI if k % 2 == 0 else DRIP_MID)
         put_px(art, dx, dy0 + dlen + gap, DRIP_HI)
@@ -950,7 +1001,7 @@ def paint():
     ]
     for x_start, x_end, y_off in foam_segs:
         for x in range(x_start, x_end):
-            wave = int(round(math.sin(x * 0.24) * 0.9 + math.cos(x * 0.5) * 0.4))
+            wave = int(round(math.sin(x * 0.24 + chop) * 0.9 + math.cos(x * 0.5 - 1.3 * chop) * 0.4))
             yw = int(round(water_y[x])) + y_off + wave
             if 0 <= yw < H:
                 put_px(art, x, yw, FOAM_HI)
@@ -978,6 +1029,8 @@ def paint():
     # LAYER 9: FATHER'S BRASS HOOK IN BEAK CORNER (the game draws the line)
     # =========================================================================
     hook_x, hook_y = 223, 97
+    if head != 0.0:
+        hook_x, hook_y = (int(round(v)) for v in Hp((hook_x, hook_y)))
 
     # Gleaming Father's Brass Hook in the corner of the beak at (223, 97)
     hook_pixels = [

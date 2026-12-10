@@ -864,7 +864,7 @@ def paint():
         (254, 163),
         (264, 182),
     ], steps=14)
-    dome_poly = dome_top + [(266, 184), (56, 184)]
+    dome_poly = dome_top + [(266, H + 4), (56, H + 4)]  # down past the canvas foot
     dome_mask = make_poly_mask(dome_poly) & (~fg_all)
 
     # 5A. Broad sculptural 3D mantle-dome shading

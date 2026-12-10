@@ -111,12 +111,12 @@ namespace Shop.Tests
             Assert.AreEqual("2×", Named("myth_rod").text, "songs heard");
         });
 
-        // one frame of her: seconds into her visit (null: not there), on the rock at a clear dusk
+        // one frame of her: seconds into her visit (null: not there), at a clear dusk
         static Color32[] Drawn(FishingScene scene, float? singer)
         {
             var shot = new Shot();
             shot.Clear();
-            (shot.Rock, shot.Singer, shot.Rod, shot.Land) = (true, singer, FishingView.RestRod, new Vector2Int(150, 147));
+            (shot.Singer, shot.Rod, shot.Land) = (singer, FishingView.RestRod, new Vector2Int(150, 147));
             scene.Draw(shot, FishLight.Now(Phase.Dusk, 0, default, 2), "ayah", "merahputih", 0);
             return scene.Texture.GetPixels32();
         }
@@ -124,18 +124,22 @@ namespace Shop.Tests
         static int Changed(Color32[] a, Color32[] b) => a.Where((c, i) => !c.Equals(b[i]) && i % FishingScene.W >= 240).Count();
 
         [Test]
-        public void SheSingsOnHerRockThenSlipsOffIt()
+        public void SheSingsFromTheSeaThenLeapsBackIntoIt()
         {
-            var scene = new FishingScene();
-            var rock = Drawn(scene, null);
-            Assert.AreEqual(Senandung.Frame(.1f), 0, "singing");
-            Assert.AreNotEqual(Senandung.Frame(.1f), Senandung.Frame(.7f), "her song moves her");
-            Assert.AreEqual(4, Senandung.Frame(Senandung.Song + .5f), "the song over, she looks at Satria");
-            Assert.AreEqual(5, Senandung.Frame(Senandung.Song + Senandung.Speaking + .5f), "and slips off the rock");
+            var parts = Art.Json("fish/senandung_senja_motion")["parts"].Select(p => (int)p).ToArray();
+            Assert.AreEqual(new[] { 36, 156, 39, 60 }, parts, "coming up, singing, looking at Satria, her leap");
+            Assert.AreEqual(0, Senandung.Frame(0), "coming up");
+            Assert.AreEqual(36, Senandung.Frame(Senandung.Come), "then singing");
+            Assert.AreEqual(Senandung.Frame(Senandung.Come + .5f), Senandung.Frame(Senandung.Come + Senandung.Song / 2 + .5f), "her song is her singing film twice");
+            Assert.AreEqual(36 + 156, Senandung.Frame(Senandung.SongEnd), "the song over, she looks at Satria");
+            Assert.AreEqual(36 + 156 + 39, Senandung.Frame(Senandung.SongEnd + Senandung.Speaking), "then leaps");
+            Assert.AreEqual(36 + 156 + 39 + 59, Senandung.Frame(Senandung.Gone - .01f), "into the sea");
             Assert.AreEqual(-1, Senandung.Frame(Senandung.Gone), "then gone");
-            Assert.Greater(Changed(rock, Drawn(scene, 1)), 200, "her on the rock");
-            Assert.Greater(Changed(Drawn(scene, Senandung.Song + Senandung.Speaking + .5f), Drawn(scene, 1)), 100, "off it");
-            Assert.AreEqual(0, Changed(rock, Drawn(scene, Senandung.Gone)), "only her rock left");
+            Assert.IsTrue(Senandung.Singing(Senandung.Come + 1) && !Senandung.Singing(1) && !Senandung.Singing(Senandung.SongEnd), "notes only while she sings");
+            var (scene, sea) = (new FishingScene(), (Color32[])null);
+            sea = Drawn(scene, null);
+            Assert.Greater(Changed(sea, Drawn(scene, Senandung.Come + 1)), 200, "her, treading water off the jetty's end");
+            Assert.AreEqual(0, Changed(sea, Drawn(scene, Senandung.Gone)), "then only the sea: no rock at any hour");
         }
     }
 }

@@ -355,7 +355,11 @@ def draw_water_sheet(canvas, pts, clip_mask, cyan_tint=False, protect=None):
 # =============================================================================
 # MAIN COMPOSITION: LENTERA LAUT — RISE BEAT
 # =============================================================================
-def paint():
+def paint(spout=1.0, lean=0.0, fin=0.0, blink=0.0, glow=None, chop=0.0):
+    """Paint the risen whale. The defaults are the baked still; the rest pose it for animation:
+    spout scales the blow toward the blowhole (0 hides it) and lean bends it sideways; fin turns the
+    pectoral fin in degrees at its tip, curling from a still shoulder (positive lifts the tip); blink closes the eye (0..1);
+    glow is a time in seconds: a swell of light runs from head to tail once per 3.2 s breath; chop is the foam's phase."""
     bg = np.array(Image.open(BG_PATH).convert("RGB"), dtype=np.uint8)
     canvas = bg.copy()
     fg_protect = build_foreground_mask(bg)
@@ -484,18 +488,29 @@ def paint():
     # Instead of solid mushroom blobs, sculpt a graceful twin-fountain V-spout
     # that shoots taut & silver-bright from the blowhole, then feathers into two
     # translucent arching mist plumes dissolving into moonlit droplets!
+    sw = 0.5 + 0.5 * spout
+
+    def S(p):
+        if spout == 1.0 and lean == 0.0:
+            return p
+        y = 105 + (p[1] - 105) * spout
+        return (241 + (p[0] - 241) * sw + lean * (105 - y) / 60.0, y)
+
+    def SY(y):
+        return y if spout == 1.0 else 105 - (105 - y) * spout
+
     spout_outer = np.zeros((H, W), dtype=bool)
     spout_mid   = np.zeros((H, W), dtype=bool)
     spout_hi    = np.zeros((H, W), dtype=bool)
 
     # Twin graceful arcing streams: left plume arcs gently toward (217, 48), right plume toward (247, 46)
     # Kept cleanly left of the background cloud puff at (253, 47)!
-    left_jet = catmull_rom([
+    left_jet = catmull_rom([S(p) for p in [
         (240, 105), (239, 91), (236, 76), (232, 62), (225, 51), (217, 49)
-    ], steps=14)
-    right_jet = catmull_rom([
+    ]], steps=14)
+    right_jet = catmull_rom([S(p) for p in [
         (242, 105), (242, 91), (242, 76), (242, 61), (244, 50), (247, 47)
-    ], steps=14)
+    ]], steps=14)
 
     for jet, is_right in [(left_jet, False), (right_jet, True)]:
         n_j = len(jet)
@@ -504,6 +519,9 @@ def paint():
             # Slender pressurized base widening softly into delicate feathered mist arches
             rx = 1.2 + (t ** 1.45) * 6.8
             ry = 1.8 + (t ** 1.30) * 4.4
+            if spout != 1.0:
+                rx *= sw
+                ry *= sw
             if t > 0.72:
                 # Feather & taper out gracefully at the drooping tips!
                 fade = 1.0 - (t - 0.72) / 0.35
@@ -515,24 +533,24 @@ def paint():
                 spout_hi |= ell_mask(jx + rx * 0.26, jy - 0.3, max(0.7, rx * 0.38), max(0.9, ry * 0.42))
 
     # Central rising core wisps connecting the V-fork (airy, NOT a thick solid blob)
-    center_wisp = catmull_rom([(241, 104), (240, 86), (238, 68), (235, 53), (233, 44)], steps=10)
+    center_wisp = catmull_rom([S(p) for p in [(241, 104), (240, 86), (238, 68), (235, 53), (233, 44)]], steps=10)
     for i, (wx, wy) in enumerate(center_wisp):
         t = i / max(1, len(center_wisp) - 1)
-        rx = 1.4 + t * 4.8 * (1.0 - 0.35 * t)
-        ry = 2.0 + t * 3.4
+        rx = (1.4 + t * 4.8 * (1.0 - 0.35 * t)) * (sw if spout != 1.0 else 1)
+        ry = (2.0 + t * 3.4) * (sw if spout != 1.0 else 1)
         spout_outer |= ell_mask(wx, wy, rx, ry)
         if t < 0.78:
             spout_mid |= ell_mask(wx + 0.5, wy, rx * 0.58, ry * 0.55)
 
     moon_clear = ell_mask(250, 22, 15, 15)
     # Feather the upper outer mist with organic horizontal pixel wisps (zero hard cloud outline!)
-    wisp_cut = (yy < 64) & (((xx.astype(int) * 3 + yy.astype(int) * 5) % 7 == 0) & (~spout_mid))
-    spout_clip = (yy <= 105) & (~fg_protect) & (~moon_clear)
+    wisp_cut = (yy < SY(64)) & (((xx.astype(int) * 3 + yy.astype(int) * 5) % 7 == 0) & (~spout_mid))
+    spout_clip = (yy <= 105) & (~fg_protect) & (~moon_clear) & (spout > 0)
     spout_outer = (spout_outer & spout_clip) & (~wisp_cut)
     spout_mid   = spout_mid & spout_clip
     spout_hi    = spout_hi & spout_clip
 
-    base_dense = yy >= 76
+    base_dense = yy >= SY(76)
     blend_flat(canvas, spout_outer & (~base_dense), SPOUT_SHADOW, 0.34, protect=fg_protect)
     blend_flat(canvas, spout_outer & base_dense,    SPOUT_MID,    0.58, protect=fg_protect)
     blend_flat(canvas, spout_mid   & (~base_dense), SPOUT_LIGHT,  0.52, protect=fg_protect)
@@ -541,17 +559,19 @@ def paint():
     blend_flat(canvas, spout_hi    & base_dense,    SPOUT_HI,     0.86, protect=fg_protect)
 
     # Bright silver-cream moonlit rim highlights on the right side facing the full moon (broken, airy!)
-    spout_r_rim = spout_mid & (~np.roll(spout_mid, -1, 1)) & (xx >= 238) & (yy <= 96) & ((yy.astype(int) % 2) == 0)
+    spout_r_rim = spout_mid & (~np.roll(spout_mid, -1, 1)) & (xx >= 238 + lean * 0.15) & (yy <= SY(96)) & ((yy.astype(int) % 2) == 0)
     canvas[spout_r_rim] = SPOUT_WARM
 
     # Pressurized twin silver jet core rising directly out of the blowhole
-    for ky in range(74, 105):
-        t = (105 - ky) / 31.0
-        px_l = int(round(240 - t * 1.4))
-        px_r = int(round(242 + t * 0.4))
-        put(canvas, px_l, ky, SPOUT_LIGHT if ky < 84 else SPOUT_HI, fg_protect)
-        put(canvas, px_r, ky, SPOUT_WARM if ky > 86 else SPOUT_HI, fg_protect)
-        if ky > 82:
+    core_h = int(round(31 * spout))
+    for ky in range(105 - core_h, 105):
+        t = (105 - ky) / (31.0 * spout)
+        bend = 0 if lean == 0.0 else int(round(lean * (105 - ky) / 60.0))
+        px_l = int(round(240 - t * 1.4)) + bend
+        px_r = int(round(242 + t * 0.4)) + bend
+        put(canvas, px_l, ky, SPOUT_LIGHT if ky < SY(84) else SPOUT_HI, fg_protect)
+        put(canvas, px_r, ky, SPOUT_WARM if ky > SY(86) else SPOUT_HI, fg_protect)
+        if ky > SY(82):
             put(canvas, (px_l + px_r) // 2, ky, SPOUT_HI, fg_protect)
 
     # Delicate arching silver mist droplets fanning off the twin plume tips
@@ -561,7 +581,9 @@ def paint():
         (249, 50), (250, 56), (247, 58), (249, 63), (246, 67),
         (228, 71), (245, 74), (235, 47),
     ]
-    for sx, sy in spray_droplets:
+    for sx, sy in (spray_droplets if spout > 0 else []):
+        if spout != 1.0 or lean != 0.0:
+            sx, sy = (int(round(v)) for v in S((sx, sy)))
         col = SPOUT_WARM if sx >= 238 else SPOUT_HI
         put(canvas, sx, sy, col, fg_protect)
         if sy < 58 and (sx + sy) % 2 == 0:
@@ -764,7 +786,10 @@ def paint():
         (-2,  2, WHALE_LIGHT), (-1,  2, WHALE_LIGHT), (0,  2, WHALE_LIGHT), (1,  2, WHALE_LIGHT), (2,  2, WHALE_MID), (3,  1, WHALE_LIGHT), (4,  1, WHALE_DARK),
         (-1,  3, WHALE_ABYSS), (0,  3, WHALE_ABYSS), (1,  3, WHALE_ABYSS),
     ]
+    lid = -2 + 3.0 * blink
     for dx, dy, ecol in eye_pixels:
+        if blink > 0 and -2 <= dy <= 1 and abs(dx) <= 3:
+            ecol = EYE_SOCKET if dy == round(lid) else (WHALE_MID if dy < lid else ecol)
         px_i, py_i = ex + dx, ey + dy
         if 0 <= px_i < W and 0 <= py_i < H and whale_mask[py_i, px_i]:
             put(canvas, px_i, py_i, ecol, fg_protect)
@@ -846,17 +871,24 @@ def paint():
         (308, 120, 0.9, 0.7,  0.00, False),
     ]
 
+
+    def lamp(cv, cx, cy, rx, ry, rot, *a, **k):
+        if glow is not None:
+            f = 1 + 0.3 * math.sin(2 * math.pi * glow / 3.2 - (cx - 200) * 0.07)
+            rx, ry = rx * f, ry * f
+        draw_lantern_photophore(cv, cx, cy, rx, ry, rot, *a, **k)
+
     for cx_l, cy_l, rx_l, ry_l, rot_l, is_w in head_and_stars:
-        draw_lantern_photophore(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
+        lamp(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
                                 protect=fg_protect, warm=is_w)
     for cx_l, cy_l, rx_l, ry_l, rot_l, is_w in row1_lamps:
-        draw_lantern_photophore(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
+        lamp(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
                                 protect=fg_protect, warm=is_w, air_glow=True)
     for cx_l, cy_l, rx_l, ry_l, rot_l, is_w in row2_lamps:
-        draw_lantern_photophore(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
+        lamp(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
                                 protect=fg_protect, warm=is_w)
     for cx_l, cy_l, rx_l, ry_l, rot_l, is_w in row3_lamps:
-        draw_lantern_photophore(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
+        lamp(canvas, cx_l, cy_l, rx_l, ry_l, rot_l, whale_mask,
                                 protect=fg_protect, warm=is_w)
 
     # =========================================================================
@@ -865,22 +897,29 @@ def paint():
     # Sweeps proudly from the muscular shoulder (272, 129) forward-left ABOVE the foam
     # with unmistakable scalloped moonlit leading-edge knobs & barnacles, slicing
     # gracefully into the bioluminescent sea at x≈236 and gliding underwater to (206, 166)!
-    pec_lead = catmull_rom([
+    def R(p):  # the fin curls: its shoulder stays on the flank, its blade bends more toward the tip
+        if fin == 0.0:
+            return p
+        a = math.radians(-fin * min(1.0, max(0.0, (280.0 - p[0]) / 70.0)) ** 1.3)
+        dx, dy = p[0] - 274, p[1] - 129
+        return (274 + dx * math.cos(a) - dy * math.sin(a), 129 + dx * math.sin(a) + dy * math.cos(a))
+
+    pec_lead = catmull_rom([R(p) for p in [
         (274, 129),  # strong pectoral shoulder insertion on flank
         (260, 132),  # raised sweeping proximal leading edge
         (246, 136),  # broad scalloped mid-blade clearly above waterline!
         (233, 142),  # slicing down into the rolling surf
         (219, 152),  # sweeping wing blade underwater
         (206, 164),  # graceful tapered humpback pectoral tip underwater!
-    ], steps=14)
-    pec_trail = catmull_rom([
+    ]], steps=14)
+    pec_trail = catmull_rom([R(p) for p in [
         (206, 164),
         (215, 166),
         (234, 159),
         (256, 151),
         (276, 144),
         (289, 138),
-    ], steps=14)
+    ]], steps=14)
     pec_poly = pec_lead + pec_trail + [(274, 129)]
     pec_mask = poly_mask(pec_poly) & (~fg_protect)
 
@@ -916,15 +955,19 @@ def paint():
 
     # Iconic scalloped humpback tubercles & ancient barnacles along the pectoral leading edge!
     for k_x, k_y in [(267, 131), (258, 133), (249, 136), (241, 139), (234, 143)]:
-        km = ell_mask(k_x, k_y, 2.2, 1.4, -0.35) & pec_above
+        k_rot = -0.35
+        if fin != 0.0:
+            k_rot -= math.radians(fin * min(1.0, max(0.0, (280.0 - k_x) / 70.0)) ** 1.3)
+            k_x, k_y = (int(round(v)) for v in R((k_x, k_y)))
+        km = ell_mask(k_x, k_y, 2.2, 1.4, k_rot) & pec_above
         canvas[km] = WHALE_SPEC
         if k_x >= 241:
             draw_barnacle(canvas, k_x + 1, k_y + 2, size=1, clip_mask=pec_above, protect=fg_protect)
 
     # Subtle glowing photophore line accenting the pectoral shoulder
-    draw_lantern_photophore(canvas, 264, 137, 1.4, 1.0, -0.30, pec_above,
+    lamp(canvas, *R((264, 137)), 1.4, 1.0, -0.30, pec_above,
                             protect=fg_protect, warm=True)
-    draw_lantern_photophore(canvas, 253, 141, 1.1, 0.8, -0.35, pec_above,
+    lamp(canvas, *R((253, 141)), 1.1, 0.8, -0.35, pec_above,
                             protect=fg_protect, warm=False)
 
     # Paint SUBMERGED pectoral wing tip cleanly readable as a broad curved whale flipper underwater!
@@ -985,9 +1028,9 @@ def paint():
         wl = float(water_y[x_i])
         bow_boost = 1.6 * math.exp(-((x_i - 200.0) / 9.0) ** 2)
         pec_boost = 2.1 * math.exp(-((x_i - 235.0) / 13.0) ** 2)
-        chop = 0.9 * math.sin(x_i * 0.36) + 0.6 * math.cos(x_i * 0.74 + 1.1)
-        crest_h = 1.6 + bow_boost + pec_boost + 0.75 * chop
-        bot_h   = 2.4 + 0.7 * math.sin(x_i * 0.27) + pec_boost * 0.5
+        roll = 0.9 * math.sin(x_i * 0.36 + chop) + 0.6 * math.cos(x_i * 0.74 + 1.1 - 1.3 * chop)
+        crest_h = 1.6 + bow_boost + pec_boost + 0.75 * roll
+        bot_h   = 2.4 + 0.7 * math.sin(x_i * 0.27 + 0.7 * chop) + pec_boost * 0.5
 
         if x_i < 199:
             env = (x_i - 193.0) / 6.0

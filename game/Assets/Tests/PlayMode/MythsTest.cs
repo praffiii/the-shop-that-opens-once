@@ -184,10 +184,14 @@ namespace Shop.Tests
         {
             foreach (var m in Myths.All)
             {
-                var risen = Art.Json($"fish/{m.Id}_risen");
-                Assert.AreEqual((int)risen["w"], Art.Texture($"fish/{m.Id}_risen").width, m.Id);
-                Assert.IsNotNull(risen["hook"], $"{m.Id}: where Father's hook is");
-                Assert.IsNotNull(risen["water"], $"{m.Id}: the sea row he rises out of");
+                var (motion, sheet) = (Art.Json($"fish/{m.Id}_motion"), Art.Texture($"fish/{m.Id}_motion"));
+                Assert.AreEqual(((int)motion["w"], (int)motion["h"]), (sheet.width, sheet.height), $"{m.Id}: his film's whole sheet, unshrunk");
+                var parts = motion["parts"].Select(p => (int)p).ToArray();
+                Assert.AreEqual(Mathf.RoundToInt(m.Up * 15), parts[0] + parts[1], $"{m.Id}: his rise and risen moments, as his film has them");
+                Assert.AreEqual(Mathf.RoundToInt(m.Leave * 15), parts[2], $"{m.Id}: his leaving, as his film has it");
+                Assert.Less(m.Boom, parts[0] / 15f, $"{m.Id}: his breach comes in his rise");
+                foreach (var each in new[] { "frames", "lines", "shake" })
+                    Assert.AreEqual(parts.Sum(), motion[each].Count(), $"{m.Id}: {each} for every frame");
                 var gaze = Art.Json($"fish/{m.Id}_gaze");
                 Assert.AreEqual(MythBeats.GazeFrames, (int)gaze["frames"], m.Id);
                 Assert.AreEqual(MythBeats.GazeFrames * FishingScene.W, Art.Texture($"fish/{m.Id}_gaze").width, $"{m.Id}: full frames side by side");
@@ -195,6 +199,42 @@ namespace Shop.Tests
                 Assert.IsNotNull(Art.Texture($"book/{m.Id}_plate"), m.Id);
             }
             Assert.IsNotNull(Art.Texture("book/legenda_myth"));
+        }
+
+        [Test]
+        public void HisFilmRunsFromTheReelsEndThroughHisLeaving()
+        {
+            var m = Myths.LenteraLaut;
+            var up = Mathf.RoundToInt(m.Up * 15);
+            Assert.AreEqual(0, FishingScene.MotionFrame(m, MythPhase.Rise, 0), "from the reel's end");
+            Assert.AreEqual(15, FishingScene.MotionFrame(m, MythPhase.Rise, 1.01f), "15 frames a second");
+            Assert.AreEqual(up - 1, FishingScene.MotionFrame(m, MythPhase.Gaze, 1), "his last risen moment held under his eye");
+            Assert.AreEqual(up, FishingScene.MotionFrame(m, MythPhase.Leave, 0), "then his leaving");
+            Assert.AreEqual(-1, FishingScene.MotionFrame(m, MythPhase.Leave, m.Leave), "and gone");
+        }
+
+        /// <summary>The pixel of his film's frame i (x from 228, above row 140: clear of the jetty, its ants and the float)
+        /// that stands out most from the bare scene, and its colour as baked.</summary>
+        internal static (int Index, Color32 Want) Standout(Myth m, int i, Color32[] bare)
+        {
+            var (art, tex) = (Art.Json($"fish/{m.Id}_motion"), Art.Texture($"fish/{m.Id}_motion"));
+            var f = art["frames"][i].Select(v => (int)v).ToArray();
+            var px = tex.GetPixels32();
+            return Enumerable.Range(0, f[3]).SelectMany(y => Enumerable.Range(0, f[2]).Select(x => (x, y)))
+                .Where(p => f[4] + p.x >= 228 && f[4] + p.x < FishingScene.W && f[5] + p.y < 140)
+                .Select(p => ((f[5] + p.y) * FishingScene.W + f[4] + p.x, px[(tex.height - 1 - f[1] - p.y) * tex.width + f[0] + p.x]))
+                .Where(p => p.Item2.a == 255)
+                .OrderByDescending(p => Off(p.Item2, bare[p.Item1])).First();
+        }
+
+        internal static int Off(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+
+        /// <summary>His film's frame is laid over the scene: its standout pixel drawn nearer its baked colour than the bare
+        /// scene's (the scene's light and bloom still on it).</summary>
+        internal static void Laid(Myth m, int i, Color32[] bare, Color32[] drawn)
+        {
+            var (at, want) = Standout(m, i, bare);
+            Assert.Less(Off(drawn[at], want), Off(bare[at], want) / 2, $"{m.Id} frame {i}: {want} drawn as {drawn[at]} over {bare[at]}");
         }
 
         [Test]
