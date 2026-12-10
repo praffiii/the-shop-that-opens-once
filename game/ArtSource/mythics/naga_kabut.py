@@ -762,8 +762,12 @@ def draw_fang(canvas, base_l, base_r, tip, curve_dx=0.0, far=False, outline=True
 # =============================================================================
 # SCULPTED, MENACING EAST ASIAN SEA-DRAGON HEAD (LOOKING DOWN AT SATRIA)
 # =============================================================================
-def draw_dragon_head(canvas, neck_mask, protect=None):
+def draw_dragon_head(canvas, neck_mask, protect=None, jaw=0.0):
     """
+    jaw: degrees the lower jaw swings open (+) or shut (-) about its hinge; 0 is the painted pose. The swung jaw is
+    repainted, not moved: its outline, gums, fangs and tongue are laid at the new angle and its shading is read back
+    in the painted pose, so it stays crisp pixel art at any angle.
+
     Looms directly over Satria (x=163..190, y=92..122), looking down at him with a
     heavy scowling brow ridge, piercing amber vertical-slit eye, flared nostrils,
     swept-back stag-antler horns, sleek rose-coral cheek crest tucked over the jade
@@ -772,6 +776,23 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
     Returns (hook_x, hook_y) at the corner of the gaping jaw!
     """
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    hinge_x, hinge_y = 215.0, 56.0
+    jc, js = math.cos(math.radians(-jaw)), math.sin(math.radians(-jaw))
+
+    def J(p):
+        """A point on the lower jaw, swung open by jaw (behind the hinge stays put)."""
+        if jaw == 0 or p[0] > hinge_x + 1:
+            return p
+        dx, dy = p[0] - hinge_x, p[1] - hinge_y
+        return (hinge_x + dx * jc - dy * js, hinge_y + dx * js + dy * jc)
+
+    def posed(x, y):
+        """A pixel of the swung jaw, back where it sits in the painted pose."""
+        if jaw == 0:
+            return x, y
+        dx, dy = x - hinge_x, y - hinge_y
+        return (hinge_x + dx * jc + dy * js, hinge_y - dx * js + dy * jc)
 
     # -------------------------------------------------------------------------
     # 1. FAR-SIDE ELEMENTS (Behind skull for true 3D depth)
@@ -798,7 +819,7 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
     # -------------------------------------------------------------------------
     mouth_poly = catmull_rom([
         (161, 66), (173, 61), (189, 57), (204, 54), (213, 57),
-        (210, 65), (199, 74), (185, 79), (175, 78), (168, 72), (161, 66)
+        J((210, 65)), J((199, 74)), J((185, 79)), J((175, 78)), J((168, 72)), (161, 66)
     ], steps=8)
     mouth_mask = poly_mask(mouth_poly)
     if protect is not None:
@@ -813,10 +834,10 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
             canvas[y, x] = MOUTH_DEEP
 
     # Curled slender dragon tongue flicking inside the gaping throat!
-    tongue_pts = catmull_rom([
+    tongue_pts = catmull_rom([J(p) for p in [
         (203, 66), (193, 67), (184, 71), (176, 71), (172, 68),
         (176, 73), (185, 75), (196, 72), (206, 67)
-    ], steps=8)
+    ]], steps=8)
     tongue_mask = poly_mask(tongue_pts) & mouth_mask
     canvas[tongue_mask] = TONGUE_MID
     canvas[tongue_mask & ~np.roll(tongue_mask, 1, 0)] = TONGUE_HI
@@ -836,7 +857,7 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
     #    Eliminates any protruding throat bump: the neck's cream belly scutes
     #    sweep unbroken right down around the jawline to the hooked chin!
     # -------------------------------------------------------------------------
-    lower_jaw_pts = catmull_rom([
+    lower_jaw_pts = catmull_rom([J(p) for p in [
         (225, 42),   # tucked flush inside descending neck contour!
         (215, 56),   # corner of mouth / jaw hinge
         (203, 66),   # wide-hinged lower jawline
@@ -850,7 +871,7 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
         (220, 61),   # curves seamlessly INTO neck's cream belly border (no bump!)
         (226, 48),
         (225, 42),
-    ], steps=10)
+    ]], steps=10)
     ljaw_mask = poly_mask(lower_jaw_pts)
     if protect is not None:
         ljaw_mask &= ~protect
@@ -858,6 +879,8 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
     # Shade lower jaw: scaly jade upper jawline + unbroken cream throat/chin scutes!
     ly_i, lx_i = np.nonzero(ljaw_mask)
     for y, x in zip(ly_i, lx_i):
+        cy, cx = y, x
+        x, y = posed(x, y)
         chin_div_y = np.interp(x, [172, 184, 199, 212, 220, 226], [78.0, 79.8, 76.8, 65.5, 51.0, 39.0])
         if y >= chin_div_y:
             # Smoothly curving transverse chin & throat scutes matching neck belly!
@@ -879,20 +902,20 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
                 col = SCALE_MID if x < 216 else SCALE_DARK
             else:
                 col = SCALE_DARK
-        canvas[y, x] = col
+        canvas[cy, cx] = col
 
     # Subtle curved jawline scale crease along lower jade lip
     draw_polyline(
         canvas,
-        catmull_rom([(175, 78), (186, 79), (199, 76), (212, 67)], steps=6),
+        catmull_rom([J(p) for p in [(175, 78), (186, 79), (199, 76), (212, 67)]], steps=6),
         SCALE_DEEP, clip_mask=ljaw_mask, protect=protect,
     )
 
     # Thick fleshy rose-plum lower gums hugging the top margin of the lower jaw
-    lgum_pts = catmull_rom([
+    lgum_pts = catmull_rom([J(p) for p in [
         (173, 75), (183, 77), (195, 72), (206, 64), (213, 57),
         (215, 60), (206, 68), (194, 76), (182, 79), (173, 77)
-    ], steps=8)
+    ]], steps=8)
     lgum_mask = poly_mask(lgum_pts) & (ljaw_mask | mouth_mask)
     canvas[lgum_mask] = GUM_MID
     canvas[lgum_mask & ~np.roll(lgum_mask, 1, 0)] = GUM_LIGHT
@@ -906,7 +929,7 @@ def draw_dragon_head(canvas, neck_mask, protect=None):
         ((202, 67), (205, 66), (202, 62)),
     ]
     for bl, br, tp in lower_fangs:
-        draw_fang(canvas, bl, br, tp, curve_dx=-0.5, far=False, outline=True, protect=protect)
+        draw_fang(canvas, J(bl), J(br), J(tp), curve_dx=-0.5, far=False, outline=True, protect=protect)
 
     # -------------------------------------------------------------------------
     # 4. SCULPTED UPPER SKULL, ANGRY OVERHANGING BROW & FLARED SINUOUS SNOUT

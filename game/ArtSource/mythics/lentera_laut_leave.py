@@ -631,9 +631,24 @@ def build_fluke_geometry(frame_idx):
     }
 
 
-def draw_fluke(canvas, frame_idx, water_y, fg_protect):
-    """Draw the silhouetted whale fluke with crisp silver moon rim, sculptural indigo & photophores."""
+def move_geometry(geom, xform):
+    """The fluke geometry with every point mapped by xform((x, y)) -> (x, y), to pose it between the baked frames."""
+    pts = lambda ps: [xform(p) for p in ps]
+    out = dict(geom)
+    for k in ("poly", "upper", "lower_l", "lower_r", "keel"):
+        out[k] = pts(geom[k])
+    out["ribs"] = [pts(r) for r in geom["ribs"]]
+    out["photophores"] = [(*xform((c[0], c[1])), *c[2:]) for c in geom["photophores"]]
+    out["barnacles"] = [tuple(int(round(v)) for v in xform(b)) for b in geom["barnacles"]]
+    return out
+
+
+def draw_fluke(canvas, frame_idx, water_y, fg_protect, xform=None):
+    """Draw the silhouetted whale fluke with crisp silver moon rim, sculptural indigo & photophores.
+    xform, if given, maps each geometry point to pose the fluke (it is repainted, not warped)."""
     geom = build_fluke_geometry(frame_idx)
+    if xform is not None:
+        geom = move_geometry(geom, xform)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 
     raw_mask = poly_mask(geom["poly"])
