@@ -109,19 +109,26 @@ namespace Shop.Tests
         [Test]
         public void ItsArmsRiseEachOutOfItsOwnWater()
         {
-            var scene = new FishingScene();
-            var (bare, low, risen) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Rise, .25f), Drawn(scene, MythPhase.Rise, MythBeats.Risen + .5f));
-            var (art, tex) = (Art.Json("fish/si_mata_malam_risen"), Art.Texture("fish/si_mata_malam_risen"));
-            int x0 = (int)art["x"], y0 = (int)art["y"];
-            var px = tex.GetPixels32();
-            Color32 At(int x, int y) => px[(tex.height - 1 - (y - y0)) * tex.width + x - x0];
-            // risen, the arch over the lantern is where the drawing has it
-            var arch = Enumerable.Range(y0, 40).SelectMany(y => Enumerable.Range(150, 100).Select(x => (x, y))).First(p => At(p.x, p.y).a >= 128);
-            var (want, got) = (At(arch.x, arch.y), risen[arch.y * FishingScene.W + arch.x]);
-            Assert.LessOrEqual(Mathf.Abs(want.r - got.r) + Mathf.Abs(want.g - got.g) + Mathf.Abs(want.b - got.b), 24, $"the arch's top: {want} drawn as {got} under the night's light");
+            var (scene, m) = (new FishingScene(), Myths.SiMataMalam);
+            var (bare, low, risen) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Rise, .25f), Drawn(scene, MythPhase.Rise, m.Up - .01f));
+            MythsTest.Laid(m, FishingScene.MotionFrame(m, MythPhase.Rise, m.Up - .01f), bare, risen);
             // starting to rise, little of it is up out of the sea yet
             bool Sky(int x, int y) => y < 90;
             Assert.Less(Changed(bare, low, Sky), Changed(bare, risen, Sky) / 3, "low yet");
+        }
+
+        [Test]
+        public void ItsBreachShakesTheFrameAsItsFilmDoes()
+        {
+            var (scene, m) = (new FishingScene(), Myths.SiMataMalam);
+            var shake = Art.Json("fish/si_mata_malam_motion")["shake"];
+            var i = Enumerable.Range(0, shake.Count()).First(k => (int)shake[k][0] != 0 && (int)shake[k][1] != 0);
+            var shot = new Shot();
+            shot.Clear();
+            (shot.Myth, shot.MythBeat, shot.MythT) = (m, MythPhase.Rise, (i + .5f) / 15);
+            Assert.AreEqual(new Vector2Int((int)shake[i][1], (int)shake[i][0]), scene.MythShake(shot), "sideways and up and down, as the film rolls");
+            shot.MythBeat = MythPhase.Gaze;
+            Assert.AreEqual(Vector2Int.zero, scene.MythShake(shot), "not under its eye");
         }
     }
 }

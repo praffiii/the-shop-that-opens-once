@@ -155,19 +155,22 @@ namespace Shop.Tests
         [Test]
         public void HeRisesOutOfTheFogAndTheSea()
         {
+            var (scene, m) = (new FishingScene(), Myths.NagaKabut);
+            var (bare, hushed) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Breath, 2));
+            var (early, risen) = (Drawn(scene, MythPhase.Rise, 0), Drawn(scene, MythPhase.Rise, m.Up - .01f));
+            MythsTest.Laid(m, FishingScene.MotionFrame(m, MythPhase.Rise, m.Up - .01f), bare, risen);
+            Assert.Less(Changed(hushed, early), Changed(hushed, risen) / 3, "only the sea stirring as he starts, under the same hush");
+        }
+
+        [Test]
+        public void HisFogClosesOverTheJettyAsHeGoes()
+        {
             var scene = new FishingScene();
-            var bare = Drawn(scene, null, 0);
-            var (under, half, risen) = (Drawn(scene, MythPhase.Rise, 0), Drawn(scene, MythPhase.Rise, MythBeats.Risen / 3), Drawn(scene, MythPhase.Rise, MythBeats.Risen + .5f));
-            var (art, tex) = (Art.Json("fish/naga_kabut_risen"), Art.Texture("fish/naga_kabut_risen"));
-            var px = tex.GetPixels32();
-            var painted = px.Count(c => c.a >= 128);
-            Assert.Greater(Changed(bare, risen), painted / 2, "risen, his drawing is in the frame");
-            Assert.Less(Changed(bare, half), Changed(bare, risen), "rising, less of him");
-            // risen, his head is where the drawing has it
-            int hx = 190 - (int)art["x"], hy = 50 - (int)art["y"];
-            var want = px[(tex.height - 1 - hy) * tex.width + hx];
-            Assert.AreEqual(want, risen[50 * FishingScene.W + 190], "his head");
-            Assert.AreNotEqual(want, under[50 * FishingScene.W + 190], "not yet, as he starts to rise");
+            var (bare, fog) = (Drawn(scene, null, 0), Drawn(scene, MythPhase.Leave, 2.4f));
+            float Light(Color32[] p) => Enumerable.Range(112, 12).SelectMany(y => Enumerable.Range(150, 48).Select(x => p[y * FishingScene.W + x])).Sum(c => c.r + c.g + c.b);
+            Assert.Greater(Light(fog), Light(bare) * 1.1f, "the jetty and its ants pale in his fog");
+            var gone = Drawn(scene, MythPhase.Leave, Myths.NagaKabut.Leave);
+            Assert.AreEqual(0, Enumerable.Range(0, FishingScene.W * 100).Count(i => i % FishingScene.W >= 228 && !gone[i].Equals(bare[i])), "then the fog lifts off an empty sky");
         }
 
         [Test]
