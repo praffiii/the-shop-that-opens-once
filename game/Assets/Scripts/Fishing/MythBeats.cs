@@ -17,28 +17,32 @@ namespace Shop
     {
         /// <summary>The sign's pass before the held breath, the breath, the bite's window, and the getting away.</summary>
         public const float Sign = 6, Breath = 3, Bite = 3, Away = 2.5f;
-        /// <summary>The met sequence from the reel's end: risen whole by Risen, the cut to his eye at GazeIn (dark for
-        /// Cut), back out at GazeOut, gone by Gone, and the card.</summary>
-        public const float Risen = 2.2f, GazeIn = 3.6f, Cut = .12f, GazeOut = 6.6f, Gone = 9.6f, Card = 9.8f;
+        /// <summary>The met sequence, each mythic's from his film (<see cref="Myth.Up"/>, <see cref="Myth.Leave"/>): the cut
+        /// to his eye fills Eye seconds (dark for Cut at each end of it), then he leaves, and the card comes.</summary>
+        public const float Eye = 3, Cut = .12f, CardAfter = .2f;
+        /// <summary>Seconds into a fearsome one's rise when his breach throws Satria and Arlo back, in the beats below;
+        /// each mythic's breach comes at his own <see cref="Myth.Boom"/>.</summary>
+        public const float Breach = .45f;
+
+        public static float GazeIn(Myth m) => m.Up;
+        public static float GazeOut(Myth m) => m.Up + Eye;
+        public static float Gone(Myth m) => GazeOut(m) + m.Leave;
+        public static float Card(Myth m) => Gone(m) + CardAfter;
+
         /// <summary>The gaze's frames: opening, open, his eye's answer to Satria, its echo, the blink.</summary>
         public const int GazeFrames = 5;
 
         static float Smooth(float t, float a, float b) { var k = Mathf.Clamp01((t - a) / (b - a)); return k * k * (3 - 2 * k); }
 
         /// <summary>The met sequence's beat and its seconds, from seconds after the reel's end.</summary>
-        public static (MythPhase Phase, float T) Met(float tau) =>
-            tau < GazeIn ? (MythPhase.Rise, tau) : tau < GazeOut ? (MythPhase.Gaze, tau - GazeIn) : (MythPhase.Leave, tau - GazeOut);
-
-        /// <summary>How far he has risen out of the sea (0 under, 1 risen), overshooting a little and settling.</summary>
-        public static float Up(float t)
-        {
-            var k = Mathf.Clamp01(t / Risen);
-            const float c = 1.2f;
-            return 1 + (c + 1) * Mathf.Pow(k - 1, 3) + c * Mathf.Pow(k - 1, 2);
-        }
+        public static (MythPhase Phase, float T) Met(Myth m, float tau) =>
+            tau < GazeIn(m) ? (MythPhase.Rise, tau) : tau < GazeOut(m) ? (MythPhase.Gaze, tau - GazeIn(m)) : (MythPhase.Leave, tau - GazeOut(m));
 
         /// <summary>How far he has gone (0 still risen, 1 gone), from seconds into his leaving.</summary>
-        public static float Out(float t) => Smooth(t, 0, Gone - GazeOut);
+        public static float Out(Myth m, float t) => Smooth(t, 0, m.Leave);
+
+        /// <summary>The seconds his beats below are timed by: in his rise, shifted so his breach falls at Breach.</summary>
+        public static float React(Myth m, MythPhase phase, float t) => phase == MythPhase.Rise ? t - m.Boom + Breach : t;
 
         /// <summary>The gaze's frame at seconds into it: opening, open, his answer, its echo, a blink, open again.</summary>
         public static int GazeFrame(float g) => g < .35f ? 0 : g < 1.3f ? 1 : g < 2 ? 2 : g < 2.6f ? 3 : g < 2.75f ? 4 : 1;
@@ -118,12 +122,8 @@ namespace Shop
             var sum = default(GigiAim);
             void At(float when, GigiAim kick) { if (from < when && when <= to) sum += kick; }
             if (phase == MythPhase.Rise)
-                At(.45f, awe ? new GigiAim(-20, 1.2f, -10, -24, -1.2f, -30, 0, 0) : new GigiAim(-85, 2.5f, -95, -55, -1.8f, -125, 4, -1.5f));
+                At(Breach, awe ? new GigiAim(-20, 1.2f, -10, -24, -1.2f, -30, 0, 0) : new GigiAim(-85, 2.5f, -95, -55, -1.8f, -125, 4, -1.5f));
             return sum;
         }
-
-        /// <summary>How far the frame shakes (px): a fearsome one's breach.</summary>
-        public static float Shake(MythPhase phase, float t, bool awe) =>
-            phase == MythPhase.Rise && !awe && t is >= .4f and < .9f ? Mathf.Round(3.6f * Mathf.Exp(-(t - .4f) * 7)) : 0;
     }
 }

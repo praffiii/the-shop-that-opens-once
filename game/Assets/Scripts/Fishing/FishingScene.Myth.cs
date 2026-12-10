@@ -5,11 +5,12 @@ using UnityEngine;
 namespace Shop
 {
     /// <summary>
-    /// The later mythics in the fishing scene (<see cref="Myth"/>, <see cref="MythBeats"/>). Each one's risen drawing and
-    /// eye are baked from Gemini Neon's approved stills (ArtSource/mythics: fish/&lt;id&gt;_risen, &lt;id&gt;_gaze); what
-    /// moves with time is drawn here: his first sign, the hush of the held breath, his shadow under the sea through the
-    /// bite and the fight, his rise out of the sea and his leaving (the risen drawing moved and dissolved in or out), the
-    /// line to Father's brass hook in his jaw, and the cut to his eye.
+    /// The later mythics in the fishing scene (<see cref="Myth"/>, <see cref="MythBeats"/>). His met sequence (his rise,
+    /// his risen moments and his leaving) is baked frame by frame from the approved mythics-in-motion mock
+    /// (ArtSource/mythics/motion: fish/&lt;id&gt;_motion, what he adds to the scene each frame, where the hook is and how
+    /// the frame shakes), and his eye from Gemini Neon's stills (fish/&lt;id&gt;_gaze); what is drawn here: his first
+    /// sign, the hush of the held breath, his shadow under the sea through the bite and the fight, his film's frame, the
+    /// line to Father's brass hook, and the cut to his eye.
     /// </summary>
     public sealed partial class FishingScene
     {
@@ -23,7 +24,6 @@ namespace Shop
         // Si Mata Malam's skin and ink, from his drawing (ArtSource/mythics/si_mata_malam.py)
         static readonly Color32 SPale = new(238, 196, 204, 255), SMid = new(198, 128, 156, 255), SDeep = new(122, 62, 98, 255);
         static readonly Color32 SInk = new(34, 20, 46, 255), SShadow = new(44, 22, 56, 255);
-        readonly Dictionary<string, int[]> mythFoot = new();
         // Lentera Laut's lights and the plankton's glow, from its drawing (ArtSource/mythics/lentera_laut.py)
         static readonly Color32 WGold = new(252, 226, 140, 255), WCyan = new(120, 230, 226, 255), WShadow = new(26, 32, 80, 255);
         // Penyu Pulau's skin under the sea and the island's birds (ArtSource/mythics/penyu_pulau.py)
@@ -62,17 +62,11 @@ namespace Shop
                 case MythPhase.Rise:
                 case MythPhase.Gaze:
                     MythHush(m, L, 1, t);
-                    if (m == Myths.PenyuPulau && phase == MythPhase.Rise) FlipperPass(k);
-                    MythRisen(m, phase == MythPhase.Rise ? MythBeats.Up(k) : 1, false);
-                    break;
-                case MythPhase.Leave when m.Dives:
-                    MythHush(m, L, 1 - MythBeats.Out(k), t);
-                    MythDive(m, k);
+                    MythMotion(m, MotionFrame(m, phase, k));
                     break;
                 case MythPhase.Leave:
-                    var gone = MythBeats.Out(k);
-                    MythHush(m, L, 1 - gone, t);
-                    MythRisen(m, 1 - gone, true);
+                    MythHush(m, L, 1 - MythBeats.Out(m, k), t);
+                    MythMotion(m, MotionFrame(m, phase, k));
                     break;
                 case MythPhase.Away:
                     MythHush(m, L, 1 - Mathf.Clamp01(k / MythBeats.Away), t);
@@ -121,22 +115,6 @@ namespace Shop
                 screen.Put(x - 1, up ? y - 1 : y, TBird);
                 screen.Put(x + 1, up ? y - 1 : y, TBird);
             }
-        }
-
-        // a giant flipper sweeping by under the jetty before his head comes up
-        void FlipperPass(float k)
-        {
-            var u = Span(k, 0, 1.4f);
-            if (u is <= 0 or >= 1) return;
-            float cx = Mathf.Lerp(300, 120, u), cy = 156 + Mathf.Sin(u * Mathf.PI) * 4;
-            for (var y = Water + 2; y < H; y++)
-                for (var x = Pix.Round(cx - 34); x <= Pix.Round(cx + 34); x++)
-                {
-                    if ((uint)x >= W) continue;
-                    var (dx, dy) = ((x - cx) / 34f, (y - cy - (x - cx) * .18f) / 7f); // long and tilted, its tip forward
-                    if (dx * dx + dy * dy > 1) continue;
-                    screen.P[y * W + x] = Pix.Mix(screen.P[y * W + x], TShadow, .55f * Mathf.Sin(u * Mathf.PI));
-                }
         }
 
         // its lights in rows under the sea past the island, drifting toward the jetty and twinkling
@@ -323,74 +301,64 @@ namespace Shop
             mythLine = (head, 0, false);
         }
 
-        // ---- his risen drawing, `up` of the way risen (0 under the sea, 1 risen); leaving, the same in reverse
-        void MythRisen(Myth m, float up, bool leaving)
+        /// <summary>His film's frame at his beat and seconds into it: his rise and his risen moments from the reel's end,
+        /// the last of them held under the cut to his eye, then his leaving; -1 once he is gone.</summary>
+        public static int MotionFrame(Myth m, MythPhase phase, float t)
         {
-            var (art, px, w, h, stride) = MythArt(m.Id + "_risen");
-            int x0 = (int)art["x"], y0 = (int)art["y"], water = (int)art["water"];
-            var hook = new Vector2((float)art["hook"][0], (float)art["hook"][1]);
-            var low = 1 - up;
-            var cover = up * up * (3 - 2 * up);
-            // Naga Kabut: the trunk on the right rises out of the sea, the neck and head come down out of the fog (and go
-            // back up into it); the fog and the sea round him part in. Anything else rises out of the sea, each part out
-            // of its own waterline: a column's lowest painted row above the sea row
-            int Shift(int x) => m == Myths.NagaKabut && x < 250 ? -Pix.Round(low * 70) : Pix.Round(low * 95);
-            var foot = MythFoot(m.Id + "_risen");
-            for (var ly = 0; ly < h; ly++)
-                for (var lx = 0; lx < w; lx++)
-                {
-                    var c = px[ly * stride + lx];
-                    if (c.a < 128) continue;
-                    int x = x0 + lx, y = y0 + ly;
-                    if (y >= water) // the sea's part: dissolved in where he breaks it
-                    {
-                        if (Pix.Dither(x, y) < cover) screen.P[y * W + x] = c;
-                        continue;
-                    }
-                    var shift = Shift(x);
-                    var to = y + shift;
-                    if (shift > 0 && to > Mathf.Min(water - 1, foot[lx]) || to < 0 || to >= H) continue; // under the sea yet, or off the frame
-                    if (shift < 0 && Pix.Dither(x, y) >= cover) continue; // in the fog yet
-                    screen.P[to * W + x] = c;
-                }
-            var hookAt = hook + new Vector2(0, Shift(Pix.Round(hook.x)));
-            mythLine = leaving && up < .7f ? (new Vector2(hook.x + 18, Water + 14), 10, true) : (hookAt, 0, false);
+            var up = Mathf.RoundToInt(m.Up * MotionFps);
+            return phase switch
+            {
+                MythPhase.Rise => Mathf.Min((int)(t * MotionFps), up - 1),
+                MythPhase.Gaze => up - 1,
+                MythPhase.Leave when t < m.Leave => up + (int)(t * MotionFps),
+                _ => -1,
+            };
         }
 
-        /// <summary>His leaving's frame at seconds into it (fish/&lt;id&gt;_leave): his tail half out, raised before the moon,
-        /// then sliding under, then gone (-1).</summary>
-        public static int DiveFrame(float k) => k < 1 ? 0 : k < 2.6f ? 1 : k < 3.6f ? 2 : -1;
+        const int MotionFps = 15;
 
-        // his tail rising and diving, each frame of it dissolving in over the last; the line slack, the hook free on it
-        void MythDive(Myth m, float k)
+        // ---- his film's frame i over the scene, and the line to where it has the hook: taut or resting to his jaw, or slack
+        // with Father's hook hanging free on it till it has one
+        void MythMotion(Myth m, int i)
         {
-            mythLine = (new Vector2(JettyEnd + 20, Water + 14), 10, true);
-            var frame = DiveFrame(k);
-            if (frame < 0) return;
-            var (_, px, w, h, stride) = MythArt(m.Id + "_leave");
-            var cover = frame == 0 ? Smooth(k, 0, .5f) : 1;
+            mythLine = Motion(m.Id + "_motion", i) is JArray ln
+                ? (new Vector2((float)ln[0], (float)ln[1]), (bool)ln[2] ? 0 : 6, false)
+                : (new Vector2(JettyEnd + 20, Water + 14), 10, true);
+        }
+
+        // ---- a baked film's frame i over the scene (nothing once it is -1), and where that frame has the hook; or (veil)
+        // only the fog it brings, laid partly over the whole scene, the jetty and the ants as well
+        JToken Motion(string name, int i, bool veil = false)
+        {
+            var (art, px, _, _, stride) = MythArt(name);
+            var frames = (JArray)art["frames"];
+            if (i < 0 || i >= frames.Count) return null;
+            var f = frames[i];
+            int sx = (int)f[0], sy = (int)f[1], w = (int)f[2], h = (int)f[3], x0 = (int)f[4], y0 = (int)f[5];
             for (var y = 0; y < h; y++)
                 for (var x = 0; x < w; x++)
                 {
-                    var c = px[y * stride + frame * w + x];
-                    if (c.a >= 128 && Pix.Dither(x, y) < cover) screen.P[y * W + x] = c;
+                    var c = px[(sy + y) * stride + sx + x];
+                    if (c.a == 255 && !veil) screen.Put(x0 + x, y0 + y, c);
+                    else if (c.a is > 0 and < 255 && veil) screen.Mix(x0 + x, y0 + y, c, c.a / 255f);
                 }
+            return art["lines"]?[i];
         }
 
-        // each column of a risen drawing: its lowest painted row above the sea row, in the scene
-        int[] MythFoot(string name)
+        // ---- the fog his film brings, over the jetty and the ants
+        void MythVeil(Shot s)
         {
-            if (mythFoot.TryGetValue(name, out var foot)) return foot;
-            var (art, px, w, h, stride) = MythArt(name);
-            int y0 = (int)art["y"], water = (int)art["water"];
-            foot = new int[w];
-            for (var lx = 0; lx < w; lx++)
-            {
-                foot[lx] = water - 1;
-                for (var ly = Mathf.Min(h, water - y0) - 1; ly >= 0; ly--)
-                    if (px[ly * stride + lx].a >= 128) { foot[lx] = y0 + ly; break; }
-            }
-            return mythFoot[name] = foot;
+            if (s.Myth is { } m && s.MythBeat is MythPhase.Rise or MythPhase.Gaze or MythPhase.Leave)
+                Motion(m.Id + "_motion", MotionFrame(m, s.MythBeat.Value, s.MythT), true);
+        }
+
+        /// <summary>How his film shakes the frame now (art px, y down), as it was baked.</summary>
+        public Vector2Int MythShake(Shot s)
+        {
+            if (s.Myth is not { } m || s.MythBeat is not { } phase || phase is not (MythPhase.Rise or MythPhase.Leave)) return default;
+            var i = MotionFrame(m, phase, s.MythT);
+            if (i < 0 || MythArt(m.Id + "_motion").Art["shake"]?[i] is not JArray sh) return default;
+            return new Vector2Int((int)sh[1], (int)sh[0]); // baked as the frame's roll: rows, then columns
         }
 
         /// <summary>The line to him from the rod's tip: taut to his shadow or his jaw, or slack with Father's hook free on it.</summary>
@@ -406,7 +374,7 @@ namespace Shop
         /// <summary>How dark the cut to his eye is and how much of the eye shows, at seconds into the gaze.</summary>
         public static (float Dark, float Show) MythCut(float g)
         {
-            const float span = MythBeats.GazeOut - MythBeats.GazeIn, down = MythBeats.Cut * .9f;
+            const float span = MythBeats.Eye, down = MythBeats.Cut * .9f;
             if (g < 0 || g >= span) return (0, 0);
             if (g < down) return (Span(g, 0, down), 0);
             if (g < MythBeats.Cut) return (1, 0);

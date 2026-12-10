@@ -97,7 +97,7 @@ namespace Shop
         /// <summary>What the scene shows this frame, and seconds into the beat (for tests).</summary>
         public Shot Shot => shot;
         public float Tau => tau;
-        /// <summary>Seconds into Senandung Senja's visit to her rock, or null while she is not there.</summary>
+        /// <summary>Seconds into Senandung Senja's visit off the jetty's end, or null while she is not there.</summary>
         public float? Singer { get; private set; }
         /// <summary>Seconds into Raja Muara's pass under the jetty, or null while he is not passing.</summary>
         public float? Friend { get; private set; }
@@ -241,7 +241,7 @@ namespace Shop
             (king, breath, Line, gaveHook) = (false, false, null, false);
             (gigi, finFrom, calm, calming) = (false, null, 0, 0);
             (myth, signFrom) = (null, null);
-            Singer = Senandung.Due() ? 0 : null; // she is on her rock, singing, as the view comes in
+            Singer = Senandung.Due() ? 0 : null; // she comes up off the jetty's end to sing as the view comes in
             if (Singer != null)
             {
                 Senandung.Hear(Game.Day);
@@ -639,19 +639,15 @@ namespace Shop
             if (!await Fight(myth.Reel)) return await MythAway(true);
 
             Enter(Beat.Rising);
-            while (tau < MythBeats.Card)
+            while (tau < MythBeats.Card(myth))
             {
                 var before = tau;
                 await Step();
                 bool At(float s) => before < s && tau >= s;
-                if (At(.45f))
-                {
-                    Sound.Play("gigi_surge");
-                    scene.Splash(shot.Land + new Vector2Int(18, 0), 24, 2.2f);
-                }
-                if (At(.7f) && arlo) Speak(myth.Rise);
-                if (At(MythBeats.GazeOut)) Sound.Play("dive");
-                if (At(MythBeats.GazeOut + .5f) && arlo) Speak(myth.Leaving);
+                if (At(myth.Boom)) Sound.Play("gigi_surge"); // his breach, its sea thrown up in his film
+                if (At(myth.Boom + .25f) && arlo) Speak(myth.Rise);
+                if (At(MythBeats.GazeOut(myth))) Sound.Play("dive");
+                if (At(MythBeats.GazeOut(myth) + .5f) && arlo) Speak(myth.Leaving);
             }
             Catches.Meet(myth.Id, Game.Day); // met, even if the game quits on the card
             var (title, words, footer) = myth.MetCard;
@@ -872,7 +868,7 @@ namespace Shop
             if (Friend is { } f) Friend = f + dt < RajaMuara.PassSeconds ? f + dt : null; // on his own clock, whatever the float does
             if (Singer is { } g) // and Senandung Senja on hers: her song, then her hint at a mythic, the fishing music back
             {
-                if (g < Senandung.Song && g + dt >= Senandung.Song)
+                if (g < Senandung.SongEnd && g + dt >= Senandung.SongEnd)
                 {
                     Sound.Mood("fishing", false, "coast");
                     Speak(Senandung.Hint, Senandung.Name);
@@ -952,9 +948,9 @@ namespace Shop
             Relight();
             film.Step(Time.deltaTime, dozing, Cue());
             scene.Draw(shot, light, Catches.Rod, Catches.Float, Time.deltaTime * Speed, film.Amount, film.Amount > 0 ? SoftRadius(film.Now.Zoom) * film.Amount : 0);
-            var shake = State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0;
-            if (shot.Gigi is { } phase && film.Amount == 0) shake += Pix.Round(GigiBeats.Shake(phase, shot.GigiT) * Mathf.Sin(Time.time * 88)); // the jaws' slam, the tail's slap
-            if (shot.MythBeat is { } beat && shot.Myth is { } m && film.Amount == 0) shake += Pix.Round(MythBeats.Shake(beat, shot.MythT, m.Awe) * Mathf.Sin(Time.time * 88)); // a fearsome one's breach
+            var shake = Vector2.right * (State == Beat.Bite && tau < .3f && film.Amount == 0 ? (int)(Time.time * 16) % 2 * 2 - 1 : 0);
+            if (shot.Gigi is { } phase && film.Amount == 0) shake.x += Pix.Round(GigiBeats.Shake(phase, shot.GigiT) * Mathf.Sin(Time.time * 88)); // the jaws' slam, the tail's slap
+            if (film.Amount == 0) shake += (Vector2)scene.MythShake(shot); // a mythic's breach, as his film shakes
             if (subLeft > 0 && (subLeft -= Time.deltaTime * Speed) <= 0) subText = null;
             layers.Show(film, caption, subText, shake * scale);
             if (waving == null) hints.gameObject.SetActive(film.Amount == 0); // no keys over the film
@@ -1002,7 +998,7 @@ namespace Shop
             s.Clear();
             s.Tooth = Catches.Met(SiGigiBatu.Id) != null;
             (s.Tau, s.Below, s.Friend) = (tau, Below, Friend is { } f ? f / RajaMuara.PassSeconds : null);
-            (s.Rock, s.Singer) = (Game.Chapter == Game.PostGame && Game.Phase == Phase.Dusk, Singer);
+            s.Singer = Singer;
             (s.Panel, s.PanelAge, s.PanelLife) = (Panel, panelAge, panelLife);
             if (arlo) s.Arlo = State switch { Beat.Card => "cheer", Beat.Telling => "talk", _ => "fish" };
             var q = Mathf.Floor(Time.time * 8) / 8;
@@ -1179,7 +1175,7 @@ namespace Shop
             Beat.Waiting when signFrom is { } came => (MythPhase.Sign, tau - came),
             Beat.Bite => (MythPhase.Bite, tau),
             Beat.Fighting => (MythPhase.Fight, tau),
-            Beat.Rising => MythBeats.Met(tau),
+            Beat.Rising => MythBeats.Met(myth, tau),
             Beat.Diving => (MythPhase.Away, tau),
             _ => null,
         };
@@ -1199,7 +1195,7 @@ namespace Shop
                 pull.Step(b.InZone ? .3f : 1, 40, 12, dt);
             }
             (s.Myth, s.MythBeat, s.MythT, s.MythLunge) = (myth, phase, t, new Vector2(lungeX.Value, lungeY.Value));
-            var c = MythBeats.Cast(phase, t, pull.Value, myth.Awe, hooked);
+            var c = MythBeats.Cast(phase, MythBeats.React(myth, phase, t), pull.Value, myth.Awe, hooked);
             (s.Courier, s.Frame, s.Strain) = (c.Courier, c.Frame, c.Strain);
             if (arlo) (s.Arlo, s.ArloFrame) = (c.Arlo, c.ArloFrame);
             if (myth == Myths.NagaKabut && phase != MythPhase.Sign) // the float dragged aside in the held breath, not down
@@ -1240,6 +1236,7 @@ namespace Shop
         void MythReact(Shot s, MythPhase phase, float t)
         {
             if (mythWas == null) (arloX.Value, arloSquash.Value, rodTension.Value, rodAngle.Value) = (GigiBeats.ArloAt, 1, 0, -.55f);
+            t = MythBeats.React(myth, phase, t); // his breach at his film's
             var kick = MythBeats.Kick(phase, mythWas is { } was && was.Phase == phase ? was.T : -1, t, myth.Awe, hooked);
             mythWas = (phase, t);
             Springs(s, MythBeats.Aim(phase, t, pull.Value, myth.Awe, hooked), kick);

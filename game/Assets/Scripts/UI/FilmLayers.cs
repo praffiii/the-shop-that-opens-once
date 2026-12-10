@@ -134,11 +134,11 @@ namespace Shop
             foreach (var r in new[] { now, was }) Look.Place(r.Soft.rectTransform, area);
             Look.Place(vignette.rectTransform, area);
             Look.Place(grain.rectTransform, area);
-            Aim(now, null, 0, 0); // the film, when it is on, is aimed again on this frame's Show
+            Aim(now, null, 0, default); // the film, when it is on, is aimed again on this frame's Show
         }
 
-        /// <summary>The film as the director has it this frame; <paramref name="shake"/> moves the picture sideways (canvas px).</summary>
-        public void Show(FishingFilm film, string caption, string subtitle, float shake = 0)
+        /// <summary>The film as the director has it this frame; <paramref name="shake"/> moves the picture (canvas px, y down).</summary>
+        public void Show(FishingFilm film, string caption, string subtitle, Vector2 shake = default)
         {
             var on = film.Amount > 0;
             Aim(now, on ? film.Now : (Take?)null, film.Amount, shake);
@@ -146,7 +146,7 @@ namespace Shop
             was.Root.gameObject.SetActive(dissolving);
             if (dissolving)
             {
-                Aim(was, film.Was, film.Amount, 0);
+                Aim(was, film.Was, film.Amount, default);
                 wasGroup.alpha = film.WasAlpha;
             }
             foreach (var part in overlays) part.gameObject.SetActive(on);
@@ -192,16 +192,16 @@ namespace Shop
         public void Hide()
         {
             (lastSub, lastCaption, captionFrom, subAge, subGone) = (null, null, 0, 0, SubOut);
-            Aim(now, null, 0, 0);
+            Aim(now, null, 0, default);
             was.Root.gameObject.SetActive(false);
             foreach (var part in overlays) part.gameObject.SetActive(false);
         }
 
         // a rig on a take: both images on its crop, the band round its focus line; none, and the whole picture sharp
-        void Aim(Rig r, Take? take, float amount, float shake)
+        void Aim(Rig r, Take? take, float amount, Vector2 shake)
         {
             var whole = new Rect(0, 1, 1, -1); // the scene is drawn top row first
-            var sharpAt = new Rect(area.x + shake, area.y, area.width, area.height);
+            var sharpAt = new Rect(area.x + shake.x, area.y + shake.y, area.width, area.height);
             r.Soft.gameObject.SetActive(take != null);
             if (take is not { } t)
             {
