@@ -116,7 +116,7 @@ namespace Shop.Tests
                 await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the wait after it");
             }
             finally { main.Talk.Said -= said.Add; }
-        });
+        }, Phase.Morning); // a morning: at this dusk Senandung Senja sings, and he keeps it for her
 
         [UnityTest, Timeout(120000)]
         public IEnumerator HisTaleFitsTheTalkBox() => FishingTest.Run(async main =>

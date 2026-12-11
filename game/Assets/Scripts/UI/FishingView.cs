@@ -336,9 +336,12 @@ namespace Shop
             while (waving != null) await Step(); // slow frames can land the float under the wave: let it pass before
             // a card or a talk box holds the view still
             if (!gaveHook && SiGigiBatu.FitDue) await FitHook();
-            if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
-            if (SiGigiBatu.TaleDue(arlo, dozing)) await TellTale();
-            if (Myths.TaleDue(arlo, dozing)) await TellMythTale();
+            if (Singer == null) // Arlo listens to Senandung Senja's song; his memory or tale waits for a cast after she has gone
+            {
+                if (RajaMuara.MemoryDue(arlo, dozing)) await Tell();
+                if (SiGigiBatu.TaleDue(arlo, dozing)) await TellTale();
+                if (Myths.TaleDue(arlo, dozing)) await TellMythTale();
+            }
 
             Enter(Beat.Waiting);
             king = RajaMuara.Rises(arlo, dozing);
