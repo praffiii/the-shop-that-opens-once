@@ -96,43 +96,49 @@ namespace Shop.Tests
             CollectionAssert.DoesNotContain(Main.TitleOptions(Game.SavedChapter(), false, false), Main.BackToBellwood, "No way back before the end");
         });
 
-        // Plants a v1.0.0 save (and its ended mark), opens the title and picks from it; everything put back after.
-        static IEnumerator FromTitle(string save, bool ended, string pick, Func<Main, Awaitable> test)
+        string story, catches;
+        int wasEnded;
+        Main main;
+
+        // The player's own save is taken aside before each test and put back after it, even after one that fails (a
+        // failing UnityTest is dropped without its finally running).
+        [SetUp]
+        public void TakeAside() => (story, catches, wasEnded) = (Game.Raw, Catches.Raw, PlayerPrefs.GetInt(Main.EndedKey));
+
+        [TearDown]
+        public void PutBack()
         {
-            var (story, catches, wasEnded) = (Game.Raw, Catches.Raw, PlayerPrefs.GetInt(Main.EndedKey));
-            Main main = null;
-            try
+            if (main) UnityEngine.Object.Destroy(main.gameObject);
+            Time.timeScale = 1f;
+            Clock.Speed = 1f;
+            Main.Auto = false;
+            Game.Raw = story;
+            Catches.Raw = catches;
+            Catches.Reload();
+            PlayerPrefs.SetInt(Main.EndedKey, wasEnded);
+            Game.NewGame();
+        }
+
+        // Plants a v1.0.0 save (and its ended mark), opens the title and picks from it.
+        IEnumerator FromTitle(string save, bool ended, string pick, Func<Main, Awaitable> test)
+        {
+            Game.Raw = save;
+            Catches.Raw = null;
+            Catches.Reload();
+            PlayerPrefs.SetInt(Main.EndedKey, ended ? 1 : 0);
+            Main.Auto = true;
+            Time.timeScale = 8f;
+            Clock.Speed = 0;
+            main = new GameObject("Main").AddComponent<Main>();
+            main.Talk.Picks.Enqueue(pick);
+            var playing = test(main);
+            var end = Time.realtimeSinceStartup + TimeLimit;
+            while (!playing.IsCompleted)
             {
-                Game.Raw = save;
-                Catches.Raw = null;
-                Catches.Reload();
-                PlayerPrefs.SetInt(Main.EndedKey, ended ? 1 : 0);
-                Main.Auto = true;
-                Time.timeScale = 8f;
-                Clock.Speed = 0;
-                main = new GameObject("Main").AddComponent<Main>();
-                main.Talk.Picks.Enqueue(pick);
-                var playing = test(main);
-                var end = Time.realtimeSinceStartup + TimeLimit;
-                while (!playing.IsCompleted)
-                {
-                    Assert.Less(Time.realtimeSinceStartup, end, $"The old save timed out waiting for {waitingFor}");
-                    yield return null;
-                }
-                playing.GetAwaiter().GetResult();
+                Assert.Less(Time.realtimeSinceStartup, end, $"The old save timed out waiting for {waitingFor}");
+                yield return null;
             }
-            finally
-            {
-                if (main) UnityEngine.Object.Destroy(main.gameObject);
-                Time.timeScale = 1f;
-                Clock.Speed = 1f;
-                Main.Auto = false;
-                Game.Raw = story;
-                Catches.Raw = catches;
-                Catches.Reload();
-                PlayerPrefs.SetInt(Main.EndedKey, wasEnded);
-                Game.NewGame();
-            }
+            playing.GetAwaiter().GetResult();
         }
 
         static bool Exploring(Main main) => main.Place && main.Place.Controls && !main.Talk.Open && !main.Board.Open;
