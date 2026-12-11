@@ -112,6 +112,31 @@ namespace Shop.Tests
             Assert.AreEqual(0, Catches.Tales, "the tale kept for later");
         }, Phase.Dusk);
 
+        // A fish caught while she sings gets no word from Arlo: he says nothing over her, and her hint is the next line.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator ArloSaysNothingOverHerSong() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            Catches.Tell(Game.Day);
+            Game.Seed = 1;
+            while (Almanac.WeatherOn(Game.Seed, Game.Day) != Weather.Clear) Game.Seed++;
+            Catches.GiveRod(Game.Day - 3);
+            Catches.Meet(RajaMuara.Id, Game.Day - 3);
+            Catches.TellTale();
+            Catches.Meet(SiGigiBatu.Id, Game.Day - 1);
+            Catches.TellMythTale(Game.Day);
+            FishingView.NextBite = "belanak"; // before the view opens: the first cast flies by itself
+            await Awaitable.NextFrameAsync();
+            await FishingTest.Open(main);
+            Assert.IsNotNull(main.Fishing.Singer, "she sings");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Bite, "a bite while she sings");
+            await FishingTest.Press(Key.Space);
+            await FishingTest.Reel(main);
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Card, "the catch");
+            await FishingTest.Until(() => !string.IsNullOrEmpty(main.Fishing.Line), "a word at last");
+            Assert.AreEqual(Senandung.Hint, main.Fishing.Line, "her hint, nothing of Arlo's before it");
+        }, Phase.Dusk);
+
         [UnityTest, Timeout(120000)]
         public IEnumerator HerPageCountsTheSongsHeard() => FishingTest.Run(async main =>
         {

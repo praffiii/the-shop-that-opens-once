@@ -1470,10 +1470,11 @@ namespace Shop
             Look.Move(book.rectTransform, corner - new Vector2(0, hop));
         }
 
-        // Arlo says a line for the moment, when he is here, has been quiet a while and no fish is fighting.
+        // Arlo says a line for the moment, when he is here, has been quiet a while, no fish is fighting and Senandung
+        // Senja is not off the jetty's end (he listens to her).
         bool Say(JettyMoment moment)
         {
-            if (!arlo || Talk == null || sinceTalk < TalkGap || State == Beat.Fighting) return false;
+            if (!arlo || Talk == null || sinceTalk < TalkGap || State == Beat.Fighting || Singer != null) return false;
             var line = Talk(moment);
             if (string.IsNullOrEmpty(line)) return false;
             Speak(line);
