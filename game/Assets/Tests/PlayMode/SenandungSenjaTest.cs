@@ -9,9 +9,9 @@ using UnityEngine.UI;
 namespace Shop.Tests
 {
     /// <summary>
-    /// Senandung Senja, the ant mermaid who sings from her rock off the jetty's end at dusk in the post-game: when she
-    /// comes, her song in place of the fishing music, the hint she leaves about a mythic not yet met, her frames over the
-    /// rock, and her page in the journal.
+    /// Senandung Senja, the ant mermaid who sings from the sea off the jetty's end at dusk in the post-game: when she
+    /// comes, her song in place of the fishing music, the hint she leaves about a mythic not yet met, Arlo listening
+    /// rather than telling a tale over her, her film, and her page in the journal.
     /// </summary>
     public sealed class SenandungSenjaTest
     {
@@ -87,6 +87,29 @@ namespace Shop.Tests
             await FishingTest.Until(() => main.Fishing.Line == Senandung.Hint, "her hint once the song is over");
             Assert.AreEqual("fishing", Sound.Music, "the fishing music back");
             await FishingTest.Until(() => main.Fishing.Singer == null, "gone again");
+        }, Phase.Dusk);
+
+        // Her first song falls on the first dusk after Si Gigi Batu, the day Arlo's first mythic tale is due: he keeps
+        // it for a cast after she has gone rather than talk over her (and hold her still for the whole tale).
+        [UnityTest, Timeout(180000)]
+        public IEnumerator ArloKeepsHisTaleTillHerSongIsOver() => FishingTest.Run(async main =>
+        {
+            Main.Auto = false;
+            Catches.Tell(Game.Day);
+            Game.Seed = 1;
+            while (Almanac.WeatherOn(Game.Seed, Game.Day) != Weather.Clear) Game.Seed++;
+            Catches.GiveRod(Game.Day - 3);
+            Catches.Meet(RajaMuara.Id, Game.Day - 3);
+            Catches.TellTale();
+            Catches.Meet(SiGigiBatu.Id, Game.Day - 1);
+            await Awaitable.NextFrameAsync();
+            Assert.IsTrue(Myths.TaleDue(true, false), "his first mythic tale is due today");
+            await FishingTest.Open(main);
+            Assert.IsNotNull(main.Fishing.Singer, "she sings");
+            await FishingTest.Until(() => main.Fishing.State == FishingView.Beat.Waiting, "the float waited on, no tale");
+            var from = main.Fishing.Singer.Value;
+            await FishingTest.Until(() => main.Fishing.Singer > from + 1, "her visit going on");
+            Assert.AreEqual(0, Catches.Tales, "the tale kept for later");
         }, Phase.Dusk);
 
         [UnityTest, Timeout(120000)]
