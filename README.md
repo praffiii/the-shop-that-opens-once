@@ -6,7 +6,7 @@ A cozy, melancholic 2D pixel-art mystery. Satria, an ant courier, comes home to 
 
 A game project by SE.3 · Kelompok 1: Andika Rafa Akbar, Dara Dwi Hidayat, Khairul Insan, Piere Valkyrie and Praffi Ramadhani.
 
-**Status:** the whole game is built in Unity 6.6 (C#), on the redesigned story and gameplay in the UTS GDD. It plays from the Prologue (Day 0) through all seven nights and the Epilogue (Day 8) to the credits, with 14 minigames. Every pixel is drawn in code and every sound is synthesized in code. The Godot MVP (Nights 1–2 of the earlier story) is archived.
+**Status:** the whole game is built in Unity 6.6 (C#), on the redesigned story and gameplay in the UTS GDD. It plays from the Prologue (Day 0) through all seven nights and the Epilogue (Day 8) to the credits, with 14 minigames. After the ending, **Back to Bellwood** on the title opens the post-game: Bellwood's days go on, and Satria fishes from Arlo's jetty for the sea's fish and its seven mythics. Every pixel is drawn in code and every sound is synthesized in code. The Godot MVP (Nights 1–2 of the earlier story) is archived.
 
 ## Download and play
 
@@ -24,10 +24,13 @@ Get the latest build from the [website](https://the-shop-that-opens-once-site.ve
 | Space or Enter | Talk, look and use; hold it in some minigames |
 | E | Open the bag |
 | I | Inspect a keepsake in the bag |
+| J | Open Satria's fishing journal in the post-game (A and D turn its sections) |
 | R | Retry a minigame |
 | Esc | Pause, and the settings (volumes, text speed, English or Bahasa Indonesia, the screen) |
 
-There are no markers. Follow what the villagers say, and read the Notes in the bag. The game saves at every checkpoint, and Continue on the title picks up from there.
+There are no markers. Follow what the villagers say, and read the Notes in the bag. The game saves at every checkpoint, and Continue on the title picks up from there. A save from version 1.0.0 keeps working: a finished game goes Back to Bellwood.
+
+At the end of Arlo's jetty, hold Space to wind up a cast (longer throws farther), press Space when the float goes under, then hold and release Space to keep the bar on the fish. Esc leaves while nothing is on the line.
 
 Developer keys, in the Unity editor and development builds only (not in a normal build), for trying the story out:
 
