@@ -310,7 +310,7 @@ namespace Shop
             {
                 MythPhase.Rise => Mathf.Min((int)(t * MotionFps), up - 1),
                 MythPhase.Gaze => up - 1,
-                MythPhase.Leave when t < m.Leave => up + (int)(t * MotionFps),
+                MythPhase.Leave when t < m.Leave => up + Mathf.Min((int)(t * MotionFps), Mathf.RoundToInt(m.Leave * MotionFps) - 1), // a leaving half a frame past its film holds its last
                 _ => -1,
             };
         }

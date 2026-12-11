@@ -190,6 +190,7 @@ namespace Shop.Tests
                 Assert.AreEqual(Mathf.RoundToInt(m.Up * 15), parts[0] + parts[1], $"{m.Id}: his rise and risen moments, as his film has them");
                 Assert.AreEqual(Mathf.RoundToInt(m.Leave * 15), parts[2], $"{m.Id}: his leaving, as his film has it");
                 Assert.Less(m.Boom, parts[0] / 15f, $"{m.Id}: his breach comes in his rise");
+                Assert.Less(FishingScene.MotionFrame(m, MythPhase.Leave, m.Leave - .001f), parts.Sum(), $"{m.Id}: his leaving's last moment still on his film");
                 foreach (var each in new[] { "frames", "lines", "shake" })
                     Assert.AreEqual(parts.Sum(), motion[each].Count(), $"{m.Id}: {each} for every frame");
                 var gaze = Art.Json($"fish/{m.Id}_gaze");
